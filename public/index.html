@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurante Mineiro em Guarujá – Enseada | Mineirão Restaurante</title>
+<meta name="description" content="Comida mineira de verdade na Enseada, Guarujá: self-service livre, churrasco todo dia e marmitex com delivery. Rua Bolívia, 833. Nota 4,7 no Google.">
+<link rel="canonical" href="https://restaurante-mineirao.pages.dev/">
+<meta property="og:type" content="restaurant">
+<meta property="og:title" content="Mineirão Restaurante · Comida mineira na Enseada, Guarujá">
+<meta property="og:description" content="Self-service livre, churrasco todo santo dia e marmitex a partir de R$25. Aqui é só trem bão!">
+<meta property="og:image" content="https://restaurante-mineirao.pages.dev/assets/logo/og.jpg">
+<meta name="theme-color" content="#12332A">
+<link rel="icon" href="assets/logo/favicon.png">
+<link rel="stylesheet" href="assets/ds.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Restaurant","name":"Mineirão Restaurante","servesCuisine":["Mineira","Brasileira","Churrasco"],
+ "priceRange":"$$","telephone":"+55-13-98191-9888","url":"https://restaurante-mineirao.pages.dev/","menu":"https://restaurante-mineirao.pages.dev/cardapio/",
+ "image":"https://restaurante-mineirao.pages.dev/assets/logo/og.jpg",
+ "address":{"@type":"PostalAddress","streetAddress":"Rua Bolívia, 833","addressLocality":"Guarujá","addressRegion":"SP","addressCountry":"BR","postalCode":"11440-000"},
+ "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"opens":"11:00","closes":"15:30"}],
+ "aggregateRating":{"@type":"AggregateRating","ratingValue":"4.7","reviewCount":"88"},
+ "sameAs":["https://www.instagram.com/restaurantemineirao833/","https://www.tiktok.com/@restaurante.mineirao833"]}
+</script>
+<!-- GTM: colar o snippet do container aqui quando o ID existir (eventos já são enviados para window.dataLayer) -->
+<style>
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--f-texto);background:var(--pano);color:var(--cafe);line-height:1.55}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+section{padding:96px 0;position:relative}
+h2{font:400 clamp(34px,5vw,58px)/1.04 var(--f-display);margin:14px 0 18px;text-wrap:balance}
+.lead{font-size:1.1rem;max-width:620px;opacity:.85}
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:rgba(18,51,42,.96);backdrop-filter:blur(8px);color:var(--pano)}
+.nav .wrap{display:flex;align-items:center;gap:24px;height:72px}
+.nav .marca{width:118px;flex:none}
+.nav ul{display:flex;gap:22px;list-style:none;padding:0;margin-left:auto}
+.nav ul a{text-decoration:none;font-weight:600;font-size:.95rem;opacity:.85}
+.nav ul a:hover{opacity:1;color:var(--ouro-claro)}
+.nav .btn{padding:.8em 1.2em;font-size:.9rem}
+/* hero */
+.hero{background:var(--mata);color:var(--pano);padding:64px 0 0;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:center;padding-bottom:80px}
+.hero h1{font:400 clamp(44px,6.4vw,84px)/.98 var(--f-display);margin:18px 0 10px;text-wrap:balance}
+.hero .mao{font-size:clamp(34px,4vw,50px);transform:rotate(-3deg);display:inline-block;margin:6px 0 18px}
+.hero p.lead{opacity:.9}
+.ctas{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.colagem{position:relative;height:560px}
+.colagem figure{position:absolute;border-radius:24px;overflow:hidden;box-shadow:0 0 0 5px var(--ouro),0 30px 60px rgba(0,0,0,.45)}
+.colagem img{width:100%;height:100%;object-fit:cover}
+.colagem .f1{left:0;top:0;width:58%;height:78%;transform:rotate(-3deg)}
+.colagem .f2{right:0;top:8%;width:46%;height:46%;transform:rotate(4deg)}
+.colagem .f3{right:6%;bottom:0;width:50%;height:44%;transform:rotate(-2deg)}
+.colagem .selo{position:absolute;left:44%;bottom:6%;z-index:3}
+/* faixa */
+.faixa{background:var(--brasa);color:#fff}
+.faixa .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;padding-top:18px;padding-bottom:18px;font-weight:700}
+.faixa span{display:flex;align-items:center;gap:10px}
+/* oferta */
+.ofertas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:44px}
+.oferta{background:#fff;border-radius:var(--r-l);overflow:hidden;box-shadow:0 18px 40px rgba(62,39,24,.1);display:flex;flex-direction:column}
+.oferta img{height:250px;width:100%;object-fit:cover}
+.oferta div{padding:24px 26px 28px;display:flex;flex-direction:column;gap:10px;flex:1}
+.oferta h3{font:400 1.6rem/1.1 var(--f-display)}
+.oferta ul{list-style:none;padding:0;display:grid;gap:6px;margin-top:4px;font-size:.95rem}
+.oferta li{display:flex;justify-content:space-between;gap:12px;border-bottom:1.5px dashed rgba(138,90,53,.3);padding-bottom:6px}
+.oferta li b{font:800 1rem var(--f-marca);color:var(--brasa);white-space:nowrap}
+.oferta .btn{margin-top:auto;align-self:flex-start}
+.nota-preco{font-size:.8rem;opacity:.65;margin-top:18px}
+/* historia */
+.historia .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:64px;align-items:center}
+.historia figure{border-radius:var(--r-l);overflow:hidden;position:relative;box-shadow:var(--sombra)}
+.historia figure img{height:560px;width:100%;object-fit:cover;object-position:50% 25%}
+.historia figcaption{position:absolute;left:18px;bottom:18px;background:var(--pano);color:var(--cafe);border-radius:999px;padding:.5em 1em;font-weight:700;font-size:.85rem}
+.pilares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:30px}
+.pilares div{border-top:3px solid var(--ouro);padding-top:12px}
+.pilares b{display:block;font:400 1.15rem var(--f-display);color:var(--ouro-claro)}
+.pilares p{font-size:.9rem;opacity:.8}
+/* galeria */
+.galeria{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:220px;gap:14px;margin-top:40px}
+.galeria img{width:100%;height:100%;object-fit:cover;border-radius:18px}
+.galeria .alto{grid-row:span 2}
+.galeria .largo{grid-column:span 2}
+/* avaliacoes */
+.aval .wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px;align-items:center}
+.nota-g{display:flex;align-items:center;gap:22px}
+.nota-g strong{font:400 6rem/1 var(--f-display);color:var(--brasa)}
+.estrelas{color:var(--ouro);font-size:1.6rem;letter-spacing:.1em}
+.coment{display:grid;gap:16px}
+.coment blockquote{background:#fff;border-radius:var(--r-l);padding:22px 26px;font-size:1.15rem;position:relative;box-shadow:0 10px 30px rgba(62,39,24,.08)}
+.coment blockquote::before{content:"“";position:absolute;left:14px;top:-18px;font:400 4rem var(--f-display);color:var(--ouro)}
+.coment cite{display:block;font:600 .8rem var(--f-texto);font-style:normal;opacity:.6;margin-top:6px}
+/* local */
+.local .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:stretch}
+.info{display:grid;gap:18px;align-content:center}
+.info div{display:flex;gap:14px;align-items:flex-start}
+.info svg{width:26px;height:26px;color:var(--ouro);flex:none;margin-top:3px}
+.info b{display:block;color:var(--ouro-claro)}
+.mapa{border-radius:var(--r-l);overflow:hidden;min-height:400px;box-shadow:0 0 0 4px var(--ouro)}
+.mapa iframe{width:100%;height:100%;min-height:400px;border:0;display:block;filter:saturate(.85)}
+/* cta final */
+.final{text-align:center;background:var(--brasa);color:#fff;overflow:hidden}
+.final h2{max-width:820px;margin:14px auto 16px}
+.final .hl{background:none;color:var(--milho)}
+.final .eyebrow{color:#fff}
+.final .ctas{justify-content:center}
+footer{background:var(--ferro);color:var(--pano);padding:48px 0 32px;font-size:.9rem}
+footer .wrap{display:grid;grid-template-columns:200px 1fr auto;gap:32px;align-items:center}
+footer a{opacity:.8}
+.zapfix{position:fixed;right:18px;bottom:18px;z-index:60;width:62px;height:62px;border-radius:50%;background:var(--zap);display:grid;place-items:center;box-shadow:0 12px 30px rgba(0,0,0,.3);color:#073b1d}
+.zapfix svg{width:32px;height:32px}
+@media (max-width:960px){
+  .nav ul{display:none}
+  .hero .wrap,.historia .wrap,.aval .wrap,.local .wrap{grid-template-columns:1fr}
+  .colagem{height:420px}
+  .ofertas{grid-template-columns:1fr}
+  .galeria{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:170px}
+  .historia figure img{height:420px}
+  footer .wrap{grid-template-columns:1fr}
+  section{padding:72px 0}
+}
+@media (max-width:520px){
+  .nav .btn span{display:none}
+  .pilares{grid-template-columns:1fr}
+  .colagem{height:360px}
+  .colagem .selo{width:104px;height:104px}
+  .colagem .selo b{font-size:1.6rem}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Principal">
+  <div class="wrap">
+    <a href="#topo" class="marca" data-brasao aria-label="Mineirão Restaurante, início"></a>
+    <ul><li><a href="#cardapio">O que tem</a></li><li><a href="#historia">Nossa cozinha</a></li><li><a href="#avaliacoes">Avaliações</a></li><li><a href="#chegar">Como chegar</a></li></ul>
+    <a class="btn" href="cardapio/?origem=site" data-ev="nav_cardapio" style="margin-left:auto">Cardápio <span>e pedido</span></a>
+  </div>
+</nav>
+
+<header class="hero" id="topo">
+  <div class="grao" style="opacity:.12"></div>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Comida mineira · Enseada, Guarujá</span>
+      <h1>A verdadeira essência de Minas <span class="hl">no seu prato.</span></h1>
+      <span class="mao">aqui é só trem bão!</span>
+      <p class="lead">Self-service livre com tropeiro, carne de panela e frango assado. Churrasco aceso todo santo dia. Marmitex quentinho com entrega na Enseada.</p>
+      <div class="ctas">
+        <a class="btn" href="cardapio/?origem=site" data-ev="hero_cardapio">Ver cardápio e pedir</a>
+        <a class="btn btn-zap js-zap" href="#" data-msg="Olá! Vim pelo site e queria fazer um pedido 😋" data-ev="hero_whatsapp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Chamar no WhatsApp</a>
+      </div>
+    </div>
+    <div class="colagem" aria-hidden="true">
+      <figure class="f1"><img src="assets/fotos/farofa.webp" alt="" style="object-position:50% 35%"></figure>
+      <figure class="f2"><img src="assets/fotos/picanha.webp" alt=""></figure>
+      <figure class="f3"><img src="assets/fotos/feijao.webp" alt="" style="object-position:50% 70%"></figure>
+      <div class="selo"><div><b>4,7</b><small>88 avaliações<br>Google</small></div></div>
+    </div>
+  </div>
+  <div class="xadrez"></div>
+</header>
+
+<div class="faixa"><div class="wrap">
+  <span>🕚 Seg. a sáb. · 11h às 15h30</span><span>❄️ Salão climatizado pra 80+ pessoas</span><span>🛵 Delivery na Enseada</span><span>📍 Rua Bolívia, 833</span>
+</div></div>
+
+<section id="cardapio" class="s-claro">
+  <div class="wrap">
+    <span class="eyebrow">O que tem no Mineirão</span>
+    <h2>Três jeitos de matar a fome <span class="hl">do jeito mineiro.</span></h2>
+    <div class="ofertas">
+      <article class="oferta"><img src="assets/fotos/ensopado.webp" alt="Carne de panela com batata no buffet" loading="lazy" style="object-position:50% 55%"><div>
+        <span class="etiqueta etiqueta-brasa" style="align-self:flex-start">Mais pedido</span>
+        <h3>Self-service livre</h3><p>Monta o prato do jeito que cê ama: tropeiro, feijoada, carne de panela, frango, saladas.</p>
+        <ul><li>Livre + 3 espetos <b>R$ 44,90</b></li></ul>
+        <a class="btn btn-linha" href="#chegar" data-ev="oferta_buffet">Como chegar</a></div></article>
+      <article class="oferta"><img src="assets/fotos/picanha-corte.webp" alt="Carne no ponto sendo fatiada na tábua" loading="lazy"><div>
+        <span class="etiqueta etiqueta-ouro" style="align-self:flex-start">Braseiro aceso</span>
+        <h3>Churrasco todo santo dia</h3><p>Não precisa esperar o fim de semana. Carne no ponto, linguiça e espetinho saindo da brasa.</p>
+        <ul><li>Espetinho <b>R$ 15</b></li><li>Marmitex misto M / G <b>R$ 40 / 50</b></li><li>Carne no quilo <b>R$ 130</b></li></ul>
+        <a class="btn" href="cardapio/?origem=site#churrasco" data-ev="oferta_churrasco">Pedir churrasco</a></div></article>
+      <article class="oferta"><img src="assets/fotos/buffet-novo.webp" alt="Buffet do Mineirão com pratos do dia" loading="lazy"><div>
+        <span class="etiqueta" style="align-self:flex-start">Delivery</span>
+        <h3>Marmitex</h3><p>Almoço resolvido antes da fome bater. Pede direto no Zap ou pelo cardápio e fala com quem cozinha.</p>
+        <ul><li>Marmita a partir de <b>R$ 25</b></li><li>Sorvete no quilo <b>R$ 89</b></li></ul>
+        <a class="btn" href="cardapio/?origem=site#marmitex" data-ev="oferta_marmitex">Montar marmitex</a></div></article>
+    </div>
+    <p class="nota-preco">Preços divulgados no Instagram do restaurante em 2026. Confirme no cardápio ou no WhatsApp.</p>
+  </div>
+</section>
+
+<section id="historia" class="s-escuro historia">
+  <div class="grao" style="opacity:.1"></div>
+  <div class="wrap">
+    <figure><img src="assets/fotos/dono-salao.webp" alt="Dono do Mineirão de chapéu no salão do restaurante" loading="lazy"><figcaption>Quem cozinha atende a mesa</figcaption></figure>
+    <div>
+      <span class="eyebrow">Nossa cozinha</span>
+      <h2>Panela no fogo, tempero caseiro e <span class="hl">gente de verdade</span>.</h2>
+      <p class="lead">O Mineirão nasceu pra servir o almoço que a Enseada sentia falta: comida de Minas feita do jeito certo, com fartura, preço justo e aquele atendimento de quem te chama pelo nome.</p>
+      <div class="pilares">
+        <div><b>Fresquinho</b><p>Tudo preparado no dia, na nossa cozinha.</p></div>
+        <div><b>Fartura</b><p>Self-service livre: repete quantas vezes quiser.</p></div>
+        <div><b>Brasa acesa</b><p>Churrasco de segunda a sábado.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s-claro" aria-labelledby="gal">
+  <div class="wrap">
+    <span class="eyebrow">Galeria</span>
+    <h2 id="gal">É assim todo dia. <span class="hl">Sem filtro.</span></h2>
+    <div class="galeria">
+      <img class="alto" src="assets/fotos/linguica.webp" alt="Linguiça assada no buffet" loading="lazy">
+      <img class="largo" src="assets/fotos/salao.webp" alt="Salão novo e climatizado" loading="lazy">
+      <img src="assets/fotos/saladas.webp" alt="Saladas frescas" loading="lazy" style="object-position:50% 60%">
+      <img src="assets/fotos/frango.webp" alt="Frango assado" loading="lazy" style="object-position:50% 70%">
+      <img src="assets/fotos/fachada.webp" alt="Fachada do Mineirão na Rua Bolívia" loading="lazy" style="object-position:50% 15%">
+      <img class="largo" src="assets/fotos/batata.webp" alt="Batata frita e ovos" loading="lazy" style="object-position:50% 40%">
+      <img src="assets/fotos/sorvete.webp" alt="Sorvete no quilo" loading="lazy" style="object-position:50% 70%">
+    </div>
+  </div>
+</section>
+
+<section id="avaliacoes" style="background:#fff" class="aval">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Quem come, volta</span>
+      <div class="nota-g" style="margin-top:18px"><strong>4,7</strong><div><div class="estrelas" aria-label="4,7 de 5 estrelas">★★★★★</div><p><b>88 avaliações</b> no Google</p></div></div>
+      <div class="ctas"><a class="btn btn-ouro" href="https://g.page/r/CYfJjbFBFPEkEBM/review" target="_blank" rel="noopener" data-ev="avaliar_google">Deixar minha avaliação</a></div>
+    </div>
+    <div class="coment">
+      <blockquote>Comida muito boa!!! Adoro!!!<cite>Comentário no Instagram do Mineirão</cite></blockquote>
+      <blockquote>Amooo esse restaurante ❤️ Recomendo demais.<cite>Comentário no Instagram do Mineirão</cite></blockquote>
+      <blockquote>Bom demais a marmita de 30 😂<cite>Comentário no Instagram do Mineirão</cite></blockquote>
+    </div>
+  </div>
+</section>
+
+<section id="chegar" class="s-escuro local">
+  <div class="wrap">
+    <div class="info">
+      <span class="eyebrow">Como chegar</span>
+      <h2 style="margin-bottom:6px">Vem almoçar <span class="hl">na Enseada.</span></h2>
+      <div><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><p><b>Rua Bolívia, 833 · Enseada, Guarujá/SP</b>De frente pra lateral do Carrefour</p></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p><b>Segunda a sábado</b>11h às 15h30</p></div>
+      <div><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg><p><b>Delivery e pedidos</b>(13) 98191-9888</p></div>
+      <div class="ctas" style="margin-top:6px">
+        <a class="btn btn-ouro" href="https://maps.app.goo.gl/jqUf3cQFXcCdRjXh8" target="_blank" rel="noopener" data-ev="rota_maps">Abrir rota no Maps</a>
+        <a class="btn btn-zap js-zap" href="#" data-msg="Olá! Vim pelo site e queria uma informação 🙂" data-ev="local_whatsapp">WhatsApp</a>
+      </div>
+    </div>
+    <div class="mapa"><iframe title="Mapa: Mineirão Restaurante, Rua Bolívia 833, Enseada, Guarujá" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+      src="https://www.google.com/maps?q=Rua+Bol%C3%ADvia,+833+-+Enseada,+Guaruj%C3%A1+-+SP&output=embed"></iframe></div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="grao" style="opacity:.12"></div>
+  <div class="wrap">
+    <span class="eyebrow">Pede direto, uai</span>
+    <h2>Mesma comida, mesma cozinha. <span class="hl">Sem taxa de app.</span></h2>
+    <p class="lead" style="margin:0 auto;opacity:.92">Pelo cardápio próprio o pedido chega direto no nosso WhatsApp, e no primeiro pedido tem mimo da casa com o cupom <b>TREMBAO</b>.</p>
+    <div class="ctas"><a class="btn btn-ouro" href="cardapio/?origem=site" data-ev="final_cardapio">Abrir cardápio online</a></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div data-brasao style="width:170px"></div>
+    <p>Mineirão Restaurante · Rua Bolívia, 833 · Enseada, Guarujá/SP · (13) 98191-9888<br>
+    <a href="https://www.instagram.com/restaurantemineirao833/" target="_blank" rel="noopener">Instagram</a> · <a href="https://www.tiktok.com/@restaurante.mineirao833" target="_blank" rel="noopener">TikTok</a> · <a href="cardapio/">Cardápio online</a></p>
+    <p style="opacity:.6;font-size:.8rem">© 2026 Mineirão Restaurante</p>
+  </div>
+</footer>
+
+<a class="zapfix js-zap" href="#" data-msg="Olá! Vim pelo site 😋" data-ev="flutuante_whatsapp" aria-label="Chamar no WhatsApp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.7-.8-.2-.1-.4-.1-.5.1l-.8.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg></a>
+
+<script src="assets/logo/brasao.js"></script>
+<script src="assets/rastreio.js"></script>
+</body>
+</html>

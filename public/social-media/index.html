@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prévia de Conteúdo · Mineirão</title>
+<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--f-texto);background:var(--pano);color:var(--cafe)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.topo{background:var(--mata);color:var(--pano);position:relative;overflow:hidden}
+header.topo .wrap{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:center;padding-top:48px;padding-bottom:48px}
+header h1{font:400 clamp(38px,6vw,72px)/1 var(--f-display);margin:14px 0}
+header p{max-width:620px;opacity:.85;font-size:1.05rem}
+.resumo{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.resumo span{font:700 .8rem var(--f-texto);padding:.55em 1em;border-radius:999px;background:rgba(246,238,223,.1)}
+.resumo b{color:var(--milho)}
+.tabs{position:sticky;top:0;z-index:20;background:rgba(246,238,223,.92);backdrop-filter:blur(8px);border-bottom:1px solid rgba(62,39,24,.1)}
+.tabs .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:12px;padding-bottom:12px;scrollbar-width:none}
+.tabs button{flex:none;font:700 .9rem var(--f-texto);border:0;background:transparent;color:var(--cafe);padding:.7em 1.15em;border-radius:999px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--brasa);color:#fff}
+main{padding:44px 0 80px}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:44px 28px}
+.peca{display:flex;flex-direction:column;align-items:center;gap:18px}
+.nota{max-width:340px;width:100%}
+.nota .etiqueta{margin-bottom:8px}
+.nota h3{font:400 1.3rem/1.15 var(--f-display);margin-bottom:6px}
+.nota p{font-size:.9rem;opacity:.8}
+.nota .acoes{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.nota .acoes a,.nota .acoes button{font:700 .78rem var(--f-texto);color:var(--brasa);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- celular ---------- */
+.cel{width:340px;max-width:100%;border-radius:46px;padding:11px;background:#1b1b1d;box-shadow:0 0 0 2px #3a3a3e,0 30px 60px rgba(20,16,12,.35);position:relative}
+.cel::before{content:"";position:absolute;top:19px;left:50%;transform:translateX(-50%);width:96px;height:26px;border-radius:20px;background:#000;z-index:5}
+.tela{border-radius:36px;overflow:hidden;background:#000;color:#f5f5f5;font:13.5px/1.35 -apple-system,'Segoe UI',Roboto,sans-serif;height:660px;display:flex;flex-direction:column;position:relative}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 6px;font-weight:600;font-size:13px;flex:none}
+.tela svg{flex:none}
+.ig-top{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 8px;flex:none}
+.ig-top span{font-family:'Brush Script MT','Segoe Script',cursive;font-size:25px}
+.ig-top svg{width:23px;height:23px}
+.scroll{flex:1;overflow-y:auto;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.ig-hd{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.ig-av{width:34px;height:34px;border-radius:50%;padding:2px;background:linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)}
+.ig-av img{width:100%;height:100%;border-radius:50%;border:2px solid #000;display:block}
+.ig-hd b{display:block;font-size:13px}
+.ig-hd small{color:#a8a8a8;font-size:11.5px}
+.ig-hd .dots{margin-left:auto;font-size:18px}
+.ig-media{position:relative;aspect-ratio:4/5;background:#111}
+.ig-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;height:100%;scrollbar-width:none}
+.ig-track::-webkit-scrollbar{display:none}
+.ig-track img{flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
+.ig-count{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.65);font-size:12px;padding:3px 9px;border-radius:12px}
+.ig-arr{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.85);color:#111;font-size:15px;cursor:pointer;display:grid;place-items:center}
+.ig-arr.p{left:8px}.ig-arr.n{right:8px}
+.ig-act{display:flex;align-items:center;gap:15px;padding:10px 12px 4px;position:relative}
+.ig-act svg{width:24px;height:24px}
+.ig-act .sv{margin-left:auto;display:flex}
+.ig-pg{display:flex;gap:4px;position:absolute;left:50%;transform:translateX(-50%);top:20px}
+.ig-pg i{width:6px;height:6px;border-radius:50%;background:#555}
+.ig-pg i.on{background:#3897f0}
+.ig-likes{padding:2px 12px;font-weight:600}
+.ig-cap{padding:4px 12px 12px;white-space:pre-line}
+.ig-cap b{margin-right:4px}
+.ig-cap .mais{color:#a8a8a8}
+.ig-cap.curta{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ig-nav{display:flex;justify-content:space-around;padding:10px 0 16px;border-top:1px solid #1c1c1c;flex:none;background:#000}
+.ig-nav svg{width:23px;height:23px}
+/* reel */
+.reel{position:absolute;inset:0;background:#000}
+.reel video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.reel .r-top{position:absolute;top:44px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:19px;text-shadow:0 1px 4px #000}
+.reel .r-top svg{width:23px;height:23px}
+.reel .r-side{position:absolute;right:8px;bottom:96px;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:11px;text-shadow:0 1px 3px #000}
+.reel .r-side svg{width:26px;height:26px;margin-top:12px;filter:drop-shadow(0 1px 3px #000)}
+.reel .r-bot{position:absolute;left:12px;right:56px;bottom:70px;text-shadow:0 1px 4px #000}
+.reel .u{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+.reel .u img{width:30px;height:30px;border-radius:50%}
+.reel .u em{font-style:normal;font-weight:600;border:1px solid #fff;border-radius:8px;padding:2px 8px;font-size:12px}
+.reel .r-bot p{margin-top:8px;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.reel .som{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);border:0;color:#fff;border-radius:999px;padding:10px 16px;font:600 13px -apple-system,'Segoe UI',sans-serif;cursor:pointer}
+.reel .ig-nav{position:absolute;left:0;right:0;bottom:0}
+/* story */
+.story{position:absolute;inset:0;background:#000}
+.story img{width:100%;height:100%;object-fit:cover}
+.story .bar{position:absolute;top:40px;left:10px;right:10px;height:2.5px;background:rgba(255,255,255,.4);border-radius:2px;overflow:hidden}
+.story .bar i{display:block;height:100%;width:40%;background:#fff}
+.story .u{position:absolute;top:52px;left:12px;display:flex;align-items:center;gap:8px;font-weight:600;text-shadow:0 1px 4px #000}
+.story .u img{width:30px;height:30px;border-radius:50%}
+.story .lk{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:#fff;color:#111;border-radius:10px;padding:9px 16px;font-weight:700;font-size:13px;white-space:nowrap}
+/* perfil */
+.perfil .ph{display:flex;align-items:center;gap:22px;padding:10px 14px}
+.perfil .ph .ig-av{width:80px;height:80px;flex:none}
+.perfil .nums{display:flex;gap:18px;text-align:center;font-size:12.5px}
+.perfil .nums b{display:block;font-size:15px}
+.perfil .bio{padding:4px 14px 10px;font-size:13px;white-space:pre-line}
+.perfil .bio a{color:#e0f1ff;font-weight:600;text-decoration:none}
+.perfil .btns{display:flex;gap:6px;padding:0 14px 12px}
+.perfil .btns span{flex:1;text-align:center;background:#262626;border-radius:8px;padding:7px 0;font-weight:600;font-size:12.5px}
+.perfil .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.perfil .grid div{aspect-ratio:4/5;background:#222 center/cover;position:relative}
+.perfil .grid div i{position:absolute;top:6px;right:6px;width:14px;height:14px;color:#fff}
+.lado{display:grid;grid-template-columns:340px minmax(0,1fr);gap:48px;align-items:center}
+.lado h2{font:400 clamp(30px,4vw,46px)/1.05 var(--f-display);margin:12px 0 16px}
+.lado ul{padding-left:1.1em;display:grid;gap:10px;margin-top:16px}
+.antes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.antes div{border-radius:var(--r-m);padding:16px;font-size:.9rem}
+.antes b{display:block;font:700 .72rem var(--f-marca);letter-spacing:.16em;margin-bottom:6px}
+footer{padding:30px 0 50px;font-size:.85rem;opacity:.7}
+@media (max-width:860px){header.topo .wrap{grid-template-columns:1fr}header .br{display:none}.lado{grid-template-columns:1fr}.lado .cel{margin:0 auto}}
+@media (max-width:380px){.cel{border-radius:40px;padding:8px}.tela{height:600px}}
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="grao" style="opacity:.12"></div>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Prévia de conteúdo · @restaurantemineirao833</span>
+      <h1>O feed que <span class="hl">dá fome</span></h1>
+      <p>Nove peças com a comida real do Mineirão: 3 estáticos, 3 carrosséis e 3 reels. É exatamente assim que elas aparecem no Instagram. Arrasta os carrosséis e toca nos vídeos pra ouvir.</p>
+      <div class="resumo"><span><b>3</b> estáticos</span><span><b>3</b> carrosséis · 15 cards</span><span><b>3</b> reels com legenda</span><span><b>6</b> versões para Stories</span></div>
+    </div>
+    <div class="br" data-brasao></div>
+  </div>
+  <div class="xadrez"></div>
+</header>
+
+<nav class="tabs" aria-label="Filtrar peças">
+  <div class="wrap" role="tablist">
+    <button role="tab" aria-selected="true" data-f="todos">Todos</button>
+    <button role="tab" aria-selected="false" data-f="estatico">Estáticos</button>
+    <button role="tab" aria-selected="false" data-f="carrossel">Carrosséis</button>
+    <button role="tab" aria-selected="false" data-f="reel">Reels</button>
+    <button role="tab" aria-selected="false" data-f="story">Stories</button>
+    <button role="tab" aria-selected="false" data-f="perfil">Perfil</button>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div id="grade" class="grade" aria-live="polite"></div>
+  <section id="perfil" class="lado" hidden>
+    <div class="cel"><div class="tela" id="telaPerfil"></div></div>
+    <div>
+      <span class="eyebrow">Como fica o perfil</span>
+      <h2>A bio que <span class="hl">vende sozinha</span>.</h2>
+      <p>Hoje o link da bio leva todo mundo para o iFood, onde cada pedido paga comissão. A proposta é a bio apontar para o <b>cardápio próprio</b>, com a origem rastreada.</p>
+      <div class="antes">
+        <div style="background:#fff"><b style="color:var(--madeira)">HOJE</b>Link da bio → iFood. O seguidor que já conhece o Mineirão paga taxa de app pra pedir.</div>
+        <div style="background:var(--mata);color:var(--pano)"><b style="color:var(--ouro)">PROPOSTA</b>Link da bio → cardápio próprio com <code>?origem=ig</code>. Pedido cai no WhatsApp já marcado "[IG]".</div>
+      </div>
+      <ul>
+        <li>Grade alternando foto de comida, prova social e bastidor: o perfil vira cardápio visual.</li>
+        <li>Destaques fixos: Cardápio · Marmitex · Churrasco · Como chegar · Avaliações.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">Restaurante Mineirão · Prévia de conteúdo preparada pela L.F Consultoria e Sistemas · Fotos e vídeos reais do restaurante</footer>
+
+<script src="../assets/logo/brasao.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SOC = '../assets/social/', AV = '../assets/logo/avatar.png', U = 'restaurantemineirao833';
+const NOTAS = {
+  E1:{tag:'Estático · desejo', h:'Comida de vó', p:'Abre o apetite com o tropeiro e ancora o preço do livre + 3 espetos.'},
+  E2:{tag:'Estático · delivery', h:'Antes da fome bater', p:'Fala com quem almoça no trabalho. CTA direto pro WhatsApp, sem passar pelo app.'},
+  E3:{tag:'Estático · prova social', h:'88 avaliações, nota 4,7', p:'Dado real do Google + o dono no salão. Confiança pra quem nunca entrou.'},
+  C1:{tag:'Carrossel · identificação', h:'3 sinais de fome mineira', p:'Humor de balcão que gera marcação e compartilhamento.'},
+  C2:{tag:'Carrossel · migração', h:'Pedir direto vale mais', p:'Educa o cliente a pedir no canal próprio. É a peça que tira pedido do iFood.'},
+  C3:{tag:'Carrossel · bastidor', h:'Churrasco todo santo dia', p:'Mostra a brasa e os preços reais do churrasco. Salvável.'},
+  M1:{tag:'Reel · legenda real', h:'Feijoada com mais carne que feijão', p:'O dono apresentando o buffet, com legenda dinâmica tirada da fala dele.'},
+  M2:{tag:'Reel · texto cinético', h:'Churrasco todo santo dia', p:'15s de brasa com a tabela de preços entrando no ritmo.'},
+  M3:{tag:'Reel · migração', h:'Pede direto, uai', p:'Montagem do buffet terminando no cupom TREMBAO pro primeiro pedido direto.'}
+};
+const ICO = {
+ heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.6-9.8-9.2C.6 8 2.6 4.5 6.2 4.5c2.3 0 3.8 1.3 5.8 3.4 2-2.1 3.5-3.4 5.8-3.4 3.6 0 5.6 3.5 4 6.8-2.3 4.6-9.8 9.2-9.8 9.2z"/></svg>',
+ com:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.7 16.8A9 9 0 1 0 17 20.4L21.5 21z"/></svg>',
+ share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3 9.2 10.2M22 3l-7 18-3.8-8.8L2 9z"/></svg>',
+ save:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z"/></svg>',
+ home:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>',
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+ reels:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8h18M8 3l3 5M14 3l3 5M10 12l5 3-5 3z"/></svg>',
+ prof:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+ cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
+ car:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3h12a2 2 0 0 1 2 2v12h-2V5H7z"/><rect x="3" y="7" width="14" height="14" rx="2"/></svg>'
+};
+const sb = '<div class="sb"><span>11:42</span><span>●●● 5G ▮</span></div>';
+const nav = `<div class="ig-nav">${ICO.home}${ICO.search}${ICO.reels}${ICO.prof}</div>`;
+const curtidas = id => ({E1:214,E2:168,E3:302,C1:389,C2:251,C3:276}[id] || 200);
+
+function feed(it) {
+  const many = it.midia.length > 1;
+  return `<div class="tela">${sb}<div class="ig-top"><span>Instagram</span>${ICO.heart}</div><div class="scroll">
+  <div class="ig-hd"><div class="ig-av"><img src="${AV}" alt=""></div><div><b>${U}</b><small>Enseada, Guarujá</small></div><span class="dots">⋯</span></div>
+  <div class="ig-media"><div class="ig-track">${it.midia.map((f, i) => `<img src="${SOC + f}" alt="${esc(it.titulo)}, card ${i + 1}" loading="lazy">`).join('')}</div>
+   ${many ? `<span class="ig-count">1/${it.midia.length}</span><button class="ig-arr p" aria-label="Card anterior" hidden>‹</button><button class="ig-arr n" aria-label="Próximo card">›</button>` : ''}</div>
+  <div class="ig-act">${ICO.heart}${ICO.com}${ICO.share}
+   ${many ? `<div class="ig-pg">${it.midia.map((f, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}<span class="sv">${ICO.save}</span></div>
+  <div class="ig-likes">${curtidas(it.id)} curtidas</div>
+  <div class="ig-cap curta" tabindex="0" title="Toque para ler tudo"><b>${U}</b>${esc(it.legenda)}</div>
+  </div>${nav}</div>`;
+}
+function reel(it) {
+  return `<div class="tela"><div class="reel"><video src="${SOC + it.midia[0]}" poster="${SOC + it.poster}" playsinline loop muted preload="metadata"></video>
+   <div class="r-top"><span>Reels</span>${ICO.cam}</div>
+   <button class="som" type="button">🔊 Toque pra ouvir</button>
+   <div class="r-side">${ICO.heart}<span>1.204</span>${ICO.com}<span>87</span>${ICO.share}<span>Enviar</span>${ICO.save}</div>
+   <div class="r-bot"><div class="u"><img src="${AV}" alt="">${U}<em>Seguir</em></div><p>${esc(it.legenda)}</p></div>${nav}</div></div>`;
+}
+function story(it) {
+  return `<div class="tela"><div class="story"><img src="${SOC + it.story}" alt="${esc(it.titulo)} em formato Stories" loading="lazy">
+   <div class="bar"><i></i></div><div class="u"><img src="${AV}" alt="">${U} <span style="opacity:.7;font-weight:400">2 h</span></div>
+   <div class="lk">🔗 Cardápio do Mineirão</div></div></div>`;
+}
+function perfil(itens) {
+  const thumbs = itens.filter(i => i.tipo !== 'story').map(i => `<div style="background-image:url('${SOC + (i.poster || i.midia[0])}')">${i.tipo === 'carrossel' ? `<i>${ICO.car}</i>` : i.tipo === 'reel' ? `<i>${ICO.reels}</i>` : ''}</div>`).join('');
+  return `${sb}<div class="ig-top"><b style="font-size:17px">${U}</b>${ICO.heart}</div><div class="scroll perfil">
+   <div class="ph"><div class="ig-av"><img src="${AV}" alt=""></div><div><b style="font-size:14px">Restaurante Mineirão</b>
+   <div class="nums" style="margin-top:6px"><div><b>${itens.length + 140}</b>posts</div><div><b>3.570</b>seguidores</div><div><b>428</b>seguindo</div></div></div></div>
+   <div class="bio">Comida mineira de verdade na Enseada 🤠
+⭐ 4,7 no Google · Self-service + churrasco todo dia
+🕚 Seg. a sáb. · 11h às 15h30
+📍 Rua Bolívia, 833 · Guarujá
+<a href="../cardapio/?origem=ig">🔗 restaurante-mineirao.pages.dev/cardapio</a></div>
+   <div class="btns"><span>Seguir</span><span>Mensagem</span><span>Cardápio</span></div>
+   <div class="grid">${thumbs}</div></div>${nav}`;
+}
+
+let ITENS = [];
+function bind(root) {
+  root.querySelectorAll('.ig-track').forEach(tr => {
+    const box = tr.closest('.ig-media'), card = tr.closest('.tela');
+    const upd = () => {
+      const i = Math.round(tr.scrollLeft / tr.clientWidth) + 1, n = tr.children.length;
+      const ct = box.querySelector('.ig-count'); if (ct) ct.textContent = `${i}/${n}`;
+      card.querySelectorAll('.ig-pg i').forEach((d, k) => d.classList.toggle('on', k + 1 === i));
+      const p = box.querySelector('.ig-arr.p'), nx = box.querySelector('.ig-arr.n');
+      if (p) p.hidden = i === 1; if (nx) nx.hidden = i === n;
+    };
+    tr.addEventListener('scroll', upd, {passive: true});
+    box.querySelectorAll('.ig-arr').forEach(b => b.addEventListener('click', () =>
+      tr.scrollBy({left: (b.classList.contains('n') ? 1 : -1) * tr.clientWidth, behavior: 'smooth'})));
+  });
+  root.querySelectorAll('.ig-cap').forEach(c => c.addEventListener('click', () => c.classList.toggle('curta')));
+  root.querySelectorAll('.reel').forEach(r => {
+    const v = r.querySelector('video'), b = r.querySelector('.som');
+    const tog = () => { v.muted = !v.muted; b.hidden = !v.muted; if (!v.muted) { document.querySelectorAll('.reel video').forEach(o => { if (o !== v) o.muted = true; }); v.play(); } };
+    b.addEventListener('click', e => { e.stopPropagation(); tog(); });
+    v.addEventListener('click', tog);
+    io.observe(v);
+  });
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause(); }), {threshold: .5});
+
+function render(f) {
+  const grade = $('#grade'), sec = $('#perfil');
+  sec.hidden = f !== 'perfil'; grade.hidden = f === 'perfil';
+  if (f === 'perfil') { $('#telaPerfil').innerHTML = perfil(ITENS); return; }
+  const lista = f === 'story' ? ITENS.filter(i => i.story) : ITENS.filter(i => f === 'todos' || i.tipo === f);
+  grade.innerHTML = lista.map(it => {
+    const n = NOTAS[it.id] || {tag: it.tipo, h: it.titulo, p: ''};
+    const tela = f === 'story' ? story(it) : it.tipo === 'reel' ? reel(it) : feed(it);
+    const dl = it.tipo === 'reel' ? `<a href="${SOC + it.midia[0]}" download>Baixar vídeo</a>` : `<a href="${SOC + (f === 'story' ? it.story : it.midia[0])}" target="_blank" rel="noopener">Abrir em tamanho real</a>`;
+    return `<article class="peca"><div class="cel">${tela}</div>
+      <div class="nota"><span class="etiqueta ${it.tipo === 'reel' ? 'etiqueta-brasa' : it.tipo === 'carrossel' ? 'etiqueta-ouro' : ''}">${f === 'story' ? 'Stories · 9:16' : esc(n.tag)}</span>
+      <h3>${esc(n.h)}</h3><p>${esc(n.p)}</p><div class="acoes">${dl}</div></div></article>`;
+  }).join('');
+  bind(grade);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.reel video').forEach(v => v.pause());
+  render(b.dataset.f);
+}));
+fetch(SOC + 'manifest.json').then(r => r.json()).then(m => { ITENS = m.itens; render('todos'); })
+  .catch(() => { $('#grade').innerHTML = '<p>Não foi possível carregar as peças.</p>'; });
+</script>
+</body>
+</html>

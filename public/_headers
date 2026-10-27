@@ -1,0 +1,8 @@
+/assets/*
+  Cache-Control: public, max-age=604800
+/apresentacao/*
+  X-Robots-Tag: noindex, nofollow
+/design-system/*
+  X-Robots-Tag: noindex, nofollow
+/social-media/*
+  X-Robots-Tag: noindex, nofollow

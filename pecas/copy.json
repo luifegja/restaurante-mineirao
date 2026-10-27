@@ -1,0 +1,81 @@
+{
+  "estaticos": {
+    "E1": {
+      "kicker": "Self-service à vontade",
+      "bilhete": "pode repetir, uai!",
+      "titulo": "Comida de vó, *sem viajar pra Minas*.",
+      "sub": "Tropeiro, carne de panela, frango assado e salada fresquinha. Tempero caseiro, todo dia.",
+      "cta": "Chama no WhatsApp",
+      "icone": "zap",
+      "foto": "farofa",
+      "pos": "50% 40%",
+      "selo": ["R$44,90", "livre +<br>3 espetos"],
+      "legenda": "Comida de vó, sem precisar pegar a Fernão Dias 😅\n\nNo Mineirão o self-service é livre: tropeiro, carne de panela, frango assado, salada fresquinha e mais 3 espetinhos da brasa por R$44,90.\n\n📍 Rua Bolívia, 833 – Enseada (de frente pra lateral do Carrefour)\n⏰ Seg. a sáb. · 11h às 15h30\n\nMarca aqui quem te deve um almoço 👇\n\n#comidamineira #guaruja #enseada #selfservice #almoco"
+    },
+    "E2": {
+      "kicker": "Marmitex · Delivery na Enseada",
+      "bilhete": "chega quentinho!",
+      "titulo": "Seu almoço resolvido *antes da fome bater*.",
+      "sub": "Marmitas a partir de R$25. Pede direto no Zap e fala com quem cozinha.",
+      "cta": "Pedir no WhatsApp",
+      "icone": "zap",
+      "foto": "ensopado",
+      "pos": "50% 55%",
+      "selo": ["R$25", "marmita<br>a partir de"],
+      "legenda": "Reunião às 13h, fome às 11h50. A gente conhece esse filme 🎬\n\nMarmitex do Mineirão a partir de R$25, com comida mineira de verdade e entrega na Enseada.\n\n📲 Pede direto: (13) 98191-9888\nPedindo direto cê fala com quem cozinha, tira dúvida e ainda ganha mimo no primeiro pedido (manda TREMBAO).\n\n#marmitex #delivery #guaruja #enseada #comidamineira"
+    },
+    "E3": {
+      "kicker": "Avaliação real no Google",
+      "bilhete": "o povo já decidiu",
+      "titulo": "88 avaliações. Nota *4,7*.",
+      "sub": "Falta só a sua. Rua Bolívia, 833, de frente pra lateral do Carrefour.",
+      "cta": "Como chegar",
+      "icone": "pin",
+      "foto": "dono-salao",
+      "pos": "50% 30%",
+      "selo": ["4,7", "no<br>Google"],
+      "legenda": "88 avaliações e nota 4,7 no Google ⭐\n\nA gente não pediu pra ninguém escrever bonito: é o povo da Enseada que vem almoçar e volta.\n\nJá veio? Deixa a sua avaliação, que ajuda demais um restaurante de família 🙏\nAinda não veio? Rua Bolívia, 833. Salão novo, climatizado, pra mais de 80 pessoas.\n\n#guaruja #enseada #restaurante #comidamineira"
+    }
+  },
+  "carrosseis": {
+    "C1": {
+      "foto_capa": "feijao",
+      "pos_capa": "50% 70%",
+      "foto_cta": "farofa",
+      "slides": [
+        {"kicker": "Teste rápido", "titulo": "3 sinais de que hoje é dia de *comida mineira*", "sub": "Se marcou dois, cê já sabe o caminho."},
+        {"label": "Sinal 01", "titulo": "A marmita da firma *não desce mais*.", "texto": "Arroz empapado, frango sem tempero. Cê merece mais que isso numa terça-feira.", "foto": "arroz"},
+        {"label": "Sinal 02", "titulo": "Cê sonhou com *feijão tropeiro*.", "texto": "Com linguiça, couve e aquela farofinha. Acontece com os melhores.", "foto": "linguica"},
+        {"label": "Sinal 03", "titulo": "Bateu saudade de *comida de vó*.", "texto": "Panela no fogo, tempero caseiro e gosto de almoço de domingo em plena quarta.", "foto": "ensopado"},
+        {"titulo": "Diagnóstico: *fome de Minas*.", "texto": "Self-service livre de seg. a sáb., das 11h às 15h30. Rua Bolívia, 833, Enseada.", "botao": "Chama no WhatsApp", "icone": "zap"}
+      ],
+      "legenda": "Teste rápido: quantos cê marcou? 👇\n\n1️⃣ A marmita da firma não desce mais\n2️⃣ Cê sonhou com feijão tropeiro\n3️⃣ Bateu saudade de comida de vó\n\nSe marcou dois, o diagnóstico é fome de Minas. O tratamento fica na Rua Bolívia, 833 😄\n\nManda pra aquele amigo que só almoça miojo.\n\n#comidamineira #guaruja #enseada #almoco"
+    },
+    "C2": {
+      "foto_capa": "linguica",
+      "pos_capa": "50% 45%",
+      "foto_cta": "batata",
+      "slides": [
+        {"kicker": "Conta que ninguém te conta", "titulo": "Pedir direto *vale mais a pena*. Te explico.", "sub": "Mesma comida, mesma cozinha. Muda pra onde vai o seu dinheiro."},
+        {"label": "No app", "titulo": "Uma parte do que cê paga *fica com o app*.", "texto": "Comissão e taxas que o restaurante precisa embutir no preço. É assim que funciona.", "foto": "ovos"},
+        {"label": "Direto no Zap", "titulo": "Cê fala com *quem cozinha*.", "texto": "Pede sem cebola, pergunta o prato do dia, tira dúvida. Atendimento de gente.", "foto": "frango"},
+        {"label": "Só no direto", "titulo": "Mimo no *primeiro pedido*.", "texto": "Manda TREMBAO no WhatsApp ou pede pelo cardápio online e ganha um agrado da casa.", "foto": "sorvete"},
+        {"titulo": "Salva o *Zap* da gente.", "texto": "(13) 98191-9888. Ou pede pelo cardápio online: chega igual, e o dinheiro fica aqui na Enseada.", "botao": "Pedir direto", "icone": "zap"}
+      ],
+      "legenda": "Pergunta sincera: cê sabia que, quando pede pelo app, uma parte do valor fica com a plataforma? 🤔\n\nNão tem nada de errado com o app. Mas pedindo direto com a gente:\n✅ cê fala com quem cozinha\n✅ pede do seu jeito\n✅ ganha mimo no primeiro pedido (manda TREMBAO)\n\n📲 (13) 98191-9888 ou cardápio online no link da bio.\n\n#delivery #guaruja #enseada #marmitex"
+    },
+    "C3": {
+      "foto_capa": "picanha",
+      "pos_capa": "50% 50%",
+      "foto_cta": "logo-parede",
+      "slides": [
+        {"kicker": "Bastidores", "titulo": "Churrasco *todo santo dia*.", "sub": "Não precisa esperar o fim de semana. Vem ver como nasce o almoço do Mineirão."},
+        {"label": "Brasa", "titulo": "O braseiro fica *aceso o dia todo*.", "texto": "Espetinho, linguiça e carne no ponto, saindo da brasa direto pro buffet.", "foto": "grelha"},
+        {"label": "Panela", "titulo": "Tudo *fresquinho*, todo dia.", "texto": "Tropeiro, carne cozida com batata, frango assado. Receita de família, tempero caseiro.", "foto": "peixe-ensopado"},
+        {"label": "Seu prato", "titulo": "Livre + *3 espetos* por R$44,90.", "texto": "Monta do jeito que cê ama e ainda leva três espetinhos da brasa.", "foto": "picanha-corte"},
+        {"titulo": "Bora almoçar *na Enseada*?", "texto": "Seg. a sáb., 11h às 15h30. Salão novo, climatizado, pra mais de 80 pessoas.", "botao": "Como chegar", "icone": "pin"}
+      ],
+      "legenda": "Fim de semana é muito longe pra esperar um churrasco 🔥\n\nNo Mineirão o braseiro fica aceso todo santo dia:\n🍢 espetinho R$15\n🍱 marmitex churrasco misto M R$40 · G R$50\n🥩 self-service livre + 3 espetos R$44,90\n\n📍 Rua Bolívia, 833 – Enseada\n⏰ Seg. a sáb. · 11h às 15h30\n\n#churrasco #espetinho #guaruja #enseada"
+    }
+  }
+}

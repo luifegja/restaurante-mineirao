@@ -1,0 +1,138 @@
+{
+  "M1": {
+    "titulo": "Hoje tem feijoada",
+    "arquivo": "reel-Da0eYjdCO40.mp4",
+    "inicio": 17.0,
+    "duracao": 34.5,
+    "kicker": "Buffet de hoje",
+    "headline": "Feijoada com *mais carne que feijão*",
+    "headline_seg": 6,
+    "legendas": "whisper",
+    "correcoes": {
+      "Minerão": "Mineirão",
+      "frango e empanado com": "frango empanado com",
+      "panamento crocante": "empanamento crocante",
+      "coisa chique, e": "coisa chique!",
+      "feijoada é": "feijoada",
+      "cremoso, mais carne": "cremosa, mais carne"
+    },
+    "destaques": [
+      "feijoada",
+      "carne",
+      "panela",
+      "crocante",
+      "chique",
+      "cremosa",
+      "mineirão",
+      "bom"
+    ],
+    "endcard": {
+      "pergunta": "Bateu a *fome*?",
+      "acao": "Pede direto no Zap e garante a sua"
+    },
+    "legenda": "Hoje é dia de feijoada no Mineirão 🖤 Cremosa, com mais carne do que feijão. Coisa chique, sô.\n\nE ainda tem carne de panela, frango empanado crocante feito aqui e tropeiro com couve.\n\n📍 Rua Bolívia, 833 – Enseada\n📲 Delivery direto: (13) 98191-9888\n\n#feijoada #comidamineira #guaruja #enseada"
+  },
+  "M2": {
+    "titulo": "Churrasco todo santo dia",
+    "arquivo": "reel-DYXcLskiyTo.mp4",
+    "inicio": 0,
+    "duracao": 15.0,
+    "corte_topo": 0.06,
+    "kicker": "Braseiro aceso",
+    "headline": "Churrasco *todo santo dia*",
+    "headline_seg": 4.5,
+    "legendas": [
+      {
+        "start": 0.6,
+        "end": 2.6,
+        "text": "Não precisa esperar"
+      },
+      {
+        "start": 2.6,
+        "end": 4.4,
+        "text": "o *fim de semana*"
+      },
+      {
+        "start": 4.8,
+        "end": 7.0,
+        "text": "Espetinho *R$15*"
+      },
+      {
+        "start": 7.0,
+        "end": 9.4,
+        "text": "Marmitex misto *R$40*"
+      },
+      {
+        "start": 9.4,
+        "end": 11.8,
+        "text": "Carne no quilo *R$130*"
+      },
+      {
+        "start": 12.0,
+        "end": 14.6,
+        "text": "Ponto *do seu jeito*"
+      }
+    ],
+    "endcard": {
+      "pergunta": "Tá com *fome* de brasa?",
+      "acao": "Pede direto: chega quentinho"
+    },
+    "legenda": "Fim de semana é muito longe pra esperar um churrasco 🔥\n\nNo Mineirão o braseiro fica aceso todo santo dia:\n🍢 Espetinho R$15\n🍱 Marmitex churrasco misto M R$40 · G R$50\n⚖️ Carne no quilo R$130\n\n📲 Pede direto: (13) 98191-9888\n\n#churrasco #espetinho #guaruja #enseada"
+  },
+  "M3": {
+    "titulo": "Pede direto, uai",
+    "arquivo": "reel-DT4gNyrjZZ-.mp4",
+    "inicio": 11.0,
+    "duracao": 24.0,
+    "kicker": "Delivery na Enseada",
+    "headline": "Seu almoço *sem taxa de app*",
+    "headline_seg": 5,
+    "legendas": [
+      {
+        "start": 0.8,
+        "end": 3.2,
+        "text": "Tropeiro *crocante*"
+      },
+      {
+        "start": 3.4,
+        "end": 5.8,
+        "text": "Linguiça *da brasa*"
+      },
+      {
+        "start": 6.0,
+        "end": 8.6,
+        "text": "Arroz *soltinho*"
+      },
+      {
+        "start": 8.8,
+        "end": 11.4,
+        "text": "Ovo, salada, *batata frita*"
+      },
+      {
+        "start": 11.8,
+        "end": 14.6,
+        "text": "Marmita a partir de *R$25*"
+      },
+      {
+        "start": 15.0,
+        "end": 18.4,
+        "text": "Pedindo *direto no Zap*"
+      },
+      {
+        "start": 18.6,
+        "end": 21.4,
+        "text": "cê fala com *quem cozinha*"
+      },
+      {
+        "start": 21.6,
+        "end": 23.8,
+        "text": "e ganha *mimo no 1º pedido*"
+      }
+    ],
+    "endcard": {
+      "pergunta": "Salva o *Zap* da gente",
+      "acao": "(13) 98191-9888 · manda TREMBAO"
+    },
+    "legenda": "Marmita mineira a partir de R$25, com entrega na Enseada 🛵\n\nPede direto no nosso WhatsApp: cê fala com quem cozinha, pede do seu jeito e ainda ganha um mimo no primeiro pedido. É só mandar TREMBAO.\n\n📲 (13) 98191-9888\n\n#marmitex #delivery #guaruja #enseada #comidamineira"
+  }
+}

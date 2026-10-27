@@ -1,0 +1,36 @@
+# Restaurante Mineirão — kit de marketing (L.F Consultoria e Sistemas)
+
+Restaurante de comida mineira na Enseada, Guarujá/SP (Rua Bolívia, 833 · WhatsApp 13 98191-9888 · @restaurantemineirao833).
+Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev
+
+## Páginas (`public/`)
+| Rota | O que é |
+|---|---|
+| `/` | site institucional (SEO local, schema Restaurant) |
+| `/cardapio/` | cardápio online → pedido no WhatsApp com etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`) |
+| `/social-media/` | vitrine das peças em moldura de Instagram (lê `assets/social/manifest.json`) — noindex |
+| `/apresentacao/` | proposta da agência (deck scroll-snap, modelo Dra. Ana) — noindex |
+| `/design-system/` | design system "Trem Bão" vivo — noindex |
+
+## Fonte única
+- Tokens/componentes: `public/assets/ds.css` (o render das peças e dos vídeos também usa).
+- Brasão: `public/assets/logo/brasao.svg` → `python pecas/marca.py` gera brasao.js, PNGs, avatar, favicon e og.jpg.
+- Rastreio: `public/assets/rastreio.js` (origem no localStorage, links `.js-zap`, eventos `dataLayer`).
+- Regras de marca e voz: `design-system.md`.
+
+## Pipeline das peças (mesmo método do EliteTopTeam)
+1. `python pecas/fotos.py`: frames em `midia/fotos/*.jpg` → `public/assets/fotos/*.webp` (recorta legendas queimadas).
+2. `python pecas/render.py [E1 C2 ...]`: `pecas/copy.json` → `pecas/out/` (estático 4:5 + 9:16; carrossel = canvas 5400px fatiado em 5).
+3. `python videos/editar.py M1 M2 M3` e depois `python videos/endcard.py M1 M2 M3`: `videos/videos.json` → `videos/final/*.mp4`.
+   `"legendas": "whisper"` transcreve com faster-whisper (cache em `midia/analise/`); uma lista vira texto cinético.
+4. `python pecas/exportar_web.py`: JPG, reels 720p e `manifest.json` em `public/assets/social/`.
+5. Deploy: `npx wrangler pages deploy public --project-name restaurante-mineirao --branch main --commit-dirty=true`.
+
+Brutos (reels baixados com yt-dlp), frames e saídas intermediárias ficam fora do git (ver .gitignore).
+
+## Regras
+- Só foto/vídeo real do restaurante. Nunca banco de imagem ou IA de comida.
+- Preços: os reais vêm das legendas do Instagram (2026). O cardápio online é **demonstrativo** até o restaurante validar.
+- Nada de depoimento inventado. Os comentários do site são comentários reais do Instagram, sem @.
+- Na proposta, os valores de investimento estão como `[A DEFINIR]`.
+- Edite arquivos com acento pelo Edit/Python, nunca com PowerShell `Set-Content`.

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cardápio Online · Mineirão Restaurante</title>
+<meta name="description" content="Peça direto do Mineirão: marmitex, churrasco e pratos mineiros com entrega na Enseada, Guarujá. Sem taxa de app.">
+<meta property="og:title" content="Cardápio do Mineirão · peça direto, sem taxa de app">
+<meta property="og:image" content="https://restaurante-mineirao.pages.dev/assets/logo/og.jpg">
+<meta name="theme-color" content="#12332A">
+<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--f-texto);background:var(--pano);color:var(--cafe);padding-bottom:110px}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+header{background:var(--mata);color:var(--pano);position:relative;overflow:hidden}
+header .wrap{display:flex;align-items:center;gap:18px;padding-top:22px;padding-bottom:22px}
+header .br{width:120px;flex:none}
+header h1{font:400 1.7rem/1.05 var(--f-display)}
+.status{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600;margin-top:8px}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--zap);box-shadow:0 0 0 4px rgba(37,211,102,.2)}
+.status.fechado i{background:var(--brasa);box-shadow:0 0 0 4px rgba(198,43,58,.25)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;opacity:.8;margin-top:6px}
+.demo{background:var(--milho);color:var(--ferro);text-align:center;font-weight:700;font-size:.78rem;padding:7px 12px}
+.banner{margin:18px 0 6px;border-radius:var(--r-l);padding:18px 20px;background:var(--brasa);color:#fff;display:flex;gap:16px;align-items:center;position:relative;overflow:hidden}
+.banner b{font:400 1.25rem/1.1 var(--f-display);display:block;margin-bottom:4px}
+.banner p{font-size:.9rem;opacity:.95}
+.banner code{background:rgba(255,255,255,.2);padding:.1em .45em;border-radius:6px;font-weight:800;letter-spacing:.06em}
+.banner .ic{font-size:2.2rem;flex:none}
+.chips{position:sticky;top:0;z-index:20;background:rgba(246,238,223,.95);backdrop-filter:blur(8px);border-bottom:1px solid rgba(62,39,24,.08)}
+.chips .wrap{display:flex;gap:8px;overflow-x:auto;padding-top:10px;padding-bottom:10px;scrollbar-width:none}
+.chips .wrap::-webkit-scrollbar{display:none}
+.chips a{flex:none;text-decoration:none;font-weight:700;font-size:.88rem;padding:.6em 1em;border-radius:999px;background:#fff;color:var(--cafe);box-shadow:0 1px 0 rgba(0,0,0,.05)}
+.chips a.on{background:var(--mata);color:var(--pano)}
+.cat{padding-top:26px;scroll-margin-top:60px}
+.cat h2{font:400 1.6rem var(--f-display);display:flex;align-items:baseline;gap:10px}
+.cat h2 small{font:600 .8rem var(--f-texto);opacity:.6}
+.cat>p{font-size:.88rem;opacity:.7;margin:4px 0 6px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:14px;padding:16px 0;border-bottom:1.5px dashed rgba(138,90,53,.25);align-items:center}
+.item h3{font-size:1.02rem;font-weight:700;margin-bottom:3px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.item h3 .etiqueta{font-size:.6rem;padding:.4em .6em}
+.item p{font-size:.86rem;opacity:.75;line-height:1.4}
+.item .preco{margin-top:8px;display:block;font-size:1.1rem}
+.item .preco s{font:500 .8rem var(--f-texto);color:var(--madeira);opacity:.7;margin-left:6px}
+.thumb{position:relative;width:104px;height:104px}
+.thumb img,.thumb .emo{width:104px;height:104px;border-radius:18px;object-fit:cover;background:var(--pano-2);display:grid;place-items:center;font-size:2.6rem}
+.add{position:absolute;right:-6px;bottom:-6px;width:38px;height:38px;border-radius:50%;border:0;background:var(--brasa);color:#fff;font-size:1.5rem;line-height:1;box-shadow:0 6px 16px rgba(198,43,58,.4);display:grid;place-items:center}
+.qty{position:absolute;right:-6px;bottom:-6px;display:flex;align-items:center;background:var(--brasa);color:#fff;border-radius:999px;box-shadow:0 6px 16px rgba(198,43,58,.4)}
+.qty button{width:34px;height:36px;border:0;background:none;color:#fff;font-size:1.25rem}
+.qty span{min-width:18px;text-align:center;font-weight:800}
+.clube{margin:30px 0 10px;border-radius:var(--r-l);background:var(--mata);color:var(--pano);padding:24px;position:relative;overflow:hidden}
+.clube h2{font:400 1.5rem var(--f-display);margin:8px 0}
+.carimbos{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-top:14px}
+.carimbos i{aspect-ratio:1;border-radius:50%;border:2px dashed rgba(241,210,122,.5);display:grid;place-items:center;font-style:normal;font-size:.8rem}
+.carimbos i.ok{background:var(--ouro);border-color:var(--ouro);color:var(--ferro)}
+.carimbos i:last-child{border-color:var(--milho);color:var(--milho)}
+/* barra do carrinho */
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(0deg,var(--pano) 60%,rgba(246,238,223,0))}
+.barra button{width:100%;max-width:728px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;border:0;border-radius:18px;background:var(--brasa);color:#fff;padding:16px 20px;font-weight:800;font-size:1rem;box-shadow:var(--sombra-brasa)}
+.barra .n{background:rgba(255,255,255,.22);border-radius:999px;padding:.2em .65em;margin-right:8px}
+/* gaveta */
+.ov{position:fixed;inset:0;z-index:80;background:rgba(20,16,12,.55);display:none}
+.ov.on{display:block}
+.gav{position:fixed;left:0;right:0;bottom:0;z-index:90;max-height:92vh;overflow-y:auto;background:var(--pano);border-radius:26px 26px 0 0;transform:translateY(105%);transition:transform .28s ease;padding:10px 0 24px}
+.gav{visibility:hidden;transition:transform .28s ease,visibility 0s .28s}
+.gav.on{transform:none;visibility:visible;transition:transform .28s ease}
+.gav .puxa{width:44px;height:5px;border-radius:3px;background:rgba(62,39,24,.2);margin:4px auto 12px}
+.gav h2{font:400 1.5rem var(--f-display);display:flex;justify-content:space-between;align-items:center}
+.gav h2 button{border:0;background:none;font-size:1.6rem;color:var(--cafe)}
+.linha{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1.5px dashed rgba(138,90,53,.22);align-items:center}
+.linha .mini{display:flex;align-items:center;background:#fff;border-radius:999px}
+.linha .mini button{width:30px;height:30px;border:0;background:none;font-size:1.1rem;color:var(--brasa)}
+fieldset{border:0;padding:0;margin:18px 0 0}
+legend{font:700 .72rem var(--f-marca);letter-spacing:.16em;text-transform:uppercase;color:var(--madeira);margin-bottom:8px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg label{flex:1;min-width:96px}
+.seg input{position:absolute;opacity:0}
+.seg span{display:block;text-align:center;padding:.75em .6em;border-radius:14px;background:#fff;font-weight:700;font-size:.9rem;outline:2px solid transparent}
+.seg input:checked+span{outline-color:var(--brasa);color:var(--brasa)}
+.seg input:focus-visible+span{box-shadow:0 0 0 3px rgba(198,43,58,.3)}
+.campo{display:grid;gap:6px;margin-top:10px}
+.campo span{font-size:.82rem;font-weight:600}
+.campo input,.campo textarea{font:inherit;border:1.5px solid rgba(62,39,24,.18);border-radius:12px;padding:.8em .9em;background:#fff;color:var(--cafe)}
+.campo input:focus,.campo textarea:focus{outline:2px solid var(--brasa);border-color:transparent}
+.cupom{display:flex;gap:8px;margin-top:10px}
+.cupom input{flex:1;min-width:0;text-transform:uppercase;font:inherit;border:1.5px solid rgba(62,39,24,.18);border-radius:12px;padding:.8em .9em;background:#fff;color:var(--cafe)}
+.cupom input::placeholder{text-transform:none}
+.cupom button{border:0;border-radius:12px;background:var(--mata);color:var(--pano);font-weight:700;padding:0 16px}
+.cupom-msg{font-size:.84rem;margin-top:6px;font-weight:600;color:var(--selo)}
+.tot{margin-top:18px;background:#fff;border-radius:18px;padding:14px 16px;display:grid;gap:6px;font-size:.92rem}
+.tot div{display:flex;justify-content:space-between}
+.tot .g{font-weight:800;font-size:1.1rem;border-top:1.5px dashed rgba(138,90,53,.3);padding-top:8px;margin-top:4px}
+.enviar{width:100%;margin-top:16px}
+.aviso{font-size:.78rem;opacity:.65;margin-top:10px;text-align:center}
+.vazio{text-align:center;padding:30px 0;opacity:.7}
+footer{text-align:center;font-size:.82rem;opacity:.7;padding:30px 16px}
+footer a{color:var(--brasa);font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="grao" style="opacity:.12"></div>
+  <div class="wrap">
+    <a href="../" class="br" data-brasao aria-label="Voltar ao site do Mineirão"></a>
+    <div>
+      <h1>Cardápio do Mineirão</h1>
+      <div class="status" id="status"><i></i><span>Verificando horário…</span></div>
+      <div class="meta"><span>🕚 Seg. a sáb. 11h–15h30</span><span>🛵 Entrega na Enseada</span><span>⭐ 4,7 Google</span></div>
+    </div>
+  </div>
+  <div class="xadrez" style="height:12px"></div>
+</header>
+<div class="demo">Cardápio demonstrativo · itens e preços ilustrativos, a confirmar com o restaurante</div>
+
+<nav class="chips" aria-label="Categorias"><div class="wrap" id="chips"></div></nav>
+
+<main class="wrap">
+  <div class="banner" id="banner">
+    <span class="ic">🎁</span>
+    <div><b>Primeiro pedido direto tem mimo da casa</b><p>Use o cupom <code>TREMBAO</code> no fechamento. Pedindo aqui o pedido vai direto pra cozinha, sem taxa de app.</p></div>
+  </div>
+  <div id="menu"></div>
+
+  <section class="clube" aria-labelledby="clube-t">
+    <div class="grao" style="opacity:.12"></div>
+    <span class="eyebrow">Clube Trem Bão</span>
+    <h2 id="clube-t">A cada 10 pedidos diretos, o 11º marmitex é por nossa conta.</h2>
+    <p style="opacity:.85;font-size:.92rem">Vale para pedidos feitos aqui ou no nosso WhatsApp. A contagem é pelo seu número de telefone.</p>
+    <div class="carimbos" id="carimbos" aria-label="Seus pedidos no clube"></div>
+  </section>
+</main>
+
+<footer>Mineirão Restaurante · Rua Bolívia, 833 · Enseada, Guarujá · <a href="../">Voltar ao site</a></footer>
+
+<div class="barra" id="barra" hidden><button type="button" id="abrir"><span><span class="n" id="bn">0</span>Ver pedido</span><span id="bt">R$ 0,00</span></button></div>
+
+<div class="ov" id="ov"></div>
+<aside class="gav" id="gav" role="dialog" aria-modal="true" aria-labelledby="gav-t">
+  <div class="wrap">
+    <div class="puxa"></div>
+    <h2 id="gav-t">Seu pedido <button type="button" id="fechar" aria-label="Fechar">×</button></h2>
+    <div id="linhas"></div>
+    <form id="form" novalidate>
+      <fieldset><legend>Como cê quer receber?</legend>
+        <div class="seg"><label><input type="radio" name="modo" value="Entrega" checked><span>🛵 Entrega</span></label><label><input type="radio" name="modo" value="Retirada"><span>🏃 Retirar no balcão</span></label></div>
+      </fieldset>
+      <label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required placeholder="Como a gente te chama?"></label>
+      <label class="campo" id="campo-end"><span>Endereço de entrega</span><input name="end" autocomplete="street-address" placeholder="Rua, número, complemento"></label>
+      <fieldset><legend>Pagamento</legend>
+        <div class="seg"><label><input type="radio" name="pag" value="Pix" checked><span>Pix</span></label><label><input type="radio" name="pag" value="Cartão na entrega"><span>Cartão</span></label><label><input type="radio" name="pag" value="Dinheiro"><span>Dinheiro</span></label></div>
+      </fieldset>
+      <label class="campo" id="campo-troco" hidden><span>Troco pra quanto?</span><input name="troco" inputmode="decimal" placeholder="Ex.: 100"></label>
+      <label class="campo"><span>Observação</span><textarea name="obs" rows="2" placeholder="Sem cebola, ponto da carne, talheres…"></textarea></label>
+      <div class="cupom"><input name="cupom" aria-label="Cupom" placeholder="Cupom (ex.: TREMBAO)"><button type="button" id="aplicar">Aplicar</button></div>
+      <p class="cupom-msg" id="cupom-msg" aria-live="polite"></p>
+      <div class="tot" id="tot"></div>
+      <button class="btn btn-zap enviar" type="submit"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Enviar pedido no WhatsApp</button>
+      <p class="aviso">O pedido abre no seu WhatsApp já escrito. A taxa de entrega e o tempo são confirmados pelo restaurante na conversa.</p>
+    </form>
+  </div>
+</aside>
+
+<script src="../assets/logo/brasao.js"></script>
+<script src="../assets/rastreio.js"></script>
+<script>
+const F = '../assets/fotos/';
+const CARDAPIO = [
+ {id:'marmitex', nome:'Marmitex', nota:'Arroz, feijão, mistura do dia, guarnição e salada.', itens:[
+  {id:'mp', n:'Marmita P', d:'Pra quem come de garfo leve. Mistura do dia + 2 guarnições.', p:25, f:'arroz.webp', tag:'Mais barata'},
+  {id:'mm', n:'Marmita M', d:'A queridinha da Enseada. Mistura do dia + 3 guarnições.', p:30, f:'ensopado.webp', tag:'Mais pedida'},
+  {id:'mg', n:'Marmita G', d:'Fome de peão. Duas misturas + 3 guarnições.', p:35, f:'farofa.webp'},
+  {id:'cm', n:'Marmitex Churrasco Misto M', d:'Arroz, feijão, farofa, vinagrete e mix da brasa.', p:40, f:'linguica.webp'},
+  {id:'cg', n:'Marmitex Churrasco Misto G', d:'O mesmo, com mais carne. Dá pra dividir (ou não).', p:50, f:'picanha.webp'}]},
+ {id:'churrasco', nome:'Churrasco', nota:'Braseiro aceso todo santo dia.', itens:[
+  {id:'ep', n:'Espetinho', d:'Carne, frango ou linguiça. Escolhe na observação.', p:15, f:'grelha.webp'},
+  {id:'ck', n:'Carne na brasa · 500g', d:'Corte do dia no ponto que cê pedir (R$130/kg).', p:65, f:'picanha-corte.webp', tag:'Brasa'},
+  {id:'lg', n:'Porção de linguiça', d:'Linguiça assada com farofa e vinagrete.', p:28, f:'linguica.webp'}]},
+ {id:'casa', nome:'Pratos da casa', nota:'O sabor de Minas, montado na hora.', itens:[
+  {id:'fj', n:'Feijoada do Mineirão', d:'Cremosa, com mais carne que feijão. Arroz, couve, farofa e laranja.', p:38, f:'feijao.webp', tag:'Coisa chique'},
+  {id:'tp', n:'Feijão tropeiro', d:'Com linguiça, ovo, couve e torresminho.', p:34, f:'farofa.webp'},
+  {id:'cp', n:'Carne de panela com batata', d:'Cozida devagar até desmanchar.', p:34, f:'ensopado.webp'},
+  {id:'fe', n:'Frango empanado crocante', d:'Empanamento feito aqui, com arroz, feijão e salada.', p:30, f:'peixe-ensopado.webp'},
+  {id:'fa', n:'Frango assado', d:'Coxa e sobrecoxa douradinhas, com acompanhamentos.', p:30, f:'frango.webp'}]},
+ {id:'sobremesas', nome:'Sobremesas', nota:'Pra fechar com chave de ouro.', itens:[
+  {id:'sv', n:'Sorvete · pote 400g', d:'Escolha os sabores na observação (R$89/kg).', p:35.6, f:'sorvete.webp'},
+  {id:'rj', n:'Romeu e Julieta', d:'Goiabada cascão com queijo minas.', p:12, e:'🧀'},
+  {id:'dl', n:'Doce de leite com queijo', d:'O clássico da roça.', p:12, e:'🍮'}]},
+ {id:'bebidas', nome:'Bebidas', itens:[
+  {id:'rl', n:'Refrigerante lata', d:'Coca-Cola, Guaraná ou Fanta.', p:7, e:'🥤'},
+  {id:'r2', n:'Refrigerante 2L', d:'Pra família toda.', p:15, e:'🍾'},
+  {id:'sn', n:'Suco natural 500ml', d:'Laranja, limão ou maracujá.', p:10, e:'🍹'},
+  {id:'ag', n:'Água mineral', d:'Com ou sem gás.', p:4, e:'💧'}]}
+];
+const CUPONS = {TREMBAO:{msg:'Cupom aplicado: mimo da casa no seu primeiro pedido direto 🎁', mimo:'Doce de leite com queijo de cortesia'}};
+const brl = v => v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ITENS = Object.fromEntries(CARDAPIO.flatMap(c => c.itens.map(i => [i.id, i])));
+const $ = s => document.querySelector(s);
+
+let carrinho = {};
+try { carrinho = JSON.parse(MN.ls.get('mn_carrinho') || '{}'); } catch (e) {}
+for (const k in carrinho) if (!ITENS[k]) delete carrinho[k];
+let cupom = null;
+
+/* --- horário (Seg–Sáb, 11h–15h30, horário de Brasília) --- */
+(function status() {
+  const agora = new Date(new Date().toLocaleString('en-US', {timeZone:'America/Sao_Paulo'}));
+  const d = agora.getDay(), m = agora.getHours() * 60 + agora.getMinutes();
+  const aberto = d >= 1 && d <= 6 && m >= 660 && m < 930;
+  const el = $('#status');
+  el.classList.toggle('fechado', !aberto);
+  el.querySelector('span').textContent = aberto ? 'Aberto agora · até 15h30' : 'Fechado agora · peça pra amanhã a partir das 11h';
+})();
+
+/* --- banner por origem: quem veio do QR da sacola do iFood ganha mensagem própria --- */
+if (MN.origem === 'ifood') {
+  $('#banner').innerHTML = '<span class="ic">🛵</span><div><b>Que bom te ver por aqui!</b><p>Viu nosso cartão na sacola? Pedindo direto cê fala com a cozinha, e o primeiro pedido tem mimo da casa com o cupom <code>TREMBAO</code>.</p></div>';
+}
+
+function renderMenu() {
+  $('#chips').innerHTML = CARDAPIO.map((c, i) => `<a href="#${c.id}" class="${i ? '' : 'on'}">${c.nome}</a>`).join('');
+  $('#menu').innerHTML = CARDAPIO.map(c => `<section class="cat" id="${c.id}"><h2>${c.nome} <small>${c.itens.length} itens</small></h2>${c.nota ? `<p>${c.nota}</p>` : ''}
+    ${c.itens.map(i => `<article class="item"><div><h3>${esc(i.n)}${i.tag ? ` <span class="etiqueta etiqueta-brasa">${i.tag}</span>` : ''}</h3><p>${esc(i.d)}</p>
+      <span class="preco">${brl(i.p)}</span></div>
+      <div class="thumb" data-id="${i.id}">${i.f ? `<img src="${F + i.f}" alt="" loading="lazy">` : `<span class="emo" aria-hidden="true">${i.e}</span>`}${ctl(i.id)}</div></article>`).join('')}</section>`).join('');
+}
+function ctl(id) {
+  const q = carrinho[id] || 0, n = esc(ITENS[id].n);
+  return q ? `<div class="qty"><button type="button" data-a="-" aria-label="Tirar um ${n}">−</button><span>${q}</span><button type="button" data-a="+" aria-label="Mais um ${n}">+</button></div>`
+           : `<button type="button" class="add" data-a="+" aria-label="Adicionar ${n}">+</button>`;
+}
+function mudar(id, d) {
+  const antes = carrinho[id] || 0;
+  carrinho[id] = Math.max(0, antes + d);
+  if (!carrinho[id]) delete carrinho[id];
+  MN.ls.set('mn_carrinho', JSON.stringify(carrinho));
+  if (d > 0) MN.ev('add_to_cart', {item: ITENS[id].n, valor: ITENS[id].p});
+  const t = document.querySelector(`.thumb[data-id="${id}"]`);
+  if (t) t.querySelector('.add,.qty').outerHTML = ctl(id);
+  atualizar();
+}
+function subtotal() { return Object.entries(carrinho).reduce((s, [k, q]) => s + ITENS[k].p * q, 0); }
+function atualizar() {
+  const n = Object.values(carrinho).reduce((a, b) => a + b, 0);
+  $('#barra').hidden = !n;
+  $('#bn').textContent = n; $('#bt').textContent = brl(subtotal());
+  $('#linhas').innerHTML = n ? Object.entries(carrinho).map(([k, q]) => `<div class="linha"><div><b>${esc(ITENS[k].n)}</b><br><small>${brl(ITENS[k].p)} cada</small></div>
+    <div class="mini" data-id="${k}"><button type="button" data-a="-" aria-label="Tirar um">−</button><b>${q}</b><button type="button" data-a="+" aria-label="Mais um">+</button></div></div>`).join('')
+    : '<p class="vazio">Seu pedido tá vazio. Bora escolher?</p>';
+  $('#tot').innerHTML = `<div><span>Subtotal</span><span>${brl(subtotal())}</span></div>
+    ${cupom ? `<div style="color:var(--selo)"><span>🎁 ${esc(CUPONS[cupom].mimo)}</span><span>R$ 0,00</span></div>` : ''}
+    <div><span>Entrega</span><span>confirmada no Zap</span></div><div class="g"><span>Total</span><span>${brl(subtotal())}</span></div>`;
+  if (!n && $('#gav').classList.contains('on')) fechar();
+}
+function carimbos() {
+  const feitos = Math.min(10, +(MN.ls.get('mn_pedidos') || 0));
+  $('#carimbos').innerHTML = Array.from({length: 11}, (_, i) => `<i class="${i < feitos ? 'ok' : ''}">${i === 10 ? '🎁' : i < feitos ? '✓' : i + 1}</i>`).join('');
+  $('#carimbos').style.gridTemplateColumns = 'repeat(11,1fr)';
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const box = b.closest('[data-id]'); mudar(box.dataset.id, b.dataset.a === '+' ? 1 : -1);
+});
+function abrir() { $('#gav').classList.add('on'); $('#ov').classList.add('on'); document.body.style.overflow = 'hidden'; MN.ev('begin_checkout', {valor: subtotal()}); setTimeout(() => $('#fechar').focus(), 50); }
+function fechar() { $('#gav').classList.remove('on'); $('#ov').classList.remove('on'); document.body.style.overflow = ''; }
+$('#abrir').addEventListener('click', abrir);
+$('#fechar').addEventListener('click', fechar);
+$('#ov').addEventListener('click', fechar);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+
+const form = $('#form');
+form.addEventListener('change', () => {
+  $('#campo-end').hidden = form.modo.value !== 'Entrega';
+  $('#campo-troco').hidden = form.pag.value !== 'Dinheiro';
+});
+$('#aplicar').addEventListener('click', () => {
+  const c = form.cupom.value.trim().toUpperCase();
+  cupom = CUPONS[c] ? c : null;
+  $('#cupom-msg').textContent = cupom ? CUPONS[c].msg : c ? 'Cupom não encontrado.' : '';
+  $('#cupom-msg').style.color = cupom ? 'var(--selo)' : 'var(--brasa)';
+  if (cupom) MN.ev('cupom', {cupom: c});
+  atualizar();
+});
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!form.nome.value.trim()) { form.nome.focus(); form.nome.setCustomValidity('Coloca seu nome'); form.nome.reportValidity(); return; }
+  form.nome.setCustomValidity('');
+  if (form.modo.value === 'Entrega' && !form.end.value.trim()) { form.end.focus(); return; }
+  const linhas = Object.entries(carrinho).map(([k, q]) => `• ${q}x ${ITENS[k].n} (${brl(ITENS[k].p * q)})`);
+  const msg = [`Olá, Mineirão! Quero fazer um pedido 😋`, '', ...linhas, '',
+    `*Total: ${brl(subtotal())}*`, cupom ? `Cupom: ${cupom} (${CUPONS[cupom].mimo})` : '',
+    `Nome: ${form.nome.value.trim()}`, `${form.modo.value}${form.modo.value === 'Entrega' ? ': ' + form.end.value.trim() : ''}`,
+    `Pagamento: ${form.pag.value}${form.pag.value === 'Dinheiro' && form.troco.value ? ' (troco pra R$ ' + form.troco.value + ')' : ''}`,
+    form.obs.value.trim() ? `Obs.: ${form.obs.value.trim()}` : ''].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+  MN.ev('whatsapp_order', {valor: subtotal(), itens: linhas.length, cupom: cupom || ''});
+  MN.ls.set('mn_pedidos', String(+(MN.ls.get('mn_pedidos') || 0) + 1));
+  window.open(MN.zap(msg), '_blank', 'noopener');
+  carrinho = {}; MN.ls.set('mn_carrinho', '{}'); renderMenu(); atualizar(); carimbos(); fechar();
+});
+
+/* chips ativos conforme a rolagem */
+const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) document.querySelectorAll('#chips a').forEach(a => a.classList.toggle('on', a.hash === '#' + en.target.id)); }), {rootMargin: '-40% 0px -55% 0px'});
+renderMenu(); atualizar(); carimbos();
+document.querySelectorAll('.cat').forEach(s => io.observe(s));
+MN.ev('view_menu', {});
+</script>
+</body>
+</html>

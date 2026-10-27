@@ -1,0 +1,11 @@
+# mídia bruta e intermediários (pesados, regeneráveis)
+midia/brutos/
+midia/frames/
+midia/analise/
+videos/tmp/
+videos/final/
+pecas/out/
+*.tmp.html
+__pycache__/
+.wrangler/
+node_modules/

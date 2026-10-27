@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Design System Trem Bão</title>
+<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--f-texto);background:var(--pano);color:var(--cafe);line-height:1.55}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+section{padding:88px 0;position:relative;overflow:hidden}
+h2{font:400 clamp(32px,5vw,54px)/1.05 var(--f-display);margin:14px 0 18px}
+.lead{font-size:1.1rem;max-width:680px;opacity:.85}
+/* hero */
+.hero{background:var(--mata);color:var(--pano);padding:56px 0 0}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:center;padding-bottom:64px}
+.hero h1{font:400 clamp(44px,7vw,92px)/.98 var(--f-display);margin:16px 0}
+.hero .mao{font-size:clamp(32px,4vw,48px)}
+.hero p{max-width:520px;opacity:.85}
+.hero-br{max-width:440px;justify-self:center;width:100%}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+nav.toc a{font:700 .78rem var(--f-texto);letter-spacing:.08em;text-transform:uppercase;color:var(--pano);text-decoration:none;padding:.6em 1em;border-radius:999px;outline:1.5px solid rgba(246,238,223,.3)}
+nav.toc a:hover{background:rgba(246,238,223,.1)}
+/* origem */
+.origem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:40px}
+.origem figure{background:#fff;border-radius:var(--r-l);overflow:hidden;box-shadow:var(--sombra)}
+.origem img{width:100%;height:260px;object-fit:cover;display:block}
+.origem figcaption{padding:18px 20px;font-size:.95rem}
+.origem figcaption b{display:block;font:700 .72rem var(--f-marca);letter-spacing:.18em;color:var(--brasa);margin-bottom:4px}
+/* cores */
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-top:36px}
+.cor{border-radius:var(--r-m);overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+.cor i{display:block;height:110px}
+.cor div{padding:12px 14px;font-size:.85rem}
+.cor b{display:block;font-weight:700}
+.cor code{font-size:.78rem;opacity:.7}
+.prop{display:flex;height:22px;border-radius:999px;overflow:hidden;margin-top:28px;max-width:640px}
+/* tipos */
+.tipos{display:grid;gap:18px;margin-top:36px}
+.tipo{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:center;background:#fff;border-radius:var(--r-l);padding:26px 28px}
+.tipo small{font:700 .72rem var(--f-marca);letter-spacing:.18em;color:var(--madeira);text-transform:uppercase}
+.tipo p{font-size:.88rem;opacity:.75;margin-top:6px}
+/* assinaturas */
+.ass{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:36px}
+.ass .card{min-height:220px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.ass h3{font:400 1.35rem var(--f-display);margin-bottom:6px}
+.demo{height:110px;border-radius:var(--r-m);position:relative;overflow:hidden;margin-bottom:18px;display:grid;place-items:center}
+/* componentes */
+.comp{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;margin-top:36px}
+.linha{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.prato{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;align-items:center}
+.prato img{width:96px;height:96px;border-radius:16px;object-fit:cover}
+.prato h4{font:700 1.05rem var(--f-texto)}
+.prato p{font-size:.88rem;opacity:.75}
+/* voz */
+.voz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:36px}
+.voz ul{list-style:none;padding:0;display:grid;gap:12px}
+.voz li{background:rgba(246,238,223,.06);border-radius:var(--r-m);padding:16px 18px;border-left:4px solid var(--selo)}
+.voz .nao li{border-left-color:var(--brasa);opacity:.8}
+.regras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px}
+.regras div{background:rgba(246,238,223,.06);border-radius:var(--r-m);padding:20px}
+.regras b{font:400 1.1rem var(--f-display);color:var(--ouro-claro);display:block;margin-bottom:6px}
+.pecas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:36px}
+.pecas img{width:100%;border-radius:var(--r-m);display:block;box-shadow:var(--sombra)}
+footer{padding:40px 0 60px;font-size:.85rem;opacity:.7}
+@media (max-width:860px){
+  .hero .wrap,.comp,.voz{grid-template-columns:1fr}
+  .origem,.ass,.regras,.pecas{grid-template-columns:1fr}
+  .tipo{grid-template-columns:1fr;gap:8px}
+  section{padding:64px 0}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="grao" style="opacity:.12"></div>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Design system · Restaurante Mineirão</span>
+      <h1>Trem Bão</h1>
+      <p class="mao">nobre no brasão, direto no prato.</p>
+      <p style="margin-top:18px">A identidade que o Mineirão já tinha (o brasão dourado, o selo verde, a fachada vermelha), organizada em um sistema que funciona no site, no cardápio, no Instagram e no vídeo.</p>
+      <nav class="toc" aria-label="Seções">
+        <a href="#origem">Origem</a><a href="#cor">Cor</a><a href="#tipo">Tipografia</a><a href="#assinaturas">Assinaturas</a><a href="#componentes">Componentes</a><a href="#voz">Voz</a><a href="#pecas">Peças</a>
+      </nav>
+    </div>
+    <div class="hero-br" data-brasao></div>
+  </div>
+  <div class="xadrez"></div>
+</header>
+
+<section id="origem" class="s-claro">
+  <div class="wrap">
+    <span class="eyebrow">01 · De onde vem</span>
+    <h2>A gente não inventou marca. <span class="hl">Organizou a que já existe.</span></h2>
+    <p class="lead">O cliente já reconhece o brasão, o verde e a fachada vermelha. Trocar isso seria jogar fora o reconhecimento que o Mineirão levou anos pra construir.</p>
+    <div class="origem">
+      <figure><img src="../assets/fotos/logo-parede.webp" alt="Brasão dourado na parede do salão" loading="lazy"><figcaption><b>Brasão → Cinzel + Ouro + Mata</b>O logo atual foi redesenhado em vetor: fica nítido em qualquer tamanho, do favicon ao letreiro.</figcaption></figure>
+      <figure><img src="../assets/fotos/fachada.webp" alt="Fachada vermelha do restaurante na Rua Bolívia" loading="lazy" style="object-position:50% 12%"><figcaption><b>Fachada → Brasa + Alfa Slab</b>O letreiro vermelho com tipografia slab virou a cor de ação e a fonte dos títulos.</figcaption></figure>
+      <figure><img src="../assets/fotos/feijao.webp" alt="Feijão tropeiro no buffet" loading="lazy" style="object-position:50% 70%"><figcaption><b>Buffet → foto real, sempre</b>Toda peça usa a comida de verdade do Mineirão. Nada de banco de imagem.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="cor" style="background:#fff">
+  <div class="wrap">
+    <span class="eyebrow">02 · Cor</span>
+    <h2>Mata, pano e brasa.</h2>
+    <p class="lead">60% mata ou pano, 30% foto de comida, 10% brasa e ouro. <b>Brasa é só para ação</b>: se tudo é vermelho, nada é botão.</p>
+    <div class="prop" aria-hidden="true"><i style="flex:60;background:var(--mata)"></i><i style="flex:30;background:url(../assets/fotos/farofa.webp) center/cover"></i><i style="flex:7;background:var(--brasa)"></i><i style="flex:3;background:var(--ouro)"></i></div>
+    <div class="cores">
+      <div class="cor"><i style="background:var(--mata)"></i><div><b>Mata</b><code>--mata #12332A</code></div></div>
+      <div class="cor"><i style="background:var(--ferro)"></i><div><b>Ferro</b><code>--ferro #14100C</code></div></div>
+      <div class="cor"><i style="background:var(--pano);outline:1px solid #e6dccb;outline-offset:-1px"></i><div><b>Pano</b><code>--pano #F6EEDF</code></div></div>
+      <div class="cor"><i style="background:var(--brasa)"></i><div><b>Brasa</b><code>--brasa #C62B3A</code></div></div>
+      <div class="cor"><i style="background:var(--ouro)"></i><div><b>Ouro</b><code>--ouro #D4A43A</code></div></div>
+      <div class="cor"><i style="background:var(--milho)"></i><div><b>Milho</b><code>--milho #F5C542</code></div></div>
+      <div class="cor"><i style="background:var(--selo)"></i><div><b>Selo</b><code>--selo #23713A</code></div></div>
+      <div class="cor"><i style="background:var(--cafe)"></i><div><b>Café</b><code>--cafe #3E2718</code></div></div>
+      <div class="cor"><i style="background:var(--madeira)"></i><div><b>Madeira</b><code>--madeira #8A5A35</code></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="tipo" class="s-claro">
+  <div class="wrap">
+    <span class="eyebrow">03 · Tipografia</span>
+    <h2>Quatro vozes, cada uma no seu lugar.</h2>
+    <div class="tipos">
+      <div class="tipo"><div><small>Alfa Slab One</small><p>Títulos. O letreiro da fachada.</p></div><div class="t-display" style="font-size:clamp(34px,5vw,60px)">Churrasco todo santo dia</div></div>
+      <div class="tipo"><div><small>Cinzel</small><p>Marca, eyebrow, preço. O brasão.</p></div><div style="font:800 clamp(24px,3.4vw,40px) var(--f-marca);letter-spacing:.08em">SELF-SERVICE · R$ 35</div></div>
+      <div class="tipo"><div><small>Work Sans</small><p>Texto corrido e botões.</p></div><div style="font-size:1.2rem;max-width:620px">Feijão tropeiro, frango caipira, carne de panela e salada fresquinha. Tudo feito no dia, do jeito de Minas.</div></div>
+      <div class="tipo"><div><small>Caveat Brush</small><p>Bilhete. Máx. 1 por tela.</p></div><div class="mao" style="font-size:clamp(36px,5vw,58px)">é trem bão, sô!</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="assinaturas" style="background:#fff">
+  <div class="wrap">
+    <span class="eyebrow">04 · Assinaturas visuais</span>
+    <h2>O que faz uma peça ser <span class="hl">do Mineirão</span> mesmo sem logo.</h2>
+    <div class="ass">
+      <div class="card card-pano"><div class="demo" style="background:var(--xadrez),var(--pano)"></div><div><h3>Pano xadrez</h3><p>Rodapé e divisória. A toalha de mesa da roça.</p></div></div>
+      <div class="card card-pano"><div class="demo"><div class="selo" style="width:104px;height:104px"><div><b style="font-size:1.6rem">4,7</b><small>no Google</small></div></div></div><div><h3>Selo carimbado</h3><p>Prova social e preço. Girado −8°, moldura de madeira.</p></div></div>
+      <div class="card card-pano"><div class="demo" style="background:var(--mata)"><span class="btn" style="pointer-events:none">Costura no botão</span></div><div><h3>Costura</h3><p>Borda tracejada interna. Feito à mão, não de fábrica.</p></div></div>
+      <div class="card card-pano"><div class="demo"><span class="t-display" style="font-size:2rem">Comida de <span class="hl">vó</span></span></div><div><h3>Marca-texto milho</h3><p>Uma palavra por título. Use <code>*palavra*</code> no copy.</p></div></div>
+      <div class="card card-pano"><div class="demo" style="background:url(../assets/fotos/linguica.webp) center/cover"><div class="grao" style="opacity:.35"></div></div><div><h3>Grão</h3><p>Textura por cima de tudo: tira o "cara de digital".</p></div></div>
+      <div class="card card-pano"><div class="demo" style="background:var(--mata);padding:10px"><div data-brasao style="width:150px"></div></div><div><h3>Brasão vetorial</h3><p>Redesenho fiel do logo atual. Nítido em qualquer tamanho.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="componentes" class="s-claro">
+  <div class="wrap">
+    <span class="eyebrow">05 · Componentes</span>
+    <h2>Peças de montar.</h2>
+    <div class="comp">
+      <div class="card" style="display:grid;gap:26px">
+        <div><small class="eyebrow" style="margin-bottom:14px">Botões</small><div class="linha" style="margin-top:12px">
+          <a class="btn" href="#componentes">Pedir agora</a>
+          <a class="btn btn-zap" href="#componentes"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>WhatsApp</a>
+          <a class="btn btn-ouro" href="#componentes">Ver cardápio</a>
+          <a class="btn btn-linha" href="#componentes">Como chegar</a></div></div>
+        <div><small class="eyebrow">Etiquetas</small><div class="linha" style="margin-top:12px"><span class="etiqueta">Feito no dia</span><span class="etiqueta etiqueta-brasa">Mais pedido</span><span class="etiqueta etiqueta-ouro">Só no cardápio próprio</span></div></div>
+        <div><small class="eyebrow">Item de cardápio</small>
+          <div class="prato" style="margin-top:14px"><img src="../assets/fotos/picanha.webp" alt="Picanha na tábua" loading="lazy"><div><h4>Marmitex Churrasco Misto G</h4><p>Arroz, feijão, farofa, vinagrete e mix da brasa.</p></div><div class="preco">R$ 50</div></div></div>
+      </div>
+      <div class="card s-escuro" style="display:grid;gap:22px;place-content:center;text-align:center;position:relative;overflow:hidden">
+        <div class="grao" style="opacity:.14"></div>
+        <div class="linha" style="justify-content:center;gap:28px">
+          <div class="selo"><div><b>4,7</b><small>88 avaliações<br>Google</small></div></div>
+          <div class="selo selo-brasa" style="transform:rotate(6deg)"><div><b>R$35</b><small>à vontade</small></div></div>
+        </div>
+        <p class="mao" style="font-size:2.4rem">pede que chega quentinho!</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="voz" class="s-escuro">
+  <div class="grao" style="opacity:.1"></div>
+  <div class="wrap">
+    <span class="eyebrow">06 · Voz</span>
+    <h2>Fala com quem tá com fome, <span class="hl">não com quem tá lendo.</span></h2>
+    <div class="regras">
+      <div><b>Número vende</b>R$35 à vontade. Churrasco todo santo dia. 4,7 no Google. Sempre preço e dado real.</div>
+      <div><b>Mineirês na medida</b>"uai", "trem bão", "cê" no máximo uma vez por peça. É tempero, não fantasia.</div>
+      <div><b>Inimigo comum</b>A marmita sem gosto, o almoço caro do shopping, a taxa do app. Nunca o concorrente pelo nome.</div>
+    </div>
+    <div class="voz">
+      <div><p class="eyebrow" style="margin-bottom:14px">Assim</p><ul>
+        <li>Comida de vó, sem precisar viajar pra Minas.</li>
+        <li>Pede direto no Zap: chega igual, sai mais barato.</li>
+        <li>Seu regime pode esperar até sexta.</li>
+        <li>O braseiro fica aceso todo santo dia. Não precisa esperar o fim de semana.</li></ul></div>
+      <div class="nao"><p class="eyebrow" style="margin-bottom:14px">Assim não</p><ul>
+        <li>Venha conhecer nossa culinária diferenciada e saborosa.</li>
+        <li>O melhor restaurante do Brasil!!! 🔥🔥🔥</li>
+        <li>"Melhor comida que já comi" (depoimento inventado)</li>
+        <li>Foto de banco de imagem de prato bonito que não é nosso.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="pecas" class="s-claro">
+  <div class="wrap">
+    <span class="eyebrow">07 · Aplicado</span>
+    <h2>O sistema no feed.</h2>
+    <p class="lead">Estáticos, carrosséis e reels feitos com este sistema. <a href="../social-media/" style="color:var(--brasa);font-weight:700">Ver todos na vitrine do Instagram →</a></p>
+    <div class="pecas">
+      <img src="../assets/social/E1/estatico.jpg" alt="Post estático do buffet" loading="lazy">
+      <img src="../assets/social/C1/c1.jpg" alt="Capa do carrossel" loading="lazy">
+      <img src="../assets/social/E3/estatico.jpg" alt="Post estático de prova social" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<footer class="wrap">Design system Trem Bão · Restaurante Mineirão · Rua Bolívia, 833 · Enseada, Guarujá/SP · Tokens em <code>assets/ds.css</code></footer>
+<script src="../assets/logo/brasao.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /apresentacao/
+Disallow: /design-system/
+Disallow: /social-media/
+Sitemap: https://restaurante-mineirao.pages.dev/sitemap.xml

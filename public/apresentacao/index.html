@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Proposta Mineirão</title>
+<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;overflow-x:hidden}
+body{font-family:var(--f-texto);font-size:17px;line-height:1.6;color:var(--cafe);background:var(--pano);overflow-x:hidden}
+img,svg{max-width:100%;display:block}
+:focus-visible{outline:3px solid var(--brasa);outline-offset:3px;border-radius:8px}
+:root{--gutter:22px}
+
+.progress{position:fixed;top:0;left:0;height:4px;width:0;z-index:60;background:linear-gradient(90deg,var(--brasa),var(--ouro));transition:width .25s}
+.topo{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:14px;padding:16px var(--gutter);pointer-events:none}
+.topo .marca{font:700 13px var(--f-marca);letter-spacing:.16em;text-transform:uppercase;color:var(--pano);opacity:.9;transition:color .3s}
+.topo .marca em{font-style:normal;color:var(--ouro)}
+.topo .num{margin-left:auto;font:700 13px var(--f-marca);letter-spacing:.14em;color:var(--ouro);transition:color .3s}
+.topo.claro .marca{color:var(--cafe)}.topo.claro .marca em{color:var(--brasa)}.topo.claro .num{color:var(--madeira)}
+
+.slide{position:relative;padding:88px var(--gutter) 76px;overflow:hidden}
+.slide>.grao{z-index:1;opacity:.08}
+.wrap{max-width:1180px;margin-inline:auto;width:100%;position:relative;z-index:2}
+.s-claro{background:radial-gradient(900px 600px at 80% 10%,#FBF6EC,transparent 65%),var(--pano)}
+.s-escuro{background:radial-gradient(900px 640px at 85% 0%,#1D4A3D,transparent 60%),var(--mata)}
+.s-ferro{background:var(--ferro);color:var(--pano)}
+.s-brasa{background:linear-gradient(155deg,var(--brasa),var(--brasa-2));color:#fff}
+.xad-pe{position:absolute;left:0;right:0;bottom:0;height:14px;background:var(--xadrez),var(--pano);z-index:2}
+
+h1,h2{font-family:var(--f-display);font-weight:400;line-height:1.04;text-wrap:balance}
+h1{font-size:clamp(40px,6.6vw,84px)}
+h2{font-size:clamp(30px,4.4vw,52px)}
+h3{font-weight:700;font-size:clamp(17px,1.5vw,20px);line-height:1.3}
+.s-escuro .hl,.s-ferro .hl,.s-brasa .hl{background:none;color:var(--milho)}
+.eyebrow{margin-bottom:18px}
+.s-brasa .eyebrow{color:#fff}
+.lead{font-size:clamp(16.5px,1.6vw,20px);max-width:62ch;opacity:.9}
+.apoio{font-size:14px;opacity:.65}
+p+p{margin-top:.8em}
+.grid{display:grid;gap:18px}
+.g2,.g3,.g4,.g5{grid-template-columns:1fr}
+@media(min-width:760px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:1fr 1fr}.g5{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1050px){.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}}
+.cartao{background:#fff;border-radius:22px;padding:24px;box-shadow:0 12px 34px rgba(62,39,24,.08);position:relative}
+.cartao::before{content:"";position:absolute;top:0;left:24px;width:36px;height:4px;background:var(--brasa);border-radius:0 0 4px 4px}
+.cartao p{font-size:15px;opacity:.8;margin-top:6px}
+.vidro{background:rgba(246,238,223,.07);border:1px solid rgba(241,210,122,.2);border-radius:22px;padding:24px}
+.vidro h3{color:var(--ouro-claro)}
+.vidro p{font-size:15px;opacity:.85;margin-top:6px}
+.n-num{font:400 30px/1 var(--f-display);color:var(--brasa);display:block;margin-bottom:10px}
+.s-escuro .n-num,.s-ferro .n-num{color:var(--milho)}
+.lista{list-style:none;display:grid;gap:12px}
+.lista li{position:relative;padding-left:32px}
+.lista li::before{content:"";position:absolute;left:0;top:.7em;width:18px;height:3px;border-radius:2px;background:var(--brasa)}
+.s-escuro .lista li::before,.s-ferro .lista li::before{background:var(--ouro)}
+.lista b{font-weight:700}
+.botoes{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+
+/* capa */
+.capa .wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:48px;align-items:center}
+.capa .br{max-width:380px;width:100%;justify-self:center}
+.capa .mao{font-size:clamp(30px,3.4vw,44px);display:inline-block;transform:rotate(-3deg);margin:10px 0 18px}
+.para{margin-top:30px;font-size:15px;opacity:.85}
+.para b{display:block;font:400 20px var(--f-display);color:var(--ouro-claro);margin-top:4px}
+.rodape-slide{position:absolute;left:var(--gutter);right:var(--gutter);bottom:48px;z-index:3;font-size:12.5px;opacity:.55}
+
+/* diagnóstico */
+.versus{display:grid;gap:18px;margin-top:28px}
+@media(min-width:880px){.versus{grid-template-columns:1fr 1fr}}
+.col{border-radius:24px;padding:26px 28px}
+.col.bom{background:#fff;box-shadow:0 12px 34px rgba(62,39,24,.08)}
+.col.vaza{background:var(--ferro);color:var(--pano)}
+.col .rot{font:700 12px var(--f-marca);letter-spacing:.18em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.col.bom .rot{color:var(--selo)}.col.vaza .rot{color:var(--milho)}
+.col ul{list-style:none;display:grid;gap:10px;font-size:15.5px}
+.col li{padding-left:28px;position:relative}
+.col li::before{position:absolute;left:0;top:0;font-weight:800}
+.col.bom li::before{content:"✓";color:var(--selo)}
+.col.vaza li::before{content:"✕";color:var(--brasa)}
+.col li b{font-weight:700}
+
+/* busca */
+.buscas{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 26px}
+.buscas span{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--cafe);border-radius:999px;padding:.6em 1.1em;font-weight:600;font-size:15px;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.buscas span::before{content:"";width:14px;height:14px;border-radius:50%;border:2.5px solid #7a7a7a;flex:none}
+
+/* calculadora */
+.calc{display:grid;gap:22px;margin-top:24px}
+@media(min-width:960px){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}}
+.ctrl{background:#fff;border-radius:24px;padding:24px 26px;display:grid;gap:18px;box-shadow:0 12px 34px rgba(62,39,24,.08)}
+.ctrl label{display:grid;gap:6px;font-size:14.5px;font-weight:600}
+.ctrl label span{display:flex;justify-content:space-between}
+.ctrl output{font:800 15px var(--f-marca);color:var(--brasa)}
+.ctrl input[type=range]{width:100%;accent-color:var(--brasa)}
+.res{background:var(--mata);color:var(--pano);border-radius:24px;padding:26px 28px;display:grid;gap:14px;align-content:center;position:relative;overflow:hidden}
+.res .linha{display:flex;justify-content:space-between;gap:16px;align-items:baseline;border-bottom:1.5px dashed rgba(241,210,122,.25);padding-bottom:10px}
+.res .linha span{font-size:15px;opacity:.85}
+.res .linha b{font:400 clamp(22px,2.6vw,30px) var(--f-display);white-space:nowrap}
+.res .grande{background:var(--brasa);border-radius:18px;padding:16px 18px;border:0}
+.res .grande b{color:#fff;font-size:clamp(28px,3.6vw,44px)}
+.res .grande span{opacity:1}
+
+/* migração */
+.fluxo{display:grid;gap:14px;margin-top:26px;counter-reset:mv}
+@media(min-width:1050px){.fluxo{grid-template-columns:repeat(5,1fr)}}
+.mv{counter-increment:mv;background:rgba(246,238,223,.07);border:1px solid rgba(241,210,122,.22);border-radius:20px;padding:20px 18px;position:relative}
+.mv::before{content:"0" counter(mv);font:400 26px var(--f-display);color:var(--milho);display:block;margin-bottom:8px}
+.mv b{display:block;font-size:16.5px;color:var(--ouro-claro);line-height:1.25;margin-bottom:6px}
+.mv span{font-size:14px;opacity:.85;display:block;line-height:1.45}
+@media(min-width:1050px){.mv:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--ouro);font-weight:800;z-index:3}}
+.nota-ifood{margin-top:20px;display:inline-flex;gap:10px;align-items:center;background:rgba(245,197,66,.12);border:1px solid rgba(245,197,66,.35);border-radius:999px;padding:10px 18px;font-size:14.5px}
+
+/* cardápio demo */
+.demo{display:grid;gap:40px;align-items:center}
+@media(min-width:960px){.demo{grid-template-columns:minmax(0,1fr) 330px}}
+.cel{width:330px;max-width:100%;justify-self:center;border-radius:44px;padding:10px;background:#1b1b1d;box-shadow:0 0 0 2px #3a3a3e,0 30px 60px rgba(20,16,12,.35);position:relative}
+.cel::before{content:"";position:absolute;top:18px;left:50%;transform:translateX(-50%);width:90px;height:24px;border-radius:20px;background:#000;z-index:3}
+.cel iframe{display:block;width:100%;height:620px;border:0;border-radius:34px;background:var(--pano)}
+
+/* conteúdo */
+.pecas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:26px}
+.pecas img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:18px;box-shadow:0 18px 40px rgba(0,0,0,.4)}
+.pecas figure{position:relative}
+.pecas figcaption{position:absolute;left:10px;bottom:10px;font:700 11px var(--f-texto);letter-spacing:.08em;text-transform:uppercase;background:rgba(20,16,12,.8);border-radius:999px;padding:5px 10px}
+.duas{display:grid;gap:36px;align-items:center}
+@media(min-width:960px){.duas{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+
+/* diagrama */
+.diagrama-box{overflow-x:auto;padding-bottom:6px;margin-top:18px}
+.diagrama{width:100%;min-width:760px;height:auto}
+.diagrama{font-family:var(--f-texto)}
+.dg-col{font:700 14px var(--f-marca);letter-spacing:.16em;fill:var(--madeira)}
+.dg-reg{stroke:rgba(62,39,24,.15)}
+.dg-canal rect{fill:#fff;stroke:rgba(62,39,24,.14);stroke-width:1.5}
+.dg-canal.dest rect{stroke:var(--brasa);stroke-width:2.5}
+.dg-nome{font-size:19px;font-weight:700;fill:var(--cafe)}
+.dg-sub{font-size:14px;fill:var(--madeira)}
+.dg-tag{font:800 13px var(--f-texto);fill:#fff}
+.dg-canal rect.tg{fill:var(--cafe);stroke:none}
+.dg-canal rect.tg.if{fill:var(--brasa)}
+.fio{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:7 9;animation:fluxo 2.4s linear infinite}
+@keyframes fluxo{to{stroke-dashoffset:-32}}
+.dg-hub{fill:var(--mata)}
+.dg-hub-rot{font:700 13px var(--f-marca);letter-spacing:.2em;fill:var(--ouro)}
+.dg-hub-tit{font:400 30px var(--f-display);fill:var(--pano)}
+.dg-etapa{font-size:16px;fill:rgba(246,238,223,.92)}
+.dg-ponto{fill:var(--ouro)}
+.dg-met rect{fill:#fff;stroke:var(--ouro);stroke-width:1.5}
+.dg-met-rot{font:700 12px var(--f-texto);letter-spacing:.12em;fill:var(--madeira)}
+.dg-met-val{font:400 32px var(--f-display);fill:var(--brasa)}
+.dg-met-sub{font-size:13.5px;fill:var(--cafe)}
+.dg-pe{font-size:14.5px;fill:var(--madeira)}
+
+/* fases */
+.fases{display:grid;gap:18px;margin-top:26px}
+@media(min-width:900px){.fases{grid-template-columns:repeat(3,1fr)}}
+.fase{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:24px}
+.fase .dias{font:400 32px/1 var(--f-display);margin-bottom:12px;color:var(--milho)}
+.fase ul{list-style:none;display:grid;gap:9px}
+.fase li{font-size:15px;padding-left:22px;position:relative;line-height:1.45}
+.fase li::before{content:"";position:absolute;left:0;top:.6em;width:11px;height:2px;background:#fff}
+
+/* investimento */
+.linha-tempo{display:grid;gap:16px;margin-top:24px}
+@media(min-width:900px){.linha-tempo{grid-template-columns:repeat(3,1fr)}}
+.marco{background:#fff;border-radius:22px;padding:24px;box-shadow:0 12px 34px rgba(62,39,24,.08);position:relative;display:flex;flex-direction:column}
+.marco::before{content:"";position:absolute;top:0;left:24px;width:36px;height:4px;background:var(--brasa);border-radius:0 0 4px 4px}
+.marco .quando{font:700 12px var(--f-marca);letter-spacing:.16em;text-transform:uppercase;color:var(--madeira);margin-bottom:10px}
+.marco .valor{font:400 clamp(28px,3.6vw,38px)/1 var(--f-display);color:var(--brasa);margin:12px 0 4px}
+.marco .valor small{font:500 14px var(--f-texto);color:var(--madeira)}
+.marco ul{list-style:none;margin-top:12px;display:grid;gap:7px}
+.marco li{font-size:14.5px;padding-left:20px;position:relative;line-height:1.45}
+.marco li::before{content:"";position:absolute;left:0;top:.62em;width:11px;height:2px;background:var(--brasa)}
+.marco.cortesia{background:var(--mata);color:var(--pano)}
+.marco.cortesia::before{background:var(--ouro)}
+.marco.cortesia .quando{color:var(--ouro)}
+.marco.cortesia .valor{color:var(--milho)}
+.marco.cortesia .valor small{color:var(--ouro-claro)}
+.marco.cortesia li::before{background:var(--ouro)}
+.selo-corte{position:absolute;top:-12px;right:20px;background:var(--milho);color:var(--ferro);font:800 11px var(--f-texto);letter-spacing:.12em;text-transform:uppercase;padding:5px 14px;border-radius:999px}
+.def{background:var(--milho);color:var(--ferro);border-radius:6px;padding:0 .3em}
+.nota-invest{margin-top:18px;font-size:14.5px;max-width:80ch;opacity:.85}
+
+/* navegação */
+.nav-dots{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:55;display:none;flex-direction:column;gap:11px}
+@media(min-width:1024px){.nav-dots{display:flex}}
+.nav-dots button{width:9px;height:9px;border-radius:50%;border:0;padding:0;cursor:pointer;background:rgba(62,39,24,.25);transition:transform .25s,background .25s}
+.nav-dots button[aria-current=true]{background:var(--brasa);transform:scale(1.5)}
+.nav-dots.claro button{background:rgba(246,238,223,.35)}
+.nav-dots.claro button[aria-current=true]{background:var(--milho)}
+.setas{position:fixed;right:18px;bottom:20px;z-index:55;display:flex;gap:8px}
+.setas button{width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;background:var(--pano);color:var(--cafe);display:grid;place-items:center;box-shadow:0 6px 18px rgba(20,16,12,.25)}
+.setas button:disabled{opacity:.3;cursor:default}
+.setas svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.dica{position:fixed;left:var(--gutter);bottom:24px;z-index:55;font-size:12.5px;color:var(--pano);opacity:.7;display:none}
+@media(min-width:1024px){.dica{display:block}}
+.dica.claro{color:var(--cafe)}
+
+@media(max-width:860px){
+  .capa .wrap{grid-template-columns:1fr}
+  .capa .br{max-width:240px;justify-self:start;order:-1}
+  .pecas{grid-template-columns:1fr 1fr}
+  .pecas figure:last-child{display:none}
+}
+
+@media(min-width:1024px) and (min-height:640px){
+  .deck{height:100svh;overflow-y:auto;scroll-snap-type:y mandatory;scroll-behavior:smooth}
+  .slide{height:100svh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;padding:clamp(64px,9vh,92px) 64px clamp(56px,8vh,80px)}
+  h1{font-size:clamp(38px,min(6.4vw,8.6vh),84px)}
+  h2{font-size:clamp(26px,min(4.2vw,5.6vh),52px)}
+  .lead{font-size:clamp(15px,min(1.6vw,2.2vh),20px)}
+  .eyebrow{margin-bottom:clamp(10px,1.8vh,18px)}
+  .cartao,.vidro{padding:clamp(16px,2.4vh,24px)}
+  .cartao p,.vidro p{font-size:clamp(13.5px,1.8vh,15px)}
+  .col{padding:clamp(18px,2.6vh,26px) 26px}
+  .col ul{font-size:clamp(13.5px,1.85vh,15.5px);gap:clamp(6px,1.1vh,10px)}
+  .versus,.calc,.fluxo,.fases,.linha-tempo,.pecas{margin-top:clamp(14px,2.4vh,28px)}
+  .ctrl{padding:clamp(16px,2.4vh,24px) 26px;gap:clamp(10px,1.8vh,18px)}
+  .res{padding:clamp(16px,2.4vh,26px) 28px;gap:clamp(8px,1.4vh,14px)}
+  .mv{padding:clamp(14px,2.2vh,20px) 16px}
+  .mv span{font-size:clamp(12.5px,1.7vh,14px)}
+  .fase{padding:clamp(16px,2.4vh,24px)}
+  .fase li{font-size:clamp(13px,1.75vh,15px)}
+  .marco{padding:clamp(14px,2.2vh,24px) 22px}
+  .marco li{font-size:clamp(12.5px,1.65vh,14.5px)}
+  .cel iframe{height:min(620px,74vh)}
+  .pecas img{max-height:46vh;width:auto;margin:0 auto}
+  .diagrama-box{display:flex;justify-content:center;overflow:visible}
+  .diagrama{min-width:0;width:auto;max-width:100%;max-height:min(60vh,640px)}
+  .lista{gap:clamp(7px,1.4vh,12px)}
+}
+@media(prefers-reduced-motion:reduce){.deck{scroll-behavior:auto}.fio{animation:none;stroke-dasharray:none}}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<header class="topo" id="topo"><span class="marca">Proposta · <em>Mineirão Restaurante</em></span><span class="num" id="num">01 / 13</span></header>
+<nav class="nav-dots" id="dots" aria-label="Navegar entre os slides"></nav>
+<div class="setas">
+  <button id="prev" aria-label="Slide anterior" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></button>
+  <button id="next" aria-label="Próximo slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<span class="dica" id="dica">Use as setas ↑ ↓ para navegar</span>
+
+<main class="deck" id="deck">
+
+<!-- 01 CAPA -->
+<section class="slide s-escuro capa" id="s1" aria-label="Capa">
+  <div class="grao"></div>
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Proposta de trabalho</p>
+      <h1>Do app <span class="hl">para a sua mesa.</span></h1>
+      <span class="mao">mais pedido direto, menos taxa.</span>
+      <p class="lead">Como o Mineirão pode vender mais pelo próprio canal, pagar menos comissão e saber de onde vem cada pedido.</p>
+      <p class="para">Preparado para<b>Restaurante Mineirão · Enseada, Guarujá/SP</b></p>
+    </div>
+    <div class="br" data-brasao></div>
+  </div>
+  <p class="rodape-slide">L.F Consultoria e Sistemas · Marketing para restaurantes</p>
+  <div class="xad-pe"></div>
+</section>
+
+<!-- 02 DIAGNÓSTICO -->
+<section class="slide s-claro" id="s2" aria-label="Diagnóstico">
+  <div class="wrap">
+    <p class="eyebrow">O que a gente encontrou</p>
+    <h2>Comida que o povo ama. <span class="hl">Venda que vaza pro app.</span></h2>
+    <div class="versus">
+      <div class="col bom"><p class="rot">O que já é forte</p><ul>
+        <li><b>4,7 no Google</b> com 88 avaliações, a prova social já existe.</li>
+        <li><b>3.570 seguidores</b> no Instagram e reels com o dono apresentando o buffet: tem personalidade.</li>
+        <li><b>Salão novo</b>, climatizado, pra mais de 80 pessoas.</li>
+        <li><b>Preço competitivo</b>: livre + 3 espetos a R$ 44,90, marmita a partir de R$ 25, churrasco todo dia.</li></ul></div>
+      <div class="col vaza"><p class="rot">Onde o dinheiro escapa</p><ul>
+        <li><b>O link da bio leva pro iFood.</b> Até quem já é cliente fiel paga comissão pra pedir.</li>
+        <li><b>Não existe cardápio próprio.</b> O pedido direto depende de áudio, print e paciência.</li>
+        <li><b>O "site" é uma página de links</b> de terceiros, sem SEO local: o Google não tem o que mostrar.</li>
+        <li><b>Nenhum rastreio:</b> hoje não dá pra saber se o Instagram vende ou só dá curtida.</li>
+        <li><b>Marca em 3 versões</b> (brasão escuro, selo verde, fachada vermelha) e cada post com uma cara.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 DEMANDA -->
+<section class="slide s-escuro" id="s3" aria-label="Demanda que já existe">
+  <div class="grao"></div>
+  <div class="wrap">
+    <p class="eyebrow">A demanda que já existe</p>
+    <h2>Todo dia, perto das 11h, alguém na Enseada digita <span class="hl">"onde almoçar"</span>.</h2>
+    <div class="buscas" aria-label="Exemplos de buscas">
+      <span>restaurante mineiro guarujá</span><span>self service enseada</span><span>marmitex guarujá delivery</span><span>churrasco enseada</span><span>restaurante perto de mim</span>
+    </div>
+    <div class="grid g3">
+      <div class="vidro"><span class="n-num">01</span><h3>Google e Maps</h3><p>Quem busca "perto de mim" decide em minutos. Ganha quem tem foto boa, horário certo, avaliação e cardápio clicável.</p></div>
+      <div class="vidro"><span class="n-num">02</span><h3>Instagram</h3><p>O desejo nasce no feed. Mas o caminho do post até o pedido precisa ter um clique só, e não pode terminar no iFood.</p></div>
+      <div class="vidro"><span class="n-num">03</span><h3>Temporada</h3><p>Turista na praia da Enseada não conhece ninguém: procura no Google. O Mineirão precisa aparecer pra ele.</p></div>
+    </div>
+    <p class="apoio" style="margin-top:20px">Os volumes de busca de cada termo são medidos no primeiro mês, com o Google Meu Negócio e o Search Console já ativos.</p>
+  </div>
+</section>
+
+<!-- 04 CALCULADORA iFOOD -->
+<section class="slide s-claro" id="s4" aria-label="Calculadora iFood">
+  <div class="wrap">
+    <p class="eyebrow">iFood: aluguel x casa própria</p>
+    <h2>Quanto custa deixar <span class="hl">todo pedido</span> passar pelo app?</h2>
+    <div class="calc">
+      <div class="ctrl">
+        <label for="c-ped"><span>Pedidos por mês no iFood <output id="o-ped">300</output></span><input type="range" id="c-ped" min="50" max="1500" step="10" value="300"></label>
+        <label for="c-tk"><span>Ticket médio <output id="o-tk">R$ 40</output></span><input type="range" id="c-tk" min="20" max="120" step="1" value="40"></label>
+        <label for="c-com"><span>Comissão + taxa de pagamento <output id="o-com">26,2%</output></span><input type="range" id="c-com" min="12" max="32" step="0.1" value="26.2"></label>
+        <label for="c-mig"><span>Pedidos que migram pro canal próprio <output id="o-mig">30%</output></span><input type="range" id="c-mig" min="5" max="60" step="1" value="30"></label>
+        <p class="apoio">Referência pública: plano básico ~12% e plano entrega ~23%, mais ~3,2% de pagamento online e mensalidade. Confirme no contrato do Mineirão.</p>
+      </div>
+      <div class="res" aria-live="polite">
+        <div class="grao" style="opacity:.1"></div>
+        <div class="linha"><span>Faturamento no iFood por mês</span><b id="r-fat">R$ 12.000</b></div>
+        <div class="linha"><span>Taxas pagas ao app por mês</span><b id="r-tx">R$ 3.144</b></div>
+        <div class="linha"><span>Por ano, só em taxa</span><b id="r-ano">R$ 37.728</b></div>
+        <div class="linha grande"><span>Fica no caixa migrando <b id="r-pct" style="font:inherit;color:inherit">30%</b>, por ano</span><b id="r-eco">R$ 11.318</b></div>
+        <p style="font-size:13.5px;opacity:.75">Já descontando ~5% para o mimo do primeiro pedido e a taxa da maquininha no canal direto.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 ESTRATÉGIA DE MIGRAÇÃO -->
+<section class="slide s-escuro" id="s5" aria-label="Estratégia de migração">
+  <div class="grao"></div>
+  <div class="wrap">
+    <p class="eyebrow">A estratégia de migração</p>
+    <h2>O iFood traz o cliente novo. <span class="hl">A recompra é nossa.</span></h2>
+    <div class="fluxo">
+      <div class="mv"><b>Cartão na sacola</b><span>Todo pedido do iFood leva um cartão com QR: "seu próximo pedido direto tem mimo da casa".</span></div>
+      <div class="mv"><b>Cardápio próprio</b><span>O QR abre o cardápio do Mineirão já marcado como "veio do iFood", com cupom TREMBAO.</span></div>
+      <div class="mv"><b>Pedido no WhatsApp</b><span>O pedido chega pronto no Zap. O cliente fala com a cozinha e o número entra na lista.</span></div>
+      <div class="mv"><b>Clube Trem Bão</b><span>A cada 10 pedidos diretos, um marmitex por conta da casa. Motivo pra nunca voltar pro app.</span></div>
+      <div class="mv"><b>Lista de transmissão</b><span>Às 10h30: "hoje tem feijoada". Quem já comprou recebe o cardápio do dia antes da fome bater.</span></div>
+    </div>
+    <p class="nota-ifood">⚖️ O iFood continua ativo como vitrine pra cliente novo. Nada de sair do app: a ideia é parar de pagar comissão na recompra.</p>
+  </div>
+</section>
+
+<!-- 06 CARDÁPIO ONLINE -->
+<section class="slide s-claro" id="s6" aria-label="Cardápio online">
+  <div class="wrap demo">
+    <div>
+      <p class="eyebrow">O motor da migração</p>
+      <h2>Um cardápio online <span class="hl">que é do Mineirão.</span></h2>
+      <ul class="lista" style="margin-top:22px">
+        <li><b>Pedido pronto no WhatsApp</b>: itens, total, endereço e pagamento chegam formatados. Nada de áudio de 2 minutos.</li>
+        <li><b>Sem comissão e sem mensalidade de plataforma</b>: hospedado no domínio do restaurante.</li>
+        <li><b>Cada pedido diz de onde veio</b>: [IF] sacola do iFood, [IG] Instagram, [GMN] Google, [QR] mesa.</li>
+        <li><b>Cupom e Clube Trem Bão</b> embutidos, prontos pra campanha.</li>
+      </ul>
+      <div class="botoes"><a class="btn" href="../cardapio/?origem=ifood" target="_blank" rel="noopener">Abrir o cardápio em tela cheia</a></div>
+      <p class="apoio" style="margin-top:12px">Ao lado, o cardápio funcionando de verdade. Monte um pedido pra testar.</p>
+    </div>
+    <div class="cel"><iframe src="../cardapio/?origem=apresentacao" title="Cardápio online do Mineirão funcionando" loading="lazy"></iframe></div>
+  </div>
+</section>
+
+<!-- 07 CONTEÚDO -->
+<section class="slide s-ferro" id="s7" aria-label="Conteúdo">
+  <div class="grao"></div>
+  <div class="wrap duas">
+    <div>
+      <p class="eyebrow">Conteúdo que dá fome</p>
+      <h2>Uma marca só, <span class="hl">um feed que vende.</span></h2>
+      <p class="lead" style="margin-top:14px">Criamos o design system <b>Trem Bão</b> a partir do brasão, do selo e da fachada que o Mineirão já tem. Toda peça usa comida real e termina num pedido direto.</p>
+      <ul class="lista" style="margin-top:18px">
+        <li><b>3 posts + stories diários</b> por semana: estático, carrossel e reel.</li>
+        <li><b>Reels com o dono</b>, legendados: é o que mais engaja hoje no perfil.</li>
+        <li><b>Toda legenda com CTA</b> para o cardápio próprio.</li>
+      </ul>
+      <div class="botoes"><a class="btn btn-ouro" href="../social-media/" target="_blank" rel="noopener">Ver as 9 peças no Instagram</a><a class="btn btn-linha" href="../design-system/" target="_blank" rel="noopener">Design system</a></div>
+    </div>
+    <div class="pecas">
+      <figure><img src="../assets/social/E1/estatico.jpg" alt="Post estático: Comida de vó, sem viajar pra Minas" loading="lazy"><figcaption>Estático</figcaption></figure>
+      <figure><img src="../assets/social/C2/c1.jpg" alt="Carrossel: Pedir direto vale mais a pena" loading="lazy"><figcaption>Carrossel</figcaption></figure>
+      <figure><img src="../assets/social/M1/poster.jpg" alt="Reel: Feijoada com mais carne que feijão" loading="lazy" style="aspect-ratio:9/16"><figcaption>Reel</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 08 SITE + GOOGLE -->
+<section class="slide s-claro" id="s8" aria-label="Site e Google">
+  <div class="wrap">
+    <p class="eyebrow">Ser encontrado</p>
+    <h2>Site, Google Meu Negócio e avaliações <span class="hl">trabalhando juntos.</span></h2>
+    <div class="grid g3" style="margin-top:26px">
+      <div class="cartao"><span class="n-num">01</span><h3>Site institucional</h3><p>Rápido, com SEO local (restaurante mineiro em Guarujá), horário, mapa, preços e dados estruturados para o Google.</p></div>
+      <div class="cartao"><span class="n-num">02</span><h3>Google Meu Negócio</h3><p>Fotos novas toda semana, link do cardápio próprio no botão "Pedir", posts do prato do dia e resposta a toda avaliação.</p></div>
+      <div class="cartao"><span class="n-num">03</span><h3>Máquina de avaliação</h3><p>QR no balcão e mensagem pós-pedido pedindo avaliação. Meta: passar de 88 para 150 avaliações em 90 dias.</p></div>
+    </div>
+    <div class="botoes"><a class="btn" href="../" target="_blank" rel="noopener">Ver o site do Mineirão</a></div>
+  </div>
+</section>
+
+<!-- 09 TRACKER -->
+<section class="slide s-claro" id="s9" aria-label="Tracker de pedidos">
+  <div class="wrap">
+    <p class="eyebrow">O tracker</p>
+    <h2>Cada pedido <span class="hl">carimbado com a origem.</span></h2>
+    <div class="diagrama-box">
+<svg class="diagrama" viewBox="0 0 1200 660" role="img" aria-labelledby="dgt dgd">
+<title id="dgt">Tracker: canais, cardápio próprio e métricas por origem</title>
+<desc id="dgd">Cinco canais (sacola do iFood, Instagram, Google Meu Negócio, site e QR da mesa) levam ao cardápio próprio, que envia o pedido ao WhatsApp com a etiqueta da origem. Daí saem as métricas: pedidos diretos por mês, porcentagem que saiu do iFood e ticket médio por canal.</desc>
+<defs>
+  <linearGradient id="gF" x1="0" x2="1"><stop offset="0" stop-color="#D4A43A"/><stop offset="1" stop-color="#C62B3A"/></linearGradient>
+  <linearGradient id="gF2" x1="0" x2="1"><stop offset="0" stop-color="#C62B3A"/><stop offset="1" stop-color="#D4A43A"/></linearGradient>
+</defs>
+<text class="dg-col" x="10" y="50">CANAIS</text><text class="dg-col" x="430" y="50">UM CARDÁPIO, UM WHATSAPP</text><text class="dg-col" x="880" y="50">NÚMEROS POR ORIGEM</text>
+<line class="dg-reg" x1="10" y1="68" x2="1190" y2="68"/>
+<path class="fio" d="M270,128 C340,128 360,330 430,330" stroke="url(#gF)"/>
+<path class="fio" d="M270,224 C340,224 360,330 430,330" stroke="url(#gF)" style="animation-delay:.3s"/>
+<path class="fio" d="M270,320 C340,320 360,330 430,330" stroke="url(#gF)" style="animation-delay:.6s"/>
+<path class="fio" d="M270,416 C340,416 360,330 430,330" stroke="url(#gF)" style="animation-delay:.9s"/>
+<path class="fio" d="M270,512 C340,512 360,330 430,330" stroke="url(#gF)" style="animation-delay:1.2s"/>
+<g class="dg-canal dest"><rect x="10" y="92" width="260" height="72" rx="16"/><text class="dg-nome" x="30" y="124">Sacola do iFood</text><text class="dg-sub" x="30" y="146">cartão com QR</text><rect x="204" y="110" width="50" height="26" rx="13" class="tg if"/><text class="dg-tag" x="229" y="128" text-anchor="middle">IF</text></g>
+<g class="dg-canal"><rect x="10" y="188" width="260" height="72" rx="16"/><text class="dg-nome" x="30" y="220">Instagram</text><text class="dg-sub" x="30" y="242">bio, stories, anúncios</text><rect x="204" y="206" width="50" height="26" rx="13" class="tg"/><text class="dg-tag" x="229" y="224" text-anchor="middle">IG</text></g>
+<g class="dg-canal"><rect x="10" y="284" width="260" height="72" rx="16"/><text class="dg-nome" x="30" y="316">Google Maps</text><text class="dg-sub" x="30" y="338">Meu Negócio · botão "Pedir"</text><rect x="196" y="302" width="58" height="26" rx="13" class="tg"/><text class="dg-tag" x="225" y="320" text-anchor="middle">GMN</text></g>
+<g class="dg-canal"><rect x="10" y="380" width="260" height="72" rx="16"/><text class="dg-nome" x="30" y="412">Site</text><text class="dg-sub" x="30" y="434">busca no Google</text><rect x="196" y="398" width="58" height="26" rx="13" class="tg"/><text class="dg-tag" x="225" y="416" text-anchor="middle">SITE</text></g>
+<g class="dg-canal"><rect x="10" y="476" width="260" height="72" rx="16"/><text class="dg-nome" x="30" y="508">QR da mesa</text><text class="dg-sub" x="30" y="530">quem almoçou no salão</text><rect x="204" y="494" width="50" height="26" rx="13" class="tg"/><text class="dg-tag" x="229" y="512" text-anchor="middle">QR</text></g>
+<rect class="dg-hub" x="430" y="112" width="340" height="436" rx="26"/>
+<text class="dg-hub-rot" x="460" y="156">CARDÁPIO PRÓPRIO</text>
+<text class="dg-hub-tit" x="460" y="198">O pedido direto</text>
+<line x1="460" y1="218" x2="740" y2="218" stroke="rgba(246,238,223,.25)"/>
+<circle class="dg-ponto" cx="468" cy="252" r="4"/><text class="dg-etapa" x="486" y="257">1. Abre o cardápio</text>
+<circle class="dg-ponto" cx="468" cy="298" r="4"/><text class="dg-etapa" x="486" y="303">2. Monta o pedido</text>
+<circle class="dg-ponto" cx="468" cy="344" r="4"/><text class="dg-etapa" x="486" y="349">3. Usa o cupom TREMBAO</text>
+<circle class="dg-ponto" cx="468" cy="390" r="4"/><text class="dg-etapa" x="486" y="395">4. Envia no Zap com [ORIGEM]</text>
+<circle class="dg-ponto" cx="468" cy="436" r="4"/><text class="dg-etapa" x="486" y="441">5. Entra no Clube Trem Bão</text>
+<text x="460" y="510" font-size="13.5" font-style="italic" fill="rgba(246,238,223,.6)">+ eventos para GA4 e Meta Pixel</text>
+<path class="fio" d="M770,330 C830,330 850,180 880,180" stroke="url(#gF2)" style="animation-delay:.5s"/>
+<path class="fio" d="M770,330 C830,330 850,330 880,330" stroke="url(#gF2)" style="animation-delay:.8s"/>
+<path class="fio" d="M770,330 C830,330 850,480 880,480" stroke="url(#gF2)" style="animation-delay:1.1s"/>
+<g class="dg-met"><rect x="880" y="118" width="310" height="124" rx="18"/><text class="dg-met-rot" x="904" y="152">PEDIDOS DIRETOS / MÊS</text><text class="dg-met-val" x="904" y="194">94</text><text class="dg-met-sub" x="904" y="220">e quantos vieram de cada canal</text></g>
+<g class="dg-met"><rect x="880" y="268" width="310" height="124" rx="18"/><text class="dg-met-rot" x="904" y="302">% QUE SAIU DO iFOOD</text><text class="dg-met-val" x="904" y="344">31%</text><text class="dg-met-sub" x="904" y="370">recompra que deixou de pagar taxa</text></g>
+<g class="dg-met"><rect x="880" y="418" width="310" height="124" rx="18"/><text class="dg-met-rot" x="904" y="452">TICKET MÉDIO POR CANAL</text><text class="dg-met-val" x="904" y="494">R$ 47</text><text class="dg-met-sub" x="904" y="520">quem pede direto gasta mais?</text></g>
+<line class="dg-reg" x1="10" y1="596" x2="1190" y2="596"/>
+<text class="dg-pe" x="10" y="628">Todo mês: relatório simples, no WhatsApp do restaurante, com os números de cada canal. Valores do diagrama são ilustrativos.</text>
+</svg></div>
+  </div>
+</section>
+
+<!-- 10 DADOS -->
+<section class="slide s-escuro" id="s10" aria-label="O que os dados revelam">
+  <div class="grao"></div>
+  <div class="wrap duas">
+    <div>
+      <p class="eyebrow">O que os números contam</p>
+      <h2>O post que mais curte <span class="hl">raramente é o que mais vende.</span></h2>
+    </div>
+    <ul class="lista" style="font-size:clamp(15px,1.9vh,18px)">
+      <li><b>Qual canal traz recompra</b>: e onde vale colocar dinheiro de anúncio.</li>
+      <li><b>Horário de pico do pedido direto</b>: a mensagem das 10h30 sai na hora certa.</li>
+      <li><b>Prato campeão por canal</b>: feijoada vende no Insta, marmita P no QR da sacola?</li>
+      <li><b>Quanto já saiu do iFood</b>: em reais, mês a mês.</li>
+      <li><b>Ticket médio direto x app</b>: pra calibrar cupom e Clube sem perder margem.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 11 DIFERENCIAL -->
+<section class="slide s-claro" id="s11" aria-label="O diferencial">
+  <div class="wrap">
+    <p class="eyebrow">O que a gente faz de diferente</p>
+    <h2>Não é "postar no Instagram". <span class="hl">É um sistema que vende e se mede.</span></h2>
+    <div class="grid g4" style="margin-top:26px">
+      <div class="cartao"><span class="n-num">01</span><h3>Marca</h3><p>Design system Trem Bão: o Mineirão reconhecível em qualquer tela.</p></div>
+      <div class="cartao"><span class="n-num">02</span><h3>Conteúdo</h3><p>Estáticos, carrosséis e reels com comida real e CTA para o pedido direto.</p></div>
+      <div class="cartao"><span class="n-num">03</span><h3>Canal próprio</h3><p>Site, cardápio online, cupom e Clube: o pedido sem comissão.</p></div>
+      <div class="cartao"><span class="n-num">04</span><h3>Medição</h3><p>Tracker por origem e relatório mensal: decisão com número, não com achismo.</p></div>
+    </div>
+    <p class="mao" style="font-size:clamp(28px,3.6vh,40px);margin-top:26px">Marketing sem medição é só gasto bonito.</p>
+  </div>
+</section>
+
+<!-- 12 90 DIAS -->
+<section class="slide s-brasa" id="s12" aria-label="Primeiros 90 dias">
+  <div class="grao"></div>
+  <div class="wrap">
+    <p class="eyebrow">Por onde começamos</p>
+    <h2>Os primeiros <span class="hl">90 dias</span>.</h2>
+    <div class="fases">
+      <div class="fase"><p class="dias">Dias 1–30</p><ul><li>Site e cardápio online no ar, com rastreio</li><li>Bio do Instagram e Google Meu Negócio apontando pro cardápio</li><li>Cartão com QR na sacola do iFood</li><li>Design system aplicado: 12 posts no mês</li></ul></div>
+      <div class="fase"><p class="dias">Dias 31–60</p><ul><li>Lista de transmissão com cardápio do dia</li><li>Clube Trem Bão rodando</li><li>Campanha de avaliações no Google</li><li>Primeiro relatório por origem</li></ul></div>
+      <div class="fase"><p class="dias">Dias 61–90</p><ul><li>Anúncios locais (Meta e Google) para quem está na Enseada</li><li>Ajuste de cupom e Clube pelos números</li><li>Ações de temporada para turistas</li><li>Meta: 30% da recompra fora do iFood</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 INVESTIMENTO -->
+<section class="slide s-claro" id="s13" aria-label="Investimento">
+  <div class="wrap">
+    <p class="eyebrow">O investimento</p>
+    <h2>Começar agora, <span class="hl">pagar vendo funcionar.</span></h2>
+    <div class="linha-tempo">
+      <article class="marco"><span class="quando">Agora · pagamento único</span><h3>Estrutura própria</h3>
+        <div class="valor"><span class="def">R$ [A DEFINIR]</span> <small>uma vez</small></div>
+        <ul><li>Site institucional com SEO local</li><li>Cardápio online com rastreio de origem</li><li>Design system Trem Bão + brasão vetorial</li><li>Cartão QR para a sacola do iFood</li></ul></article>
+      <article class="marco cortesia"><span class="selo-corte">Período de prova</span><span class="quando">Primeiros [A DEFINIR] dias</span><h3>Marketing completo</h3>
+        <div class="valor">R$ [A DEFINIR] <small>de honorários</small></div>
+        <ul><li>Social media: posts, carrosséis e reels</li><li>Google Meu Negócio e avaliações</li><li>Lista de transmissão e Clube Trem Bão</li><li>Relatório por origem</li></ul></article>
+      <article class="marco"><span class="quando">Depois do período de prova</span><h3>Mensalidade</h3>
+        <div class="valor"><span class="def">R$ [A DEFINIR]</span> <small>por mês</small></div>
+        <ul><li>Social media e produção de conteúdo</li><li>Gestão de anúncios Meta e Google</li><li>Manutenção do site, cardápio e tracker</li><li>Hospedagem e domínio</li><li>Sem fidelidade · aviso de 30 dias</li></ul></article>
+    </div>
+    <p class="nota-invest"><b>A verba de anúncios é separada</b> e paga direto ao Meta e ao Google. Os valores acima são de serviço, não de mídia. Próximo passo: uma conversa de 20 minutos pra confirmar números do iFood e o cardápio real.</p>
+  </div>
+  <p class="rodape-slide" style="color:var(--cafe)">L.F Consultoria e Sistemas · Proposta preparada para o Restaurante Mineirão</p>
+</section>
+
+</main>
+
+<script src="../assets/logo/brasao.js"></script>
+<script>
+(function(){
+  "use strict";
+  var deck=document.getElementById("deck"), slides=[].slice.call(document.querySelectorAll(".slide")),
+      dots=document.getElementById("dots"), prev=document.getElementById("prev"), next=document.getElementById("next"),
+      num=document.getElementById("num"), topo=document.getElementById("topo"), dica=document.getElementById("dica"),
+      progress=document.getElementById("progress"), atual=0;
+  slides.forEach(function(s,i){var b=document.createElement("button");b.type="button";b.setAttribute("aria-label","Ir para o slide "+(i+1));b.addEventListener("click",function(){irPara(i);});dots.appendChild(b);});
+  var dotEls=dots.querySelectorAll("button");
+  function modoSlide(){return window.matchMedia("(min-width:1024px) and (min-height:640px)").matches;}
+  function suave(){return window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";}
+  function irPara(i){i=Math.max(0,Math.min(slides.length-1,i));slides[i].scrollIntoView({behavior:suave(),block:"start"});}
+  function pinta(i){
+    atual=i;
+    for(var k=0;k<dotEls.length;k++)dotEls[k].setAttribute("aria-current",k===i?"true":"false");
+    num.textContent=("0"+(i+1)).slice(-2)+" / "+("0"+slides.length).slice(-2);
+    prev.disabled=i===0; next.disabled=i===slides.length-1;
+    var claro=slides[i].classList.contains("s-claro");
+    topo.classList.toggle("claro",claro); dica.classList.toggle("claro",claro); dots.classList.toggle("claro",!claro);
+    progress.style.width=((i+1)/slides.length*100)+"%";
+  }
+  if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&e.intersectionRatio>=.5)pinta(slides.indexOf(e.target));});},{root:modoSlide()?deck:null,threshold:[.5]});
+    slides.forEach(function(s){io.observe(s);});
+  }
+  prev.addEventListener("click",function(){irPara(atual-1);});
+  next.addEventListener("click",function(){irPara(atual+1);});
+  document.addEventListener("keydown",function(e){
+    if(e.target.closest&&e.target.closest("a,button,input,iframe")&&(e.key===" "||e.key==="Enter"||e.key.indexOf("Arrow")===0&&e.target.type==="range"))return;
+    if(e.key==="ArrowDown"||e.key==="PageDown"||e.key===" "){e.preventDefault();irPara(atual+1);}
+    else if(e.key==="ArrowUp"||e.key==="PageUp"){e.preventDefault();irPara(atual-1);}
+    else if(e.key==="ArrowRight")irPara(atual+1);
+    else if(e.key==="ArrowLeft")irPara(atual-1);
+    else if(e.key==="Home"){e.preventDefault();irPara(0);}
+    else if(e.key==="End"){e.preventDefault();irPara(slides.length-1);}
+  });
+  pinta(0);
+
+  /* calculadora iFood */
+  var brl=function(v){return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});};
+  var g=function(id){return document.getElementById(id);};
+  function calc(){
+    var ped=+g("c-ped").value, tk=+g("c-tk").value, com=+g("c-com").value/100, mig=+g("c-mig").value/100;
+    var fat=ped*tk, tx=fat*com, eco=fat*mig*(com-.05)*12;
+    g("o-ped").textContent=ped; g("o-tk").textContent=brl(tk); g("o-com").textContent=(com*100).toFixed(1).replace(".",",")+"%"; g("o-mig").textContent=Math.round(mig*100)+"%";
+    g("r-fat").textContent=brl(fat); g("r-tx").textContent=brl(tx); g("r-ano").textContent=brl(tx*12);
+    g("r-pct").textContent=Math.round(mig*100)+"%"; g("r-eco").textContent=brl(Math.max(0,eco));
+  }
+  ["c-ped","c-tk","c-com","c-mig"].forEach(function(id){g(id).addEventListener("input",calc);});
+  calc();
+})();
+</script>
+</body>
+</html>

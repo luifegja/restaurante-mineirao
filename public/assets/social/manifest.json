@@ -1,0 +1,104 @@
+{
+ "conta": "restaurantemineirao833",
+ "itens": [
+  {
+   "id": "E1",
+   "tipo": "estatico",
+   "titulo": "Comida de vó, sem viajar pra Minas.",
+   "legenda": "Comida de vó, sem precisar pegar a Fernão Dias 😅\n\nNo Mineirão o self-service é livre: tropeiro, carne de panela, frango assado, salada fresquinha e mais 3 espetinhos da brasa por R$44,90.\n\n📍 Rua Bolívia, 833 – Enseada (de frente pra lateral do Carrefour)\n⏰ Seg. a sáb. · 11h às 15h30\n\nMarca aqui quem te deve um almoço 👇\n\n#comidamineira #guaruja #enseada #selfservice #almoco",
+   "midia": [
+    "E1/estatico.jpg"
+   ],
+   "story": "E1/story.jpg"
+  },
+  {
+   "id": "E2",
+   "tipo": "estatico",
+   "titulo": "Seu almoço resolvido antes da fome bater.",
+   "legenda": "Reunião às 13h, fome às 11h50. A gente conhece esse filme 🎬\n\nMarmitex do Mineirão a partir de R$25, com comida mineira de verdade e entrega na Enseada.\n\n📲 Pede direto: (13) 98191-9888\nPedindo direto cê fala com quem cozinha, tira dúvida e ainda ganha mimo no primeiro pedido (manda TREMBAO).\n\n#marmitex #delivery #guaruja #enseada #comidamineira",
+   "midia": [
+    "E2/estatico.jpg"
+   ],
+   "story": "E2/story.jpg"
+  },
+  {
+   "id": "E3",
+   "tipo": "estatico",
+   "titulo": "88 avaliações. Nota 4,7.",
+   "legenda": "88 avaliações e nota 4,7 no Google ⭐\n\nA gente não pediu pra ninguém escrever bonito: é o povo da Enseada que vem almoçar e volta.\n\nJá veio? Deixa a sua avaliação, que ajuda demais um restaurante de família 🙏\nAinda não veio? Rua Bolívia, 833. Salão novo, climatizado, pra mais de 80 pessoas.\n\n#guaruja #enseada #restaurante #comidamineira",
+   "midia": [
+    "E3/estatico.jpg"
+   ],
+   "story": "E3/story.jpg"
+  },
+  {
+   "id": "C1",
+   "tipo": "carrossel",
+   "titulo": "3 sinais de que hoje é dia de comida mineira",
+   "legenda": "Teste rápido: quantos cê marcou? 👇\n\n1️⃣ A marmita da firma não desce mais\n2️⃣ Cê sonhou com feijão tropeiro\n3️⃣ Bateu saudade de comida de vó\n\nSe marcou dois, o diagnóstico é fome de Minas. O tratamento fica na Rua Bolívia, 833 😄\n\nManda pra aquele amigo que só almoça miojo.\n\n#comidamineira #guaruja #enseada #almoco",
+   "midia": [
+    "C1/c1.jpg",
+    "C1/c2.jpg",
+    "C1/c3.jpg",
+    "C1/c4.jpg",
+    "C1/c5.jpg"
+   ]
+  },
+  {
+   "id": "C2",
+   "tipo": "carrossel",
+   "titulo": "Pedir direto vale mais a pena. Te explico.",
+   "legenda": "Pergunta sincera: cê sabia que, quando pede pelo app, uma parte do valor fica com a plataforma? 🤔\n\nNão tem nada de errado com o app. Mas pedindo direto com a gente:\n✅ cê fala com quem cozinha\n✅ pede do seu jeito\n✅ ganha mimo no primeiro pedido (manda TREMBAO)\n\n📲 (13) 98191-9888 ou cardápio online no link da bio.\n\n#delivery #guaruja #enseada #marmitex",
+   "midia": [
+    "C2/c1.jpg",
+    "C2/c2.jpg",
+    "C2/c3.jpg",
+    "C2/c4.jpg",
+    "C2/c5.jpg"
+   ]
+  },
+  {
+   "id": "C3",
+   "tipo": "carrossel",
+   "titulo": "Churrasco todo santo dia.",
+   "legenda": "Fim de semana é muito longe pra esperar um churrasco 🔥\n\nNo Mineirão o braseiro fica aceso todo santo dia:\n🍢 espetinho R$15\n🍱 marmitex churrasco misto M R$40 · G R$50\n🥩 self-service livre + 3 espetos R$44,90\n\n📍 Rua Bolívia, 833 – Enseada\n⏰ Seg. a sáb. · 11h às 15h30\n\n#churrasco #espetinho #guaruja #enseada",
+   "midia": [
+    "C3/c1.jpg",
+    "C3/c2.jpg",
+    "C3/c3.jpg",
+    "C3/c4.jpg",
+    "C3/c5.jpg"
+   ]
+  },
+  {
+   "id": "M1",
+   "tipo": "reel",
+   "titulo": "Hoje tem feijoada",
+   "legenda": "Hoje é dia de feijoada no Mineirão 🖤 Cremosa, com mais carne do que feijão. Coisa chique, sô.\n\nE ainda tem carne de panela, frango empanado crocante feito aqui e tropeiro com couve.\n\n📍 Rua Bolívia, 833 – Enseada\n📲 Delivery direto: (13) 98191-9888\n\n#feijoada #comidamineira #guaruja #enseada",
+   "midia": [
+    "M1/reel.mp4"
+   ],
+   "poster": "M1/poster.jpg"
+  },
+  {
+   "id": "M2",
+   "tipo": "reel",
+   "titulo": "Churrasco todo santo dia",
+   "legenda": "Fim de semana é muito longe pra esperar um churrasco 🔥\n\nNo Mineirão o braseiro fica aceso todo santo dia:\n🍢 Espetinho R$15\n🍱 Marmitex churrasco misto M R$40 · G R$50\n⚖️ Carne no quilo R$130\n\n📲 Pede direto: (13) 98191-9888\n\n#churrasco #espetinho #guaruja #enseada",
+   "midia": [
+    "M2/reel.mp4"
+   ],
+   "poster": "M2/poster.jpg"
+  },
+  {
+   "id": "M3",
+   "tipo": "reel",
+   "titulo": "Pede direto, uai",
+   "legenda": "Marmita mineira a partir de R$25, com entrega na Enseada 🛵\n\nPede direto no nosso WhatsApp: cê fala com quem cozinha, pede do seu jeito e ainda ganha um mimo no primeiro pedido. É só mandar TREMBAO.\n\n📲 (13) 98191-9888\n\n#marmitex #delivery #guaruja #enseada #comidamineira",
+   "midia": [
+    "M3/reel.mp4"
+   ],
+   "poster": "M3/poster.jpg"
+  }
+ ]
+}
