@@ -24,7 +24,7 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 3. `python videos/editar.py M1 M2 M3` e depois `python videos/endcard.py M1 M2 M3`: `videos/videos.json` → `videos/final/*.mp4`.
    `"legendas": "whisper"` transcreve com faster-whisper (cache em `midia/analise/`); uma lista vira texto cinético.
 4. `python pecas/exportar_web.py`: JPG, reels 720p e `manifest.json` em `public/assets/social/`.
-5. Deploy: `npx wrangler pages deploy public --project-name restaurante-mineirao --branch main --commit-dirty=true`.
+5. Deploy (wrangler v4; o @latest não aceita mais `pages`): `npx wrangler@4 pages deploy public --project-name restaurante-mineirao --branch main --commit-dirty=true`.
 
 Brutos (reels baixados com yt-dlp), frames e saídas intermediárias ficam fora do git (ver .gitignore).
 
