@@ -164,6 +164,21 @@ p+p{margin-top:.8em}
 .fase li{font-size:15px;padding-left:22px;position:relative;line-height:1.45}
 .fase li::before{content:"";position:absolute;left:0;top:.6em;width:11px;height:2px;background:#fff}
 
+/* cases */
+.cases{display:grid;gap:18px;margin-top:26px}
+@media(min-width:900px){.cases{grid-template-columns:repeat(3,1fr)}}
+.case{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 12px 34px rgba(62,39,24,.1);display:flex;flex-direction:column}
+.case .vis{height:clamp(150px,24vh,230px);background:var(--ferro) center/cover;position:relative}
+.case .vis.beef{display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 50% 35%,#5a2516,var(--ferro) 70%);color:var(--pano)}
+.case .vis.beef b{display:block;font:400 clamp(30px,4.4vh,44px)/1 var(--f-display);letter-spacing:.02em}
+.case .vis.beef small{display:block;font:700 12px var(--f-marca);letter-spacing:.3em;color:var(--milho);margin-top:8px}
+.case .vis.beef i{font-style:normal;font-size:clamp(34px,5vh,52px);display:block;margin-bottom:6px}
+.case .txt{padding:clamp(14px,2.2vh,22px) 22px;display:flex;flex-direction:column;gap:6px;flex:1}
+.case .seg{font:700 11.5px var(--f-marca);letter-spacing:.16em;text-transform:uppercase;color:var(--brasa)}
+.case h3{font:400 clamp(20px,2.8vh,26px)/1.1 var(--f-display)}
+.case ul{list-style:none;display:grid;gap:5px;margin-top:4px}
+.case li{font-size:clamp(13px,1.7vh,14.5px);padding-left:20px;position:relative;line-height:1.4}
+.case li::before{content:"✓";position:absolute;left:0;color:var(--selo);font-weight:800}
 /* investimento */
 .linha-tempo{display:grid;gap:16px;margin-top:24px}
 @media(min-width:900px){.linha-tempo{grid-template-columns:repeat(3,1fr)}}
@@ -181,6 +196,10 @@ p+p{margin-top:.8em}
 .marco.cortesia .valor{color:var(--milho)}
 .marco.cortesia .valor small{color:var(--ouro-claro)}
 .marco.cortesia li::before{background:var(--ouro)}
+.de{font:600 15px var(--f-texto);color:var(--ouro-claro);margin-top:12px}
+.de s{opacity:.8}
+.marco.cortesia .valor{font-size:clamp(40px,6vh,58px)}
+.marco h3{font:400 clamp(20px,2.6vh,24px)/1.15 var(--f-display)}
 .selo-corte{position:absolute;top:-12px;right:20px;background:var(--milho);color:var(--ferro);font:800 11px var(--f-texto);letter-spacing:.12em;text-transform:uppercase;padding:5px 14px;border-radius:999px}
 .def{background:var(--milho);color:var(--ferro);border-radius:6px;padding:0 .3em}
 .nota-invest{margin-top:18px;font-size:14.5px;max-width:80ch;opacity:.85}
@@ -238,7 +257,7 @@ p+p{margin-top:.8em}
 </head>
 <body>
 <div class="progress" id="progress"></div>
-<header class="topo" id="topo"><span class="marca">Proposta · <em>Mineirão Restaurante</em></span><span class="num" id="num">01 / 13</span></header>
+<header class="topo" id="topo"><span class="marca">Proposta · <em>Mineirão Restaurante</em></span><span class="num" id="num">01 / 14</span></header>
 <nav class="nav-dots" id="dots" aria-label="Navegar entre os slides"></nav>
 <div class="setas">
   <button id="prev" aria-label="Slide anterior" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></button>
@@ -263,6 +282,25 @@ p+p{margin-top:.8em}
   </div>
   <p class="rodape-slide">L.F Consultoria e Sistemas · Marketing para restaurantes</p>
   <div class="xad-pe"></div>
+</section>
+
+<!-- 02 CASES -->
+<section class="slide s-claro" id="s-cases" aria-label="Cases">
+  <div class="wrap">
+    <p class="eyebrow">Quem já trabalha com a gente</p>
+    <h2>Negócios do Guarujá que já <span class="hl">confiam no nosso método.</span></h2>
+    <div class="cases">
+      <article class="case"><div class="vis" style="background-image:url('../assets/cases/elite.jpg');background-position:50% 30%" role="img" aria-label="Anúncio criado para a Elite Top Team"></div>
+        <div class="txt"><span class="seg">Academia · 4 unidades</span><h3>Elite Top Team Muay Thai</h3>
+        <ul><li>Site institucional e landing de aulas particulares</li><li>64 criativos: estáticos, carrosséis e vídeos com legenda</li><li>Campanhas Meta com WhatsApp separado por unidade</li><li>Painel online para o cliente acompanhar</li></ul></div></article>
+      <article class="case"><div class="vis" style="background-image:url('../assets/cases/wfsa.jpg');background-position:50% 25%" role="img" aria-label="Criativo feito para o WFSA Advogados"></div>
+        <div class="txt"><span class="seg">Advocacia trabalhista</span><h3>WFSA Advogados</h3>
+        <ul><li>Estudo de marca e guia de copy</li><li>Site com uma página para cada tipo de caso</li><li>Google Ads estruturado por tema, com 69 palavras-chave</li><li>Rastreio por palavra-chave até o contato no WhatsApp</li></ul></div></article>
+      <article class="case"><div class="vis beef" role="img" aria-label="Bom Beef Guarujá"><div><i aria-hidden="true">🍔</i><b>Bom Beef</b><small>GUARUJÁ</small></div></div>
+        <div class="txt"><span class="seg">Hamburgueria</span><h3>Bom Beef Guarujá</h3>
+        <ul><li>Social media: conteúdo que dá fome</li><li>Tráfego pago para quem está por perto</li><li>Mesmo segmento, mesma cidade: a gente conhece o seu público</li></ul></div></article>
+    </div>
+  </div>
 </section>
 
 <!-- 02 DIAGNÓSTICO -->
@@ -500,19 +538,18 @@ p+p{margin-top:.8em}
 <section class="slide s-claro" id="s13" aria-label="Investimento">
   <div class="wrap">
     <p class="eyebrow">O investimento</p>
-    <h2>Começar agora, <span class="hl">pagar vendo funcionar.</span></h2>
+    <h2>Começar agora, <span class="hl">com condição especial.</span></h2>
     <div class="linha-tempo">
-      <article class="marco"><span class="quando">Agora · pagamento único</span><h3>Estrutura própria</h3>
-        <div class="valor"><span class="def">R$ [A DEFINIR]</span> <small>uma vez</small></div>
-        <ul><li>Site institucional com SEO local</li><li>Cardápio online com rastreio de origem</li><li>Design system Trem Bão + brasão vetorial</li><li>Cartão QR para a sacola do iFood</li></ul></article>
-      <article class="marco cortesia"><span class="selo-corte">Período de prova</span><span class="quando">Primeiros [A DEFINIR] dias</span><h3>Marketing completo</h3>
-        <div class="valor">R$ [A DEFINIR] <small>de honorários</small></div>
-        <ul><li>Social media: posts, carrosséis e reels</li><li>Google Meu Negócio e avaliações</li><li>Lista de transmissão e Clube Trem Bão</li><li>Relatório por origem</li></ul></article>
-      <article class="marco"><span class="quando">Depois do período de prova</span><h3>Mensalidade</h3>
-        <div class="valor"><span class="def">R$ [A DEFINIR]</span> <small>por mês</small></div>
-        <ul><li>Social media e produção de conteúdo</li><li>Gestão de anúncios Meta e Google</li><li>Manutenção do site, cardápio e tracker</li><li>Hospedagem e domínio</li><li>Sem fidelidade · aviso de 30 dias</li></ul></article>
+      <article class="marco"><span class="quando">O que está incluso</span><h3>Marketing completo</h3>
+        <ul><li>Social media: posts, carrosséis e reels</li><li>Gestão de anúncios no Meta e no Google</li><li>Google Meu Negócio e campanha de avaliações</li><li>Lista de transmissão e Clube Trem Bão</li><li>Site, cardápio online e tracker no ar e atualizados</li><li>Relatório mensal por origem</li></ul></article>
+      <article class="marco cortesia"><span class="selo-corte">Condição especial</span><span class="quando">Mensalidade dos serviços</span><h3>Proposta para o Mineirão</h3>
+        <p class="de">de <s>R$ 2.259,00</s> por</p>
+        <div class="valor">R$ 1.259<small>,00 /mês</small></div>
+        <ul><li>Economia de R$ 1.000 por mês</li><li>Marca, conteúdo, canal próprio e medição num pacote só</li></ul></article>
+      <article class="marco"><span class="quando">Condições</span><h3>Contrato de 3 meses</h3>
+        <ul><li>Duração mínima de 3 meses: é o tempo de a migração do iFood aparecer nos números</li><li>Depois, renovação mês a mês com aviso de 30 dias</li><li>Relatório de resultados ao fim de cada mês</li><li>O site, o cardápio e o código ficam com o restaurante</li></ul></article>
     </div>
-    <p class="nota-invest"><b>A verba de anúncios é separada</b> e paga direto ao Meta e ao Google. Os valores acima são de serviço, não de mídia. Próximo passo: uma conversa de 20 minutos pra confirmar números do iFood e o cardápio real.</p>
+    <p class="nota-invest"><b>A verba de anúncios é separada</b> e paga direto ao Meta e ao Google. Os valores acima são de serviço, não de mídia. Próximo passo: uma conversa de 20 minutos pra confirmar os números do iFood e o cardápio real, e a gente começa.</p>
   </div>
   <p class="rodape-slide" style="color:var(--cafe)">L.F Consultoria e Sistemas · Proposta preparada para o Restaurante Mineirão</p>
 </section>

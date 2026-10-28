@@ -32,5 +32,5 @@ Brutos (reels baixados com yt-dlp), frames e saídas intermediárias ficam fora 
 - Só foto/vídeo real do restaurante. Nunca banco de imagem ou IA de comida.
 - Preços: os reais vêm das legendas do Instagram (2026). O cardápio online é **demonstrativo** até o restaurante validar.
 - Nada de depoimento inventado. Os comentários do site são comentários reais do Instagram, sem @.
-- Na proposta, os valores de investimento estão como `[A DEFINIR]`.
+- Proposta: mensalidade de R$ 2.259 por R$ 1.259/mês, contrato mínimo de 3 meses. Cases: Elite Top Team, WFSA e Bom Beef (só entregas, sem métricas).
 - Edite arquivos com acento pelo Edit/Python, nunca com PowerShell `Set-Content`.
