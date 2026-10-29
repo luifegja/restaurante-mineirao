@@ -6,3 +6,5 @@
   X-Robots-Tag: noindex, nofollow
 /social-media/*
   X-Robots-Tag: noindex, nofollow
+/checklist/*
+  X-Robots-Tag: noindex, nofollow

@@ -11,6 +11,7 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 | `/social-media/` | vitrine das peças em moldura de Instagram (lê `assets/social/manifest.json`) — noindex |
 | `/apresentacao/` | proposta da agência (deck scroll-snap, modelo Dra. Ana) — noindex |
 | `/design-system/` | design system "Trem Bão" vivo — noindex |
+| `/checklist/` | checklist de implantação (KV via `functions/api/tasks.js`; editar em `/checklist/#admin` com a chave de `.admin-key`, fora do git) — noindex |
 
 ## Fonte única
 - Tokens/componentes: `public/assets/ds.css` (o render das peças e dos vídeos também usa).

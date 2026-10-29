@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Implantação · Mineirão</title>
+<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 16px/1.45 var(--f-texto);background:var(--pano);color:var(--cafe)}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{background:var(--mata);color:var(--pano);position:relative;overflow:hidden}
+header .wrap{display:flex;gap:18px;align-items:center;padding-top:26px;padding-bottom:26px}
+header .br{width:110px;flex:none}
+header h1{font:400 clamp(26px,5vw,36px)/1.05 var(--f-display)}
+header h1 span{color:var(--milho)}
+header p{font-size:14px;opacity:.8;margin-top:6px}
+header nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px}
+header nav a{color:var(--ouro-claro);font-weight:600}
+.total{margin:22px 0 6px;background:#fff;border-radius:22px;padding:18px 20px;box-shadow:0 10px 30px rgba(62,39,24,.08)}
+.total .row{display:flex;justify-content:space-between;align-items:baseline}
+.total .row b{font:400 46px/1 var(--f-display);color:var(--brasa)}
+.quem b{font-weight:700}
+.total small{font:700 12px var(--f-marca);letter-spacing:.14em;text-transform:uppercase;color:var(--madeira)}
+.bar{height:10px;border-radius:5px;background:var(--pano-2);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brasa),var(--ouro));transition:width .4s}
+.quem{display:flex;gap:10px;margin-top:12px;font-size:13px;flex-wrap:wrap}
+.quem span{background:var(--pano);border-radius:999px;padding:4px 10px}
+.filtros{display:flex;gap:6px;margin:14px 0 0;flex-wrap:wrap}
+.filtros button{font:700 13px var(--f-texto);border:0;border-radius:999px;padding:.55em 1em;background:#fff;color:var(--cafe);cursor:pointer;min-height:36px}
+.filtros button[aria-pressed=true]{background:var(--mata);color:var(--pano)}
+.legend{display:flex;gap:16px;font-size:13px;margin:12px 0 0;flex-wrap:wrap;opacity:.8}
+.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.l0::before{border:2px solid var(--madeira)}.l1::before{background:var(--milho)}.l2::before{background:var(--selo)}
+section{margin-top:26px}
+h2{font:400 22px/1.1 var(--f-display);display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid var(--brasa);padding-bottom:8px}
+h2 small{font:700 13px var(--f-marca);letter-spacing:.1em;color:var(--madeira)}
+ul{list-style:none}
+li.tk{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1.5px dashed rgba(138,90,53,.25);min-height:48px}
+.st{width:26px;height:26px;border-radius:8px;border:2px solid var(--madeira);display:grid;place-items:center;font:800 14px var(--f-texto);background:#fff;color:#fff;margin-top:1px}
+.s1 .st{border-color:var(--milho);background:var(--milho);color:var(--ferro)}
+.s2 .st{border-color:var(--selo);background:var(--selo)}
+.s2 .tx>span:first-child{text-decoration:line-through;opacity:.55}
+.tx small{display:block;font-size:13px;opacity:.7;margin-top:3px}
+.tx a{font-size:13px;color:var(--brasa);font-weight:700;margin-left:6px;white-space:nowrap}
+.ow{font:700 11px var(--f-texto);letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--pano-2);color:var(--cafe);white-space:nowrap;margin-top:2px}
+.ow.m{background:var(--brasa);color:#fff}
+.del{display:none;background:none;border:0;color:var(--madeira);font-size:20px;width:32px;height:32px;cursor:pointer}
+.routine li{display:flex;gap:10px;padding:10px 0;border-bottom:1.5px dashed rgba(138,90,53,.25)}
+.routine li::before{content:"↻";color:var(--brasa);font-weight:800}
+.admin .st{cursor:pointer}
+.admin li.tk{grid-template-columns:28px minmax(0,1fr) auto 32px}
+.admin .del{display:block}
+.add{display:none;gap:8px;margin-top:10px}
+.admin .add{display:flex}
+.add input,.add select{font:inherit;border:1.5px solid rgba(62,39,24,.18);border-radius:12px;padding:10px;background:#fff;color:var(--cafe);min-height:44px}
+.add input{flex:1;min-width:0}
+.add button{border:0;border-radius:12px;background:var(--brasa);color:#fff;font-weight:800;padding:0 16px;cursor:pointer}
+.oculto{display:none!important}
+.foot{margin:30px 0 50px;font-size:13px;text-align:center;opacity:.65}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--mata);color:var(--pano);border-radius:999px;padding:9px 18px;font-size:14px;display:none;z-index:9}
+@media (max-width:520px){header .br{width:80px}li.tk{grid-template-columns:28px minmax(0,1fr)}li.tk .ow{grid-column:2;justify-self:start}.admin li.tk{grid-template-columns:28px minmax(0,1fr) 32px}.admin li.tk .ow{grid-column:2}}
+</style>
+</head>
+<body>
+<header>
+  <div class="grao" style="opacity:.12"></div>
+  <div class="wrap">
+    <div class="br" data-brasao></div>
+    <div>
+      <h1>Implantação <span>· Mineirão</span></h1>
+      <p>Tudo o que falta pra colocar o marketing do Mineirão de pé, e quem faz cada parte.</p>
+      <nav aria-label="Entregáveis"><a href="../apresentacao/">Proposta</a><a href="../cardapio/">Cardápio</a><a href="../">Site</a><a href="../social-media/">Posts</a></nav>
+    </div>
+  </div>
+  <div class="xadrez" style="height:12px"></div>
+</header>
+
+<main class="wrap">
+  <div class="total">
+    <div class="row"><b id="pct">0%</b><small id="count"></small></div>
+    <div class="bar"><i id="bar" style="width:0"></i></div>
+    <div class="quem" id="quem"></div>
+  </div>
+  <div class="filtros" role="group" aria-label="Filtrar por responsável">
+    <button type="button" data-f="" aria-pressed="true">Todas</button>
+    <button type="button" data-f="Mineirão" aria-pressed="false">Com o Mineirão</button>
+    <button type="button" data-f="Gestão" aria-pressed="false">Com a gestão</button>
+    <button type="button" data-f="pend" aria-pressed="false">Só pendentes</button>
+  </div>
+  <div class="legend"><span class="l0">A fazer</span><span class="l1">Em andamento</span><span class="l2">Feito</span></div>
+
+  <div id="phases" aria-live="polite"></div>
+
+  <section class="routine">
+    <h2>Toda semana / todo mês</h2>
+    <ul id="routine"></ul>
+  </section>
+  <p class="foot" id="upd"></p>
+</main>
+<div id="msg" role="status"></div>
+
+<script src="../assets/logo/brasao.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let data, key = null, filtro = '';
+try { key = localStorage.getItem('mnk'); } catch (e) {}
+if (location.hash === '#admin') {
+  key = prompt('Chave de edição:') || null;
+  try { key ? localStorage.setItem('mnk', key) : localStorage.removeItem('mnk'); } catch (e) {}
+  history.replaceState(null, '', location.pathname);
+}
+if (key) document.body.classList.add('admin');
+
+function toast(t) { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 2000); }
+const visivel = t => !filtro || (filtro === 'pend' ? t.s !== 2 : t.o === filtro);
+
+function render() {
+  let all = 0, done = 0; const dono = {};
+  $('#phases').innerHTML = data.phases.map(p => {
+    const d = p.tasks.filter(t => t.s === 2).length;
+    all += p.tasks.length; done += d;
+    p.tasks.forEach(t => { if (t.s !== 2) dono[t.o] = (dono[t.o] || 0) + 1; });
+    const vis = p.tasks.filter(visivel);
+    return `<section class="${vis.length || key ? '' : 'oculto'}"><h2>${esc(p.title)} <small>${d}/${p.tasks.length}</small></h2><ul>` +
+      p.tasks.map(t => `<li class="tk s${t.s}${visivel(t) ? '' : ' oculto'}"><button class="st" data-p="${p.id}" data-t="${t.id}" aria-label="Status: ${['a fazer','em andamento','feito'][t.s]}"${key ? '' : ' disabled'}>${t.s === 2 ? '✓' : t.s === 1 ? '…' : ''}</button>` +
+        `<span class="tx"><span>${esc(t.t)}</span>${t.l ? `<a href="${esc(t.l)}">ver →</a>` : ''}${t.n ? `<small>${esc(t.n)}</small>` : ''}</span>` +
+        `<span class="ow${t.o === 'Mineirão' ? ' m' : ''}">${esc(t.o)}</span>` +
+        `<button class="del" data-p="${p.id}" data-t="${t.id}" aria-label="Remover tarefa">×</button></li>`).join('') +
+      `</ul><form class="add" data-p="${p.id}"><input placeholder="Nova tarefa" aria-label="Nova tarefa" required><select aria-label="Responsável"><option>Gestão</option><option>Mineirão</option></select><button>+</button></form></section>`;
+  }).join('');
+  $('#routine').innerHTML = data.routine.map(r => `<li>${esc(r)}</li>`).join('');
+  const pct = all ? Math.round(done / all * 100) : 0;
+  $('#pct').textContent = pct + '%';
+  $('#bar').style.width = pct + '%';
+  $('#count').textContent = `${done} de ${all} itens`;
+  $('#quem').innerHTML = Object.entries(dono).map(([o, n]) => `<span>${n} pendente${n > 1 ? 's' : ''} com <b>${esc(o === 'Gestão' ? 'a gestão' : 'o Mineirão')}</b></span>`).join('');
+  $('#upd').textContent = data.updated ? 'Atualizado em ' + new Date(data.updated).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'}) : '';
+}
+
+async function save() {
+  data.updated = new Date().toISOString();
+  render();
+  try {
+    const r = await fetch('/api/tasks', {method: 'PUT', headers: {'x-key': key}, body: JSON.stringify(data)});
+    if (r.status === 403) { toast('Chave inválida'); try { localStorage.removeItem('mnk'); } catch (e) {} }
+    else toast(r.ok ? 'Salvo' : 'Erro ao salvar');
+  } catch (e) { toast('Sem conexão: não salvou'); }
+}
+
+const phase = id => data.phases.find(p => p.id === id);
+document.addEventListener('click', e => {
+  const f = e.target.closest('.filtros button');
+  if (f) { filtro = f.dataset.f; document.querySelectorAll('.filtros button').forEach(b => b.setAttribute('aria-pressed', b === f)); render(); return; }
+  if (!key) return;
+  const b = e.target.closest('.st,.del'); if (!b) return;
+  const p = phase(b.dataset.p);
+  if (b.classList.contains('st')) { const t = p.tasks.find(t => t.id === b.dataset.t); t.s = (t.s + 1) % 3; }
+  else if (confirm('Remover esta tarefa?')) p.tasks = p.tasks.filter(t => t.id !== b.dataset.t);
+  else return;
+  save();
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, inp = f.querySelector('input');
+  phase(f.dataset.p).tasks.push({id: 't' + Date.now(), t: inp.value.trim(), o: f.querySelector('select').value, s: 0});
+  save();
+});
+
+(async () => {
+  try { data = await (await fetch('/api/tasks', {cache: 'no-store'})).json(); } catch (e) {}
+  if (!data) data = await (await fetch('seed.json')).json();
+  render();
+})();
+</script>
+</body>
+</html>

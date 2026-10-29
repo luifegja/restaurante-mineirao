@@ -3,4 +3,5 @@ Allow: /
 Disallow: /apresentacao/
 Disallow: /design-system/
 Disallow: /social-media/
+Disallow: /checklist/
 Sitemap: https://restaurante-mineirao.pages.dev/sitemap.xml

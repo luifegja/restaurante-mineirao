@@ -1,3 +1,8 @@
 name = "restaurante-mineirao"
 pages_build_output_dir = "./public"
 compatibility_date = "2026-10-01"
+
+# checklist de implantação (functions/api/tasks.js)
+[[kv_namespaces]]
+binding = "KV"
+id = "46fd6dea21dc4c6c8476f43ded06478e"

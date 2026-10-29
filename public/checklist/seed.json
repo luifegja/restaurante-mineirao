@@ -1,0 +1,58 @@
+{
+  "phases": [
+    { "id": "p0", "title": "Já entregue", "tasks": [
+      { "id": "t1", "t": "Design system Trem Bão + brasão redesenhado em vetor", "o": "Gestão", "s": 2, "l": "../design-system/" },
+      { "id": "t2", "t": "Site institucional com SEO local", "o": "Gestão", "s": 2, "l": "../" },
+      { "id": "t3", "t": "Cardápio online com pedido no WhatsApp e rastreio de origem", "o": "Gestão", "s": 2, "l": "../cardapio/" },
+      { "id": "t4", "t": "9 peças para o Instagram: 3 estáticos, 3 carrosséis, 3 reels", "o": "Gestão", "s": 2, "l": "../social-media/" },
+      { "id": "t5", "t": "Proposta comercial", "o": "Gestão", "s": 2, "l": "../apresentacao/" }
+    ]},
+    { "id": "p1", "title": "Hoje · fechamento no Mineirão", "tasks": [
+      { "id": "t10", "t": "Fechar contrato: R$ 1.259/mês, mínimo de 3 meses, dia de vencimento e forma de pagamento", "o": "Mineirão", "s": 0 },
+      { "id": "t11", "t": "Comprar o domínio no registro.br no CNPJ do restaurante", "o": "Gestão", "s": 0, "n": "restaurantemineirao.com.br estava livre em 29/10. Levar o CNPJ e o e-mail do marketing." },
+      { "id": "t12", "t": "Criar o Gmail principal do marketing", "o": "Gestão", "s": 0, "n": "Ex.: marketing.mineirao@gmail.com. Vira o dono das contas: Meta, Google, registro.br, Canva." },
+      { "id": "t13", "t": "Definir o WhatsApp oficial de pedidos", "o": "Mineirão", "s": 0, "n": "Site e cardápio usam (13) 98191-9888. A fachada mostra também (13) 98863-0401 e 3351-2003." },
+      { "id": "t14", "t": "Confirmar cardápio e preços reais (itens, tamanhos de marmita, valores)", "o": "Mineirão", "s": 0, "n": "Um post de setembro fala em R$ 95/kg no self-service; outro, em R$ 44,90 livre + 3 espetos." },
+      { "id": "t15", "t": "Confirmar horários (só almoço? abre domingo?)", "o": "Mineirão", "s": 0 },
+      { "id": "t16", "t": "Confirmar taxa e área de entrega", "o": "Mineirão", "s": 0 },
+      { "id": "t17", "t": "Informar plano do iFood (comissão) e pedidos por mês", "o": "Mineirão", "s": 0 },
+      { "id": "t18", "t": "Definir o mimo do 1º pedido (cupom TREMBAO) e as regras do Clube Trem Bão", "o": "Mineirão", "s": 0 },
+      { "id": "t19", "t": "Decidir a verba mensal de anúncios", "o": "Mineirão", "s": 0 }
+    ]},
+    { "id": "p2", "title": "Acessos e contas", "tasks": [
+      { "id": "t20", "t": "Criar o Portfólio Empresarial (BM) no Facebook com o Gmail do marketing", "o": "Gestão", "s": 0 },
+      { "id": "t21", "t": "Adicionar a gestão como administradora da Página e do Instagram", "o": "Mineirão", "s": 0 },
+      { "id": "t22", "t": "Conectar Página, Instagram e WhatsApp à BM", "o": "Gestão", "s": 0 },
+      { "id": "t23", "t": "Criar a conta de anúncios da Meta e cadastrar o cartão", "o": "Mineirão", "s": 0 },
+      { "id": "t24", "t": "Criar o Pixel da Meta", "o": "Gestão", "s": 0 },
+      { "id": "t25", "t": "Criar a conta do Google Ads e cadastrar o pagamento", "o": "Mineirão", "s": 0 },
+      { "id": "t26", "t": "Dar acesso de gerente na ficha do Google (Perfil da Empresa)", "o": "Mineirão", "s": 0 },
+      { "id": "t27", "t": "Acesso ao WhatsApp Business para a atendente IA", "o": "Mineirão", "s": 0 },
+      { "id": "t28", "t": "Enviar fotos, vídeos e o arquivo original do logo", "o": "Mineirão", "s": 0 }
+    ]},
+    { "id": "p3", "title": "Montagem · primeiros 30 dias", "tasks": [
+      { "id": "t30", "t": "Apontar o domínio para o site e o cardápio (Cloudflare)", "o": "Gestão", "s": 0 },
+      { "id": "t31", "t": "Atualizar o cardápio online com os itens e preços reais", "o": "Gestão", "s": 0 },
+      { "id": "t32", "t": "Instalar GA4/GTM e Pixel no site e no cardápio", "o": "Gestão", "s": 0 },
+      { "id": "t33", "t": "Trocar o link da bio do Instagram para o cardápio próprio (?origem=ig)", "o": "Gestão", "s": 0 },
+      { "id": "t34", "t": "Ficha do Google: fotos, horário, cardápio e botão \"Pedir\" (?origem=gmn)", "o": "Gestão", "s": 0 },
+      { "id": "t35", "t": "Arte do cartão QR para a sacola do iFood (?origem=ifood)", "o": "Gestão", "s": 0 },
+      { "id": "t36", "t": "Imprimir os cartões da sacola", "o": "Mineirão", "s": 0 },
+      { "id": "t37", "t": "QR de mesa e balcão: cardápio + pedido de avaliação no Google", "o": "Gestão", "s": 0 },
+      { "id": "t38", "t": "Atendente IA no WhatsApp integrada ao cardápio (7 dias úteis)", "o": "Gestão", "s": 0, "n": "Recepção do lead, envio do cardápio e confirmação do pedido finalizado." },
+      { "id": "t39", "t": "Aprovar o calendário de posts do 1º mês", "o": "Mineirão", "s": 0 },
+      { "id": "t40", "t": "Publicar as 9 peças já prontas", "o": "Gestão", "s": 0 },
+      { "id": "t41", "t": "Montar a lista de transmissão do WhatsApp", "o": "Gestão", "s": 0 },
+      { "id": "t42", "t": "Campanha Meta Ads local (Enseada e arredores)", "o": "Gestão", "s": 0 },
+      { "id": "t43", "t": "Campanha Google Ads (busca \"restaurante / marmitex Guarujá\")", "o": "Gestão", "s": 0 }
+    ]}
+  ],
+  "routine": [
+    "3 posts por semana + stories nos dias de funcionamento",
+    "Cardápio do dia na lista de transmissão, às 10h30",
+    "Post semanal na ficha do Google",
+    "Avaliações do Google respondidas 2× por semana",
+    "Anúncios acompanhados 2× por semana",
+    "Relatório mensal: pedidos diretos por origem, % que saiu do iFood e ticket médio"
+  ]
+}

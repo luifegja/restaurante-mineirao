@@ -179,6 +179,24 @@ p+p{margin-top:.8em}
 .case ul{list-style:none;display:grid;gap:5px;margin-top:4px}
 .case li{font-size:clamp(13px,1.7vh,14.5px);padding-left:20px;position:relative;line-height:1.4}
 .case li::before{content:"✓";position:absolute;left:0;color:var(--selo);font-weight:800}
+/* atendente IA */
+.ia-grid{display:grid;gap:36px;align-items:center}
+@media(min-width:960px){.ia-grid{grid-template-columns:minmax(0,1fr) 330px}}
+.passos{list-style:none;display:grid;gap:clamp(8px,1.4vh,12px);margin-top:22px;counter-reset:ps}
+.passos li{counter-increment:ps;display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start;font-size:clamp(14px,1.85vh,16px);line-height:1.45}
+.passos li::before{content:counter(ps);width:34px;height:34px;border-radius:50%;background:var(--milho);color:var(--ferro);display:grid;place-items:center;font:400 17px var(--f-display)}
+.passos b{color:var(--ouro-claro)}
+.prazo{display:inline-flex;align-items:center;gap:10px;margin-top:22px;background:var(--brasa);color:#fff;border-radius:999px;padding:10px 20px;font-weight:700;font-size:15px}
+.chat{height:min(600px,72vh);border-radius:34px;overflow:hidden;background:#0b141a;display:flex;flex-direction:column;font:13.5px/1.4 -apple-system,'Segoe UI',Roboto,sans-serif}
+.chat-hd{background:#1f2c34;color:#e9edef;display:flex;align-items:center;gap:10px;padding:34px 14px 10px}
+.chat-hd img{width:34px;height:34px;border-radius:50%}
+.chat-hd b{display:block;font-size:14.5px}.chat-hd small{color:#8696a0;font-size:11.5px}
+.chat-bd{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden;background:#0b141a}
+.msg{max-width:86%;padding:6px 9px 5px;border-radius:9px;color:#e9edef;white-space:pre-line;font-size:12.5px;line-height:1.35}
+.msg.eu{align-self:flex-end;background:#005c4b;border-top-right-radius:2px}
+.msg.ia{align-self:flex-start;background:#1f2c34;border-top-left-radius:2px}
+.msg .lk{color:#53bdeb;text-decoration:underline;display:block;overflow-wrap:anywhere}
+.msg .tag{display:inline-block;font:700 10.5px var(--f-texto);letter-spacing:.06em;color:#0b141a;background:var(--milho);border-radius:4px;padding:0 5px;margin-bottom:3px}
 /* investimento */
 .linha-tempo{display:grid;gap:16px;margin-top:24px}
 @media(min-width:900px){.linha-tempo{grid-template-columns:repeat(3,1fr)}}
@@ -257,7 +275,7 @@ p+p{margin-top:.8em}
 </head>
 <body>
 <div class="progress" id="progress"></div>
-<header class="topo" id="topo"><span class="marca">Proposta · <em>Mineirão Restaurante</em></span><span class="num" id="num">01 / 14</span></header>
+<header class="topo" id="topo"><span class="marca">Proposta · <em>Mineirão Restaurante</em></span><span class="num" id="num">01 / 15</span></header>
 <nav class="nav-dots" id="dots" aria-label="Navegar entre os slides"></nav>
 <div class="setas">
   <button id="prev" aria-label="Slide anterior" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></button>
@@ -403,6 +421,43 @@ p+p{margin-top:.8em}
   </div>
 </section>
 
+<!-- ATENDENTE IA -->
+<section class="slide s-escuro" id="s-ia" aria-label="Atendente IA no WhatsApp">
+  <div class="grao"></div>
+  <div class="wrap ia-grid">
+    <div>
+      <p class="eyebrow">Atendente IA no WhatsApp</p>
+      <h2>Ninguém fica esperando. <span class="hl">Nenhum pedido se perde.</span></h2>
+      <ol class="passos">
+        <li><span><b>Recebe todo lead</b>: anúncio, Instagram, Google, QR da sacola. Responde na hora, inclusive no pico do almoço.</span></li>
+        <li><span><b>Faz a recepção</b>: cumprimenta, informa horário, endereço e o prato do dia, tira dúvidas do cardápio.</span></li>
+        <li><span><b>Envia o link do cardápio</b> já com a origem marcada, pra montar o pedido sem erro.</span></li>
+        <li><span><b>Confirma o pedido</b>: quando o cliente finaliza no cardápio, a IA lê o pedido (itens, total, endereço, pagamento) e confirma no WhatsApp.</span></li>
+        <li><span><b>Passa pra equipe</b> o que precisa de gente: reclamação, pedido especial, evento.</span></li>
+      </ol>
+      <p class="prazo">⏱ Entrega em 7 dias úteis</p>
+    </div>
+    <div class="cel"><div class="chat" role="img" aria-label="Exemplo de conversa com a atendente IA do Mineirão no WhatsApp">
+      <div class="chat-hd"><img src="../assets/logo/avatar.png" alt=""><div><b>Mineirão Restaurante</b><small>online</small></div></div>
+      <div class="chat-bd">
+        <div class="msg eu">Boa tarde! Tem feijoada hoje?</div>
+        <div class="msg ia">Oi! Aqui é do Mineirão 🤠 Tem sim: feijoada cremosa, com mais carne que feijão. Monta seu pedido por aqui que chega quentinho:
+<span class="lk">restaurante-mineirao.pages.dev/cardapio</span></div>
+        <div class="msg eu"><span class="tag">PEDIDO DO CARDÁPIO</span>
+Pedido #MN-4821
+• 2x Marmita M
+• 1x Feijoada do Mineirão
+Total: R$ 98,00 · Pix
+Entrega: Rua Peru, 210 [IG]</div>
+        <div class="msg ia">Pedido #MN-4821 confirmado ✅
+2 Marmitas M + 1 Feijoada, R$ 98,00.
+Entrega na Rua Peru, 210. Já te mando a chave Pix.
+Previsão: 35 a 45 min 🛵</div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
 <!-- 07 CONTEÚDO -->
 <section class="slide s-ferro" id="s7" aria-label="Conteúdo">
   <div class="grao"></div>
@@ -527,7 +582,7 @@ p+p{margin-top:.8em}
     <p class="eyebrow">Por onde começamos</p>
     <h2>Os primeiros <span class="hl">90 dias</span>.</h2>
     <div class="fases">
-      <div class="fase"><p class="dias">Dias 1–30</p><ul><li>Site e cardápio online no ar, com rastreio</li><li>Bio do Instagram e Google Meu Negócio apontando pro cardápio</li><li>Cartão com QR na sacola do iFood</li><li>Design system aplicado: 12 posts no mês</li></ul></div>
+      <div class="fase"><p class="dias">Dias 1–30</p><ul><li>Site e cardápio online no ar, com rastreio</li><li>Atendente IA no WhatsApp (7 dias úteis)</li><li>Bio do Instagram e Google Meu Negócio apontando pro cardápio</li><li>Cartão com QR na sacola do iFood</li><li>Design system aplicado: 12 posts no mês</li></ul></div>
       <div class="fase"><p class="dias">Dias 31–60</p><ul><li>Lista de transmissão com cardápio do dia</li><li>Clube Trem Bão rodando</li><li>Campanha de avaliações no Google</li><li>Primeiro relatório por origem</li></ul></div>
       <div class="fase"><p class="dias">Dias 61–90</p><ul><li>Anúncios locais (Meta e Google) para quem está na Enseada</li><li>Ajuste de cupom e Clube pelos números</li><li>Ações de temporada para turistas</li><li>Meta: 30% da recompra fora do iFood</li></ul></div>
     </div>
@@ -541,7 +596,7 @@ p+p{margin-top:.8em}
     <h2>Começar agora, <span class="hl">com condição especial.</span></h2>
     <div class="linha-tempo">
       <article class="marco"><span class="quando">O que está incluso</span><h3>Marketing completo</h3>
-        <ul><li>Social media: posts, carrosséis e reels</li><li>Gestão de anúncios no Meta e no Google</li><li>Google Meu Negócio e campanha de avaliações</li><li>Lista de transmissão e Clube Trem Bão</li><li>Site, cardápio online e tracker no ar e atualizados</li><li>Relatório mensal por origem</li></ul></article>
+        <ul><li>Social media: posts, carrosséis e reels</li><li>Gestão de anúncios no Meta e no Google</li><li>Google Meu Negócio e campanha de avaliações</li><li>Lista de transmissão e Clube Trem Bão</li><li>Site, cardápio online e tracker no ar e atualizados</li><li>Atendente IA no WhatsApp integrada ao cardápio</li><li>Relatório mensal por origem</li></ul></article>
       <article class="marco cortesia"><span class="selo-corte">Condição especial</span><span class="quando">Mensalidade dos serviços</span><h3>Proposta para o Mineirão</h3>
         <p class="de">de <s>R$ 2.259,00</s> por</p>
         <div class="valor">R$ 1.259<small>,00 /mês</small></div>

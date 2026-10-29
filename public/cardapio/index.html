@@ -291,12 +291,14 @@ form.addEventListener('submit', e => {
   form.nome.setCustomValidity('');
   if (form.modo.value === 'Entrega' && !form.end.value.trim()) { form.end.focus(); return; }
   const linhas = Object.entries(carrinho).map(([k, q]) => `• ${q}x ${ITENS[k].n} (${brl(ITENS[k].p * q)})`);
-  const msg = [`Olá, Mineirão! Quero fazer um pedido 😋`, '', ...linhas, '',
+  // código curto para a atendente IA identificar e confirmar o pedido no WhatsApp
+  const cod = 'MN-' + String(Date.now()).slice(-4);
+  const msg = [`Olá, Mineirão! Quero fazer um pedido 😋`, `Pedido #${cod}`, '', ...linhas, '',
     `*Total: ${brl(subtotal())}*`, cupom ? `Cupom: ${cupom} (${CUPONS[cupom].mimo})` : '',
     `Nome: ${form.nome.value.trim()}`, `${form.modo.value}${form.modo.value === 'Entrega' ? ': ' + form.end.value.trim() : ''}`,
     `Pagamento: ${form.pag.value}${form.pag.value === 'Dinheiro' && form.troco.value ? ' (troco pra R$ ' + form.troco.value + ')' : ''}`,
     form.obs.value.trim() ? `Obs.: ${form.obs.value.trim()}` : ''].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
-  MN.ev('whatsapp_order', {valor: subtotal(), itens: linhas.length, cupom: cupom || ''});
+  MN.ev('whatsapp_order', {valor: subtotal(), itens: linhas.length, cupom: cupom || '', pedido: cod});
   MN.ls.set('mn_pedidos', String(+(MN.ls.get('mn_pedidos') || 0) + 1));
   window.open(MN.zap(msg), '_blank', 'noopener');
   carrinho = {}; MN.ls.set('mn_carrinho', '{}'); renderMenu(); atualizar(); carimbos(); fechar();

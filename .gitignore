@@ -9,3 +9,4 @@ pecas/out/
 __pycache__/
 .wrangler/
 node_modules/
+.admin-key
