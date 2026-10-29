@@ -8,3 +8,5 @@
   X-Robots-Tag: noindex, nofollow
 /checklist/*
   X-Robots-Tag: noindex, nofollow
+/contrato/*
+  X-Robots-Tag: noindex, nofollow

@@ -3,6 +3,8 @@
 Restaurante de comida mineira na Enseada, Guarujá/SP (Rua Bolívia, 833 · WhatsApp 13 98191-9888 · @restaurantemineirao833).
 Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev
 
+> A pasta `mateus-paes/` é outro cliente (Mateus Paes, consórcio Ademicon), hospedado aqui temporariamente, com CLAUDE.md e deploy próprios. Não mistura com o Mineirão.
+
 ## Páginas (`public/`)
 | Rota | O que é |
 |---|---|
@@ -11,6 +13,7 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 | `/social-media/` | vitrine das peças em moldura de Instagram (lê `assets/social/manifest.json`) — noindex |
 | `/apresentacao/` | proposta da agência (deck scroll-snap, modelo Dra. Ana) — noindex |
 | `/design-system/` | design system "Trem Bão" vivo — noindex |
+| `/contrato/` | contrato digital (preenche → PDF → gov.br), noindex. Valores: 1.259 + 29 + 50 = R$ 1.338/mês; IA R$ 387 bônus 3 meses; multa 20% antes de 3 meses |
 | `/checklist/` | checklist de implantação (KV via `functions/api/tasks.js`; editar em `/checklist/#admin` com a chave de `.admin-key`, fora do git) — noindex |
 
 ## Fonte única

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Contrato · Mineirão</title>
+<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="stylesheet" href="../assets/ds.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;overflow-x:hidden}
+body{font-family:var(--f-texto);font-size:16.5px;line-height:1.6;color:var(--cafe);background:var(--pano);min-height:100vh}
+img,svg{max-width:100%;display:block}
+a{color:var(--brasa)}
+:focus-visible{outline:3px solid var(--brasa);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin-inline:auto;padding:0 20px 80px}
+header.topo{background:var(--mata);color:var(--pano);position:relative;overflow:hidden;margin:0 -20px 40px;padding:36px 20px 34px}
+header.topo .in{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:24px;align-items:center}
+header.topo h1{font:400 clamp(30px,4.6vw,52px)/1.05 var(--f-display);margin:10px 0 12px;text-wrap:balance}
+header.topo .sub{max-width:64ch;opacity:.88}
+.passo{margin-top:48px}
+.passo-head{display:flex;align-items:baseline;gap:14px;margin-bottom:18px}
+.passo-num{width:40px;height:40px;border-radius:50%;background:var(--brasa);color:#fff;display:grid;place-items:center;font:400 20px var(--f-display);flex:none}
+.passo-head h2{font:400 clamp(24px,3vw,34px)/1.1 var(--f-display)}
+.passo>.desc{opacity:.8;max-width:72ch;margin-bottom:18px}
+/* condições */
+.cond-grid{display:grid;gap:16px}
+@media(min-width:860px){.cond-grid{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:560px) and (max-width:859px){.cond-grid{grid-template-columns:1fr 1fr}}
+.cond{background:#fff;border-radius:20px;padding:22px;position:relative;box-shadow:0 10px 30px rgba(62,39,24,.08)}
+.cond::before{content:"";position:absolute;top:0;left:22px;width:34px;height:4px;background:var(--brasa);border-radius:0 0 4px 4px}
+.cond .quando{font:700 11.5px var(--f-marca);letter-spacing:.16em;text-transform:uppercase;color:var(--madeira)}
+.cond .valor{font:400 30px/1.1 var(--f-display);color:var(--brasa);margin:10px 0 2px}
+.cond .valor small{display:block;font:500 13px var(--f-texto);color:var(--madeira);margin-top:2px}
+.cond p{font-size:14px;opacity:.8;margin-top:6px}
+.cond ul{list-style:none;margin-top:10px}
+.cond li{position:relative;padding-left:20px;font-size:13.5px;opacity:.85;margin-bottom:5px;line-height:1.4}
+.cond li::before{content:"";position:absolute;left:0;top:.6em;width:11px;height:2px;background:var(--brasa)}
+.cond.escuro{background:var(--mata);color:var(--pano)}
+.cond.escuro::before{background:var(--ouro)}
+.cond.escuro .quando{color:var(--ouro)}
+.cond.escuro .valor{color:var(--milho)}
+.cond.escuro .valor small{color:var(--ouro-claro)}
+.cond.escuro li::before{background:var(--ouro)}
+.selo-b{position:absolute;top:-11px;right:18px;background:var(--milho);color:var(--ferro);font:800 10.5px var(--f-texto);letter-spacing:.12em;text-transform:uppercase;padding:5px 12px;border-radius:999px}
+.nota-cond{margin-top:16px;font-size:14.5px;opacity:.8;max-width:80ch}
+/* risco whatsapp */
+.risco{margin-top:18px;background:var(--ferro);color:var(--pano);border-radius:20px;padding:22px 26px;display:grid;gap:12px;grid-template-columns:auto minmax(0,1fr);align-items:start}
+.risco .ic{font-size:30px}
+.risco b{color:var(--milho)}
+.risco p{font-size:15px;opacity:.9}
+/* formulário */
+.form-card{background:#fff;border-radius:22px;padding:26px;box-shadow:0 10px 30px rgba(62,39,24,.08)}
+.campos{display:grid;gap:16px}
+@media(min-width:760px){.campos{grid-template-columns:1fr 1fr}.campo.full{grid-column:1/-1}}
+.campo label{display:block;font-size:13.5px;font-weight:700;margin-bottom:6px}
+.campo input,.campo select{width:100%;font:inherit;font-size:16px;color:var(--cafe);background:#fff;border:1.5px solid rgba(62,39,24,.18);border-radius:12px;min-height:50px;padding:12px 14px}
+.campo input:focus,.campo select:focus{outline:none;border-color:var(--brasa);box-shadow:0 0 0 4px rgba(198,43,58,.12)}
+.campo .dica{font-size:13px;opacity:.65;margin-top:5px}
+.info-datas{margin-top:18px;padding:14px 18px;background:var(--pano);border:1.5px dashed rgba(138,90,53,.4);border-radius:14px;font-size:15px}
+.aceites{margin-top:18px;display:grid;gap:12px}
+.aceite{display:flex;gap:12px;align-items:flex-start;background:var(--pano);border-radius:14px;padding:14px 16px;font-size:14.5px;cursor:pointer}
+.aceite input{width:22px;height:22px;margin-top:2px;accent-color:var(--brasa);flex:none}
+/* passo 3 */
+.gerar-box{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.gerar-box .col{flex:1;min-width:280px}
+.btn{font-size:17px;padding:1.1em 1.8em}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.aviso-form{margin-top:12px;font-size:14px;color:var(--brasa);font-weight:600;display:none}
+.aviso-form.mostra{display:block}
+.govbr{background:#fff;border-radius:16px;padding:22px 24px;box-shadow:0 10px 30px rgba(62,39,24,.08)}
+.govbr h3{font-size:16px;font-weight:700;margin-bottom:12px}
+.govbr ol{list-style:none;counter-reset:g}
+.govbr li{counter-increment:g;position:relative;padding-left:34px;margin-bottom:10px;font-size:15px;line-height:1.5}
+.govbr li::before{content:counter(g);position:absolute;left:0;top:0;font:400 18px var(--f-display);color:var(--brasa)}
+/* folha */
+.folha-out{margin-top:22px;background:linear-gradient(180deg,#A58A6E,#8A5A35);border-radius:20px;padding:clamp(12px,3vw,36px);box-shadow:inset 0 2px 10px rgba(20,16,12,.25)}
+.folha{background:#fff;max-width:820px;margin-inline:auto;padding:clamp(28px,5vw,64px);box-shadow:0 18px 50px rgba(20,16,12,.3);color:#1c1712;border-radius:4px}
+.folha,.folha p,.folha li{font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68}
+.folha .c-titulo{text-align:center;font-weight:700;font-size:16.5px;letter-spacing:.02em;margin-bottom:26px;text-transform:uppercase;line-height:1.45}
+.folha p{margin-bottom:13px;text-align:justify}
+.folha .clausula{margin-top:22px}
+.folha .clausula>h4{break-after:avoid}
+.folha ol.itens>li,.folha ul.sub li,.folha table tr{break-inside:avoid}
+.folha .clausula>h4{font-size:15px;font-weight:700;text-transform:uppercase;margin-bottom:10px;font-family:Georgia,serif}
+.folha ol.itens{margin:0 0 13px;padding-left:0;list-style:none;counter-reset:cl}
+.folha ol.itens>li{counter-increment:cl;position:relative;padding-left:30px;margin-bottom:9px;text-align:justify}
+.folha ol.itens>li::before{content:counter(cl) ".";position:absolute;left:4px;font-weight:700}
+.folha ul.sub{margin:6px 0 4px;padding-left:0;list-style:none}
+.folha ul.sub li{position:relative;padding-left:22px;margin-bottom:6px;text-align:justify}
+.folha ul.sub li::before{content:"•";position:absolute;left:6px}
+.folha table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:14.5px}
+.folha td,.folha th{border:1px solid #bbb;padding:7px 10px;text-align:left;font-family:Georgia,serif}
+.folha th{background:#f3eee6;font-weight:700}
+.folha td.n,.folha th.n{text-align:right;white-space:nowrap}
+.folha .f{font-weight:700}
+.folha .f.vazio{color:#9a8c7d;font-weight:400}
+.folha .assina{margin-top:44px;break-inside:avoid}
+.folha .assina .data-local{margin-bottom:40px}
+.folha .linha-ass{margin-top:40px;text-align:center;break-inside:avoid}
+.folha .linha-ass .tra{border-top:1px solid #1c1712;width:min(420px,86%);margin:0 auto 8px}
+.folha .linha-ass p{text-align:center;margin-bottom:2px}
+.folha .nota-gov{margin-top:34px;font-size:12.5px;color:#6e6154;text-align:center;font-style:italic}
+.rodape{margin-top:56px;padding-top:22px;border-top:1px solid rgba(62,39,24,.12);text-align:center;font-size:13.5px;opacity:.65;line-height:1.7}
+@media(max-width:700px){header.topo .in{grid-template-columns:1fr}header.topo .br{width:110px}.risco{grid-template-columns:1fr}}
+/* ============ IMPRESSÃO: só o contrato ============ */
+@media print{
+  @page{size:A4;margin:22mm 18mm}
+  body{background:#fff!important;font-size:12pt}
+  .app-ui{display:none!important}
+  .wrap{padding:0;max-width:none}
+  .folha-out{margin:0;padding:0;background:none!important;border-radius:0;box-shadow:none}
+  .folha{box-shadow:none;padding:0;max-width:none;border-radius:0}
+  .folha,.folha p,.folha li{font-size:11pt;line-height:1.55;color:#000}
+  .folha table{font-size:10.5pt}
+  .folha .f,.folha .f.vazio{color:#000}
+  .folha .clausula>h4{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topo app-ui">
+    <div class="grao" style="opacity:.12"></div>
+    <div class="in">
+      <div>
+        <span class="eyebrow">L.F Consultoria e Sistemas · Contrato digital</span>
+        <h1>Contrato de prestação de <span class="hl">serviços</span></h1>
+        <p class="sub">Esta página reúne as condições combinadas com o Mineirão, gera o contrato em PDF e orienta a assinatura eletrônica pelo gov.br. Três passos.</p>
+      </div>
+      <div class="br" data-brasao></div>
+    </div>
+  </header>
+
+  <!-- ============ PASSO 1 — CONDIÇÕES ============ -->
+  <section class="passo app-ui" aria-labelledby="t-p1" style="margin-top:0">
+    <div class="passo-head"><span class="passo-num">1</span><h2 id="t-p1">Confira as condições</h2></div>
+    <div class="cond-grid">
+      <article class="cond escuro"><span class="selo-b">Condição especial</span>
+        <p class="quando">Mensalidade dos serviços</p>
+        <p class="valor">R$ 1.259<small>por mês · de R$ 2.259</small></p>
+        <ul><li>Social media, anúncios Meta e Google</li><li>Google Meu Negócio e avaliações</li><li>Site, cardápio online e tracker</li><li>Relatório mensal por origem</li></ul></article>
+      <article class="cond">
+        <p class="quando">Servidores · cobrados à parte</p>
+        <p class="valor">R$ 79<small>/mês</small></p>
+        <ul><li>R$ 29 · hospedagem do site</li><li>R$ 50 · servidor da IA + cardápio</li></ul>
+        <p><b>Total mensal: R$ 1.338,00</b></p></article>
+      <article class="cond">
+        <p class="quando">Atendente IA no WhatsApp</p>
+        <p class="valor">R$ 387<small>/mês</small></p>
+        <ul><li><b>Bônus nos 3 primeiros meses</b></li><li>Do 4º mês em diante, entra na fatura</li><li>Pode ser cancelada com 30 dias de aviso</li><li>Entrega em 7 dias úteis após o onboarding</li></ul></article>
+      <article class="cond">
+        <p class="quando">Prazo e rescisão</p>
+        <p class="valor">3 meses<small> mínimos</small></p>
+        <ul><li>Depois, renova mês a mês</li><li>Aviso de 30 dias, sem multa</li><li>Saída antes dos 3 meses: multa de 20% sobre as mensalidades que faltarem</li></ul></article>
+    </div>
+    <div class="risco">
+      <span class="ic">⚠️</span>
+      <div><p><b>Sobre o WhatsApp da atendente IA.</b> A conexão usa a Evolution API, que não é a API oficial da Meta. Isso barateia e acelera a operação, mas o número pode ser bloqueado pela Meta a qualquer momento. Por isso o número deve ser um chip <b>exclusivo e aquecido</b>, fornecido pelo restaurante, e esse risco é do contratante. Está tudo na Cláusula Quinta.</p></div>
+    </div>
+    <p class="nota-cond"><b>A verba de anúncios é separada</b> e paga pelo restaurante direto ao Meta e ao Google, nas contas de anúncio do próprio restaurante. Os valores acima são de serviço, não de mídia.</p>
+  </section>
+
+  <!-- ============ PASSO 2 — DADOS ============ -->
+  <section class="passo app-ui" aria-labelledby="t-p2">
+    <div class="passo-head"><span class="passo-num">2</span><h2 id="t-p2">Preencha os dados do restaurante</h2></div>
+    <p class="desc">Os dados ficam só neste navegador e entram direto no texto do contrato, logo abaixo.</p>
+    <div class="form-card" id="form-card">
+      <div class="campos">
+        <div class="campo full"><label for="c-razao">Razão social *</label><input id="c-razao" type="text" placeholder="Nome da empresa LTDA / ME" autocomplete="organization"></div>
+        <div class="campo"><label for="c-cnpj">CNPJ *</label><input id="c-cnpj" type="text" inputmode="numeric" placeholder="00.000.000/0001-00"></div>
+        <div class="campo"><label for="c-fantasia">Nome fantasia</label><input id="c-fantasia" type="text" value="Mineirão Restaurante"></div>
+        <div class="campo"><label for="c-rep">Representante legal *</label><input id="c-rep" type="text" placeholder="Nome completo de quem assina" autocomplete="name"></div>
+        <div class="campo"><label for="c-repcpf">CPF do representante *</label><input id="c-repcpf" type="text" inputmode="numeric" placeholder="000.000.000-00"></div>
+        <div class="campo full"><label for="c-end">Endereço da sede *</label><input id="c-end" type="text" value="Rua Bolívia, 833 – Enseada, Guarujá/SP" autocomplete="street-address"></div>
+        <div class="campo"><label for="c-email">E-mail *</label><input id="c-email" type="email" placeholder="marketing.mineirao@gmail.com" autocomplete="email"></div>
+        <div class="campo"><label for="c-tel">WhatsApp do responsável *</label><input id="c-tel" type="tel" placeholder="(13) 9 0000-0000" autocomplete="tel"></div>
+        <div class="campo"><label for="c-inicio">Início da vigência *</label><input id="c-inicio" type="date"></div>
+        <div class="campo"><label for="c-venc">Dia do vencimento *</label><select id="c-venc"><option value="">Escolher…</option><option>05</option><option>10</option><option>15</option><option>20</option><option>25</option></select><p class="dica">A 1ª mensalidade é paga na assinatura; as seguintes, neste dia.</p></div>
+        <div class="campo full"><label for="c-cidade">Cidade da assinatura</label><input id="c-cidade" type="text" value="Guarujá/SP"><p class="dica">A data usada é a de hoje.</p></div>
+      </div>
+      <p class="info-datas" id="info-datas">Escolha a data de início para calcular o prazo mínimo e a entrada da IA na fatura.</p>
+      <div class="aceites">
+        <label class="aceite"><input type="checkbox" id="ok-zap"><span>Li e compreendi as condições do WhatsApp (Cláusula Quinta): a conexão da atendente IA usa API não oficial, o número pode ser bloqueado pela Meta sem aviso, a troca de chip altera o número e esse risco é do contratante.</span></label>
+        <label class="aceite"><input type="checkbox" id="ok-lgpd"><span>Autorizo o uso dos dados acima exclusivamente para a elaboração do contrato de prestação de serviços entre a minha empresa e a L.F Consultoria e Sistemas LTDA, conforme a LGPD.</span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PASSO 3 — GERAR E ASSINAR ============ -->
+  <section class="passo app-ui" aria-labelledby="t-p3">
+    <div class="passo-head"><span class="passo-num">3</span><h2 id="t-p3">Gere o PDF e assine no gov.br</h2></div>
+    <div class="gerar-box">
+      <div class="col">
+        <button class="btn" id="btn-pdf" type="button" disabled>Gerar contrato em PDF</button>
+        <p class="aviso-form" id="aviso-form">Preencha os campos obrigatórios (*) e marque os dois aceites para liberar o contrato.</p>
+        <p style="margin-top:14px;font-size:14.5px;opacity:.8">Na janela que abrir, escolha <b>"Salvar como PDF"</b> no destino da impressão e salve o arquivo.</p>
+      </div>
+      <div class="col govbr">
+        <h3>Como assinar com a conta gov.br</h3>
+        <ol>
+          <li>Acesse <b>assinador.iti.gov.br</b> e entre com a sua conta gov.br (nível <b>prata ou ouro</b>).</li>
+          <li>Envie o PDF que você acabou de salvar.</li>
+          <li>Posicione a assinatura na última página, sobre a linha com o nome da empresa, e clique em <b>Assinar</b>.</li>
+          <li>Baixe o arquivo assinado e <b>envie de volta pelo WhatsApp</b>. A L.F Consultoria assina em seguida e devolve a via final.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRÉVIA / DOCUMENTO ============ -->
+  <section class="passo" aria-label="Prévia do contrato">
+    <div class="passo-head app-ui"><span class="passo-num">·</span><h2>Prévia do contrato</h2></div>
+    <div class="folha-out">
+      <div class="folha" id="folha">
+        <p class="c-titulo">Contrato de Prestação de Serviços de Marketing, Desenvolvimento Web e Atendimento Automatizado</p>
+
+        <p><strong>CONTRATANTE:</strong> <span class="f" data-f="razao">____________________</span><span id="fant-frag"> (<span class="f" data-f="fantasia"></span>)</span>, pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº <span class="f" data-f="cnpj">__.___.___/____-__</span>, com sede em <span class="f" data-f="end">____________________</span>, neste ato representada por <span class="f" data-f="rep">____________________</span>, inscrito(a) no CPF/MF sob o nº <span class="f" data-f="repcpf">___.___.___-__</span>, e-mail <span class="f" data-f="email">______</span>, WhatsApp <span class="f" data-f="tel">______</span>.</p>
+        <p><strong>CONTRATADA:</strong> L.F CONSULTORIA E SISTEMAS LTDA, inscrita no CNPJ sob o nº 54.584.629/0001-55, neste ato representada por Luiz Fernando Corrêa Augusto, inscrito no CPF sob o nº 227.959.968-63.</p>
+        <p>As partes acima identificadas têm, entre si, justo e acertado o presente Contrato de Prestação de Serviços, que se regerá pelas cláusulas seguintes e pelas condições descritas no presente instrumento.</p>
+
+        <div class="clausula"><h4>Cláusula Primeira – Do Objeto</h4>
+          <ol class="itens">
+            <li>O presente contrato tem por objeto a prestação, pela CONTRATADA, de serviços de marketing digital, gestão de tráfego pago, produção de conteúdo, desenvolvimento e manutenção de site institucional e de cardápio online com rastreio de origem dos pedidos, e implantação de atendente de inteligência artificial no WhatsApp, destinados ao restaurante da CONTRATANTE.</li>
+            <li>O objetivo comercial do trabalho é aumentar os pedidos realizados pelos canais próprios da CONTRATANTE (WhatsApp e cardápio online), reduzindo a dependência de aplicativos de entrega de terceiros.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Segunda – Do Prazo Mínimo, da Renovação e da Inadimplência</h4>
+          <ol class="itens">
+            <li>O presente contrato tem vigência a partir de <span class="f" data-f="inicio">__/__/____</span>, com <strong>prazo mínimo de 03 (três) meses</strong>, encerrando-se o período mínimo em <span class="f" data-f="fimmin">__/__/____</span>.</li>
+            <li>Cumprido o prazo mínimo, o contrato renova-se automaticamente por períodos sucessivos de 01 (um) mês mediante o pagamento das mensalidades previstas na Cláusula Oitava, sem necessidade de novo instrumento.</li>
+            <li>A ausência de pagamento até 05 (cinco) dias após o vencimento autoriza a CONTRATADA a suspender imediatamente a prestação dos serviços, as campanhas de anúncios, o atendente de IA e o acesso ao painel de acompanhamento, sem qualquer penalidade. Persistindo o inadimplemento por 15 (quinze) dias após o vencimento, o contrato considera-se encerrado de pleno direito, permanecendo devidos os valores proporcionais aos serviços já prestados e, se dentro do prazo mínimo, a multa prevista na Cláusula Nona.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Terceira – Dos Serviços Prestados</h4>
+          <p>Durante a vigência deste contrato, a CONTRATADA prestará os seguintes serviços:</p>
+          <ol class="itens">
+            <li><strong>Identidade e conteúdo:</strong> aplicação do design system criado para a CONTRATANTE; produção e publicação de, no mínimo, 03 (três) publicações por semana no Instagram (estáticos, carrosséis ou vídeos curtos), com legendas e stories nos dias de funcionamento.</li>
+            <li><strong>Tráfego pago:</strong> criação, gestão e otimização de campanhas no Meta Ads (Instagram e Facebook) e no Google Ads, com foco geográfico na região de atuação da CONTRATANTE, observada a Cláusula Sexta.</li>
+            <li><strong>Google Meu Negócio:</strong> atualização do Perfil da Empresa no Google (fotos, horários, cardápio, botão de pedido), publicações periódicas e resposta às avaliações, além de campanha de incentivo a novas avaliações.</li>
+            <li><strong>Canal próprio:</strong> manutenção do site institucional e do cardápio online, com envio dos pedidos ao WhatsApp da CONTRATANTE identificados pela origem (iFood, Instagram, Google, QR Code, site); operação de cupom de primeiro pedido, programa de fidelidade ("Clube Trem Bão") e lista de transmissão, conforme as regras definidas pela CONTRATANTE.</li>
+            <li><strong>Medição:</strong> implantação de rastreio por origem (Google Analytics, Meta Pixel e etiquetas de origem nos pedidos) e envio de <strong>relatório mensal</strong> com pedidos diretos por canal, proporção estimada de pedidos migrados dos aplicativos e ticket médio.</li>
+            <li><strong>Atendente IA:</strong> implantação e manutenção do atendente de inteligência artificial no WhatsApp, na forma das Cláusulas Quarta e Quinta.</li>
+            <li><strong>Suporte:</strong> atendimento por WhatsApp em dias úteis, das 9h às 18h, e painel online de acompanhamento das tarefas de implantação.</li>
+          </ol>
+          <p><strong>Parágrafo primeiro.</strong> Os criativos (artes, vídeos e textos) serão submetidos à aprovação prévia da CONTRATANTE, que terá 02 (dois) dias úteis para manifestar-se; o silêncio será considerado aprovação. Cada peça comporta 01 (uma) rodada de ajustes sem custo; rodadas adicionais ou refações por mudança de briefing poderão ser cobradas por Hora Técnica na forma da Cláusula Décima.</p>
+          <p><strong>Parágrafo segundo.</strong> As fotografias e filmagens dos pratos, do ambiente e da equipe são de responsabilidade da CONTRATANTE, cabendo à CONTRATADA orientar a captação (roteiro, enquadramento e direção criativa) e realizar a edição. A CONTRATADA não utilizará bancos de imagem nem imagens geradas por inteligência artificial para representar a comida da CONTRATANTE.</p>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Quarta – Do Atendente de IA no WhatsApp</h4>
+          <ol class="itens">
+            <li><strong>Escopo.</strong> O atendente de IA recepcionará os contatos recebidos no número de WhatsApp indicado pela CONTRATANTE, prestará informações básicas (horário, endereço, cardápio do dia e formas de pedido), enviará o link do cardápio online com a origem identificada e, quando o cliente finalizar o pedido no cardápio, confirmará os itens, o total, o endereço e a forma de pagamento na própria conversa, encaminhando à equipe humana da CONTRATANTE os casos que exijam intervenção (reclamações, pedidos especiais, eventos).</li>
+            <li><strong>Prazo de implantação.</strong> O atendente será entregue em até <strong>07 (sete) dias úteis</strong> contados da entrega completa dos materiais e acessos previstos na Cláusula Sétima, incluindo o chip aquecido previsto na Cláusula Quinta. Se os materiais forem entregues depois da assinatura, o prazo conta da entrega completa.</li>
+            <li><strong>Valor e bônus.</strong> O serviço de atendente de IA tem valor de <strong>R$ 387,00 (trezentos e oitenta e sete reais) mensais</strong>. Como condição comercial deste primeiro contrato, esse valor <strong>não será cobrado durante os 03 (três) primeiros meses de vigência</strong>, sendo prestado a título de bônus. A partir de <span class="f" data-f="iniia">__/__/____</span> (4º mês), o valor passa a integrar automaticamente a mensalidade, na forma da Cláusula Oitava.</li>
+            <li><strong>Cancelamento do atendente.</strong> A CONTRATANTE poderá, a qualquer tempo após o prazo mínimo, solicitar o desligamento do atendente de IA mediante aviso prévio de 30 (trinta) dias, cessando a cobrança do valor correspondente a partir do mês seguinte ao término do aviso, sem prejuízo dos demais serviços deste contrato.</li>
+            <li><strong>Limites da IA.</strong> A CONTRATANTE declara estar ciente de que o atendente de IA responde com base nos materiais fornecidos (cardápio, preços, horários, regras de entrega) e pode, eventualmente, produzir respostas imprecisas. Cabe à CONTRATANTE supervisionar o atendimento por meio de seus atendentes humanos, conferir os pedidos antes do preparo e comunicar à CONTRATADA, em até 05 (cinco) dias úteis, toda alteração de cardápio, preço ou horário. A CONTRATADA não se responsabiliza por informações desatualizadas transmitidas pela IA quando a alteração não tiver sido comunicada.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Quinta – Do Número de WhatsApp, do Chip e dos Riscos da Conexão</h4>
+          <p>As partes declaram ter lido e compreendido esta Cláusula, que trata das condições técnicas da conexão do WhatsApp ao atendente de IA e da distribuição dos riscos dela decorrentes.</p>
+          <ol class="itens">
+            <li><strong>Número exclusivo.</strong> O atendente de IA operará em número de WhatsApp vinculado a chip (linha telefônica) <strong>de titularidade e custeio da CONTRATANTE, dedicado exclusivamente a essa finalidade</strong>. A CONTRATADA recomenda expressamente que <strong>não</strong> seja utilizado o número principal do restaurante, já divulgado em fachada, embalagens e redes sociais, justamente em razão do risco descrito no item 3.</li>
+            <li><strong>Tecnologia de conexão.</strong> A conexão do WhatsApp ao atendente é feita por meio da <strong>Evolution API</strong>, tecnologia que utiliza o WhatsApp convencional (ou WhatsApp Business) e que <strong>não é a API oficial do WhatsApp (WhatsApp Business Platform / Meta)</strong>. A CONTRATANTE declara estar ciente de que essa modalidade <strong>não é homologada pela Meta</strong> e que, por isso, está sujeita às limitações descritas nos itens seguintes.</li>
+            <li><strong>Risco de bloqueio.</strong> A CONTRATANTE reconhece que o número de WhatsApp conectado por meio de API não oficial <strong>pode ser bloqueado, restringido ou banido pela Meta a qualquer momento, sem aviso prévio e sem motivo declarado</strong>, em especial em razão de volume elevado de mensagens, de denúncias de destinatários, de envio de mensagens a contatos que não iniciaram a conversa ou de alterações nas políticas da Meta. A CONTRATADA não tem controle sobre essa decisão e não pode evitá-la, revertê-la ou garantir que não ocorra.</li>
+            <li><strong>Sem garantia de disponibilidade.</strong> A conexão por API não oficial pode ser interrompida também por atualizações do próprio WhatsApp que exijam reconexão ou ajuste técnico. A CONTRATADA restabelecerá a conexão em até 02 (dois) dias úteis contados da ciência da falha, <strong>sem compromisso de disponibilidade contínua (SLA)</strong>. Durante a indisponibilidade, os contatos continuam chegando normalmente ao aparelho da CONTRATANTE, que os atenderá por seus atendentes humanos.</li>
+            <li><strong>Aquecimento do chip.</strong> Antes da conexão, o chip deverá estar <strong>aquecido</strong>: utilizado em aparelho celular comum por alguns dias, com conversas reais, recebendo e enviando mensagens e recebendo ligações e contatos de pessoas distintas, de modo a reduzir a probabilidade de bloqueio. Chip novo ou sem uso conectado diretamente tem risco de bloqueio sensivelmente maior. A responsabilidade pelo aquecimento é da CONTRATANTE, que poderá seguir as orientações de boas práticas fornecidas pela CONTRATADA.</li>
+            <li><strong>Boas práticas de uso.</strong> A CONTRATANTE obriga-se a não utilizar o número conectado para disparos em massa, envio de mensagens a contatos que não tenham solicitado atendimento ou qualquer prática que viole os Termos de Serviço do WhatsApp. A lista de transmissão prevista na Cláusula Terceira será operada em número distinto do conectado à IA, somente para clientes que tenham optado por recebê-la. A violação dessas regras aumenta o risco de bloqueio e é de responsabilidade exclusiva da CONTRATANTE.</li>
+            <li><strong>Troca de chip.</strong> Em caso de bloqueio, restrição ou perda do número, a CONTRATADA realizará a <strong>conexão de um novo chip</strong>, fornecido pela CONTRATANTE, <strong>sem custo adicional</strong>, no prazo de até 02 (dois) dias úteis contados da disponibilização do novo chip já aquecido. A CONTRATANTE declara estar ciente de que, nessa hipótese, <strong>o número de WhatsApp será necessariamente alterado</strong>, cabendo a ela comunicar o novo número aos seus clientes, anúncios, materiais e canais.</li>
+            <li><strong>Backup das conversas.</strong> A CONTRATADA manterá <strong>backup das conversas</strong> registradas pelo atendente, que permanecerão acessíveis à CONTRATANTE mesmo após eventual bloqueio do número. O backup abrange o histórico armazenado pelo sistema; <strong>não abrange o número de telefone em si</strong>, que, uma vez bloqueado ou banido pela Meta, <strong>será perdido</strong>, sem possibilidade de recuperação pela CONTRATADA.</li>
+            <li><strong>Distribuição do risco.</strong> A CONTRATANTE assume, de forma expressa, integral e exclusiva, <strong>todos os riscos decorrentes do uso de API não oficial</strong>, incluindo, sem limitação: o bloqueio, a restrição ou o banimento do número; a perda do número e dos contatos a ele vinculados fora do sistema; a interrupção temporária do atendimento automatizado até a reconexão ou a conexão de novo chip; e eventuais prejuízos comerciais daí decorrentes. <strong>Nenhuma dessas ocorrências constitui inadimplemento da CONTRATADA</strong>, não gera direito a indenização, abatimento, restituição ou desconto na mensalidade, nem autoriza a rescisão por culpa da CONTRATADA.</li>
+            <li><strong>API oficial.</strong> Caso a CONTRATANTE prefira operar por meio da API oficial do WhatsApp (WhatsApp Business Platform), a CONTRATADA poderá avaliar a viabilidade da migração, que dependerá de aprovação da conta pela Meta, de <strong>custos por conversa cobrados pela própria Meta, a cargo da CONTRATANTE</strong>, e de eventual serviço de integração orçado à parte por Hora Técnica, na forma da Cláusula Décima.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Sexta – Do Tráfego Pago e das Plataformas de Terceiros</h4>
+          <ol class="itens">
+            <li><strong>Verba de anúncios.</strong> A verba investida em anúncios é definida pela CONTRATANTE e <strong>paga por ela diretamente ao Meta e ao Google</strong>, não integrando os valores deste contrato. A CONTRATADA recomendará o valor mínimo para cada campanha e poderá sugerir ajustes mensais, cabendo à CONTRATANTE a decisão final.</li>
+            <li><strong>Titularidade das contas.</strong> O Portfólio Empresarial (Business Manager), a conta de anúncios da Meta, a conta do Google Ads, o Perfil da Empresa no Google, o domínio e o e-mail de marketing serão criados ou mantidos <strong>em nome e sob titularidade da CONTRATANTE</strong>, com o meio de pagamento da CONTRATANTE cadastrado. A CONTRATADA atuará como gestora ou parceira dessas contas, com acesso administrativo durante a vigência do contrato, acesso que será revogado ao término, permanecendo as contas, os históricos e os públicos com a CONTRATANTE.</li>
+            <li><strong>Obrigação de meio.</strong> Os serviços desta Cláusula e da Cláusula Terceira constituem <strong>obrigação de meio, e não de resultado</strong>. A CONTRATADA empregará as melhores práticas de mercado, mas <strong>não garante</strong> volume de pedidos, faturamento, número de seguidores, alcance, custo por pedido, posição nos resultados do Google nem percentual de migração de pedidos dos aplicativos, variáveis que dependem de fatores alheios ao seu controle, como concorrência, sazonalidade, preço, qualidade do atendimento e do produto, e políticas das plataformas.</li>
+            <li><strong>Dependência de plataformas.</strong> A CONTRATANTE reconhece que Meta, Google, WhatsApp, iFood e demais plataformas podem, a qualquer tempo e sem aviso, reprovar anúncios, restringir ou suspender contas, alterar algoritmos, políticas, preços e funcionalidades. Tais ocorrências, quando não causadas por culpa comprovada da CONTRATADA, <strong>não constituem inadimplemento</strong> e não geram direito a abatimento ou indenização, cabendo à CONTRATADA realizar, dentro do escopo contratado, as adequações e recursos cabíveis.</li>
+            <li><strong>Conteúdo e veracidade.</strong> As informações sobre preços, promoções, ingredientes, horários e condições de entrega veiculadas nos anúncios, no site e no cardápio online são fornecidas e validadas pela CONTRATANTE, que responde por sua veracidade e por sua conformidade com o Código de Defesa do Consumidor e a vigilância sanitária. Até a validação dos preços pela CONTRATANTE, o cardápio online permanecerá sinalizado como demonstrativo.</li>
+            <li><strong>Relação com aplicativos.</strong> A estratégia de migração não implica descredenciamento do iFood ou de outros aplicativos, decisão que cabe exclusivamente à CONTRATANTE, a quem compete observar os termos de uso dessas plataformas em relação a materiais inseridos nas embalagens e à comunicação com os clientes.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Sétima – Do Onboarding e do Fornecimento de Materiais</h4>
+          <ol class="itens">
+            <li>Para o início dos serviços, a CONTRATANTE fornecerá, em até 05 (cinco) dias úteis da assinatura: a) acesso de administrador à Página do Facebook, ao Instagram e ao Perfil da Empresa no Google; b) e-mail de marketing e domínio registrados em seu nome (ou os dados para registro); c) arquivo original do logotipo e fotografias e vídeos existentes; d) cardápio completo com itens, descrições, tamanhos e preços vigentes; e) horários de funcionamento, área e taxa de entrega e formas de pagamento; f) dados do plano e do histórico de pedidos no iFood; g) chip exclusivo e aquecido para o atendente de IA, na forma da Cláusula Quinta; h) definição das regras do cupom de primeiro pedido e do programa de fidelidade.</li>
+            <li>Os prazos de entrega previstos neste contrato contam a partir da entrega completa dos materiais e acessos, não se computando o atraso da CONTRATANTE como inadimplemento da CONTRATADA.</li>
+            <li>A CONTRATANTE designará um responsável para o contato com a CONTRATADA, aprovações e decisões, e manterá atualizadas as informações do item 1.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Oitava – Dos Valores e do Pagamento</h4>
+          <p>Pela prestação dos serviços, a CONTRATANTE pagará à CONTRATADA, mensalmente:</p>
+          <table>
+            <tr><th>Item</th><th class="n">Valor mensal</th></tr>
+            <tr><td>1. Serviços de marketing, conteúdo, tráfego e canal próprio (Cláusula Terceira), com desconto comercial sobre o valor de tabela de R$ 2.259,00</td><td class="n">R$ 1.259,00</td></tr>
+            <tr><td>2. Servidor e hospedagem do site institucional, cobrado à parte</td><td class="n">R$ 29,00</td></tr>
+            <tr><td>3. Servidor do atendente de IA e do cardápio online, cobrado à parte</td><td class="n">R$ 50,00</td></tr>
+            <tr><th>Total mensal nos 3 primeiros meses</th><th class="n">R$ 1.338,00</th></tr>
+            <tr><td>4. Atendente de IA (Cláusula Quarta), <strong>bonificado até <span class="f" data-f="fimmin2">__/__/____</span></strong> e cobrado a partir de <span class="f" data-f="iniia2">__/__/____</span></td><td class="n">R$ 387,00</td></tr>
+            <tr><th>Total mensal a partir do 4º mês</th><th class="n">R$ 1.725,00</th></tr>
+          </table>
+          <ul class="sub">
+            <li><strong>Total nos 3 primeiros meses:</strong> R$ 1.338,00 (um mil, trezentos e trinta e oito reais) por mês. <strong>A partir do 4º mês:</strong> R$ 1.725,00 (um mil, setecentos e vinte e cinco reais) por mês, salvo cancelamento do atendente de IA na forma da Cláusula Quarta, item 4.</li>
+            <li><strong>Primeiro pagamento:</strong> na assinatura deste contrato, referente ao primeiro mês de vigência.</li>
+            <li><strong>Vencimento:</strong> todo dia <span class="f" data-f="diavenc">__</span> de cada mês, a partir de <span class="f" data-f="venc2">__/__/____</span>.</li>
+            <li><strong>Forma de pagamento:</strong> via <strong>PIX</strong>, utilizando como chave o <strong>CNPJ da CONTRATADA: 54.584.629/0001-55</strong>.</li>
+            <li><strong>Nota fiscal:</strong> a CONTRATADA emitirá nota fiscal de serviço referente a cada mensalidade paga.</li>
+            <li><strong>Reajuste:</strong> os valores poderão ser reajustados a cada 12 (doze) meses pelo IPCA, ou índice que o substitua, mediante comunicação prévia de 30 (trinta) dias.</li>
+            <li><strong>Atraso:</strong> sobre o valor pago em atraso incidirão multa de 2% (dois por cento) e juros de 1% (um por cento) ao mês, pro rata die, sem prejuízo do disposto na Cláusula Segunda, item 3.</li>
+            <li><strong>Custos de terceiros, pagos diretamente pela CONTRATANTE:</strong> verba de anúncios (Meta e Google); registro e renovação do domínio (Registro.br); créditos do provedor de inteligência artificial (OpenAI ou equivalente) consumidos pelo atendente; impressão de cartões, QR Codes e materiais físicos; eventuais custos por conversa da API oficial do WhatsApp, se contratada.</li>
+          </ul>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Nona – Da Rescisão e da Multa</h4>
+          <ol class="itens">
+            <li><strong>Antes do prazo mínimo.</strong> Caso a CONTRATANTE encerre o contrato, ou dê causa ao seu encerramento, antes de completados os 03 (três) meses de vigência, pagará à CONTRATADA <strong>multa de 20% (vinte por cento) sobre o valor das mensalidades de serviços (Cláusula Oitava, item 1) que faltarem até o término do prazo mínimo</strong>, além dos valores devidos pelos serviços já prestados.</li>
+            <li><strong>Após o prazo mínimo.</strong> Cumprido o prazo mínimo, qualquer das partes poderá encerrar o contrato, sem multa ou ônus, mediante aviso prévio de 30 (trinta) dias.</li>
+            <li>Durante o período de aviso prévio, os serviços serão mantidos e a mensalidade correspondente permanecerá devida.</li>
+            <li>A rescisão por culpa da CONTRATADA, assim entendida a interrupção injustificada dos serviços da Cláusula Terceira por mais de 15 (quinze) dias após notificação da CONTRATANTE, dispensa o aviso prévio e a multa do item 1.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Décima – Do Encerramento e da Continuidade das Estruturas</h4>
+          <ol class="itens">
+            <li><strong>Site e cardápio online.</strong> O código-fonte do site e do cardápio online é mantido em repositório no GitHub de titularidade da CONTRATANTE, que poderá, ao término do contrato, hospedá-lo por conta própria ou contratar a hospedagem da CONTRATADA pelos valores da Cláusula Oitava, itens 2 e 3.</li>
+            <li><strong>Atendente de IA.</strong> Encerrados os demais serviços, a CONTRATANTE poderá manter apenas o atendente de IA mediante o pagamento do valor da Cláusula Oitava, itens 3 e 4, ou solicitar seu desligamento.</li>
+            <li><strong>Manutenção técnica.</strong> Ajustes, novas automações, refações fora do escopo ou integrações serão cobrados por <strong>Hora Técnica no valor de R$ 100,00 (cem reais)</strong>, mediante orçamento prévio.</li>
+            <li><strong>Transição.</strong> No encerramento, a CONTRATADA transferirá à CONTRATANTE, mediante solicitação feita em até 30 (trinta) dias, os acessos de administrador que ainda detiver, os arquivos-fonte dos criativos, os prompts e a base de conhecimento do atendente e a exportação do histórico de conversas e dos dados de pedidos, em formato eletrônico. Após esse prazo, os dados mantidos pela CONTRATADA poderão ser excluídos definitivamente.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Décima Primeira – Da Propriedade Intelectual</h4>
+          <ol class="itens">
+            <li>A propriedade intelectual dos ativos desenvolvidos especificamente para a CONTRATANTE, isto é, o design system, o brasão redesenhado, o código-fonte do site e do cardápio online, os conteúdos e criativos produzidos, os prompts e a base de conhecimento do atendente de IA, pertence à CONTRATANTE, quitadas as mensalidades correspondentes ao período em que foram produzidos.</li>
+            <li>As ferramentas, metodologias, automações genéricas, painéis e infraestrutura da CONTRATADA permanecem de sua propriedade, sendo cedido à CONTRATANTE apenas o direito de uso durante a vigência do contrato.</li>
+            <li>A CONTRATADA poderá citar a CONTRATANTE como cliente e exibir peças produzidas em seu portfólio, salvo manifestação contrária por escrito.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Décima Segunda – Da Proteção de Dados Pessoais e da Confidencialidade</h4>
+          <ol class="itens">
+            <li>Para os fins da Lei nº 13.709/2018 (LGPD), a CONTRATANTE é a <strong>controladora</strong> dos dados pessoais dos seus clientes tratados no cardápio online, no atendente de IA, na lista de transmissão e no programa de fidelidade, e a CONTRATADA atua como <strong>operadora</strong>, tratando os dados exclusivamente para a execução deste contrato e conforme as instruções da CONTRATANTE.</li>
+            <li>A CONTRATANTE é responsável pela base legal do tratamento, pela obtenção do consentimento dos titulares quando necessário (em especial para a lista de transmissão) e pelo atendimento aos direitos dos titulares.</li>
+            <li>A CONTRATADA adotará medidas técnicas e administrativas razoáveis para proteger os dados, manterá sigilo sobre eles e sobre as informações comerciais da CONTRATANTE (faturamento, custos, dados do iFood, fornecedores), e os excluirá ou devolverá ao término do contrato, na forma da Cláusula Décima.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Décima Terceira – Das Disposições Gerais</h4>
+          <ol class="itens">
+            <li>Este contrato não cria vínculo empregatício, societário ou de representação comercial entre as partes.</li>
+            <li>As comunicações entre as partes poderão ser feitas pelo WhatsApp ou por e-mail indicados neste instrumento, tendo validade para todos os fins deste contrato.</li>
+            <li>A tolerância de uma parte quanto ao descumprimento de qualquer cláusula não implica renúncia ou novação.</li>
+            <li>Este instrumento substitui propostas e entendimentos anteriores sobre o mesmo objeto, inclusive a apresentação comercial, prevalecendo em caso de divergência.</li>
+          </ol>
+        </div>
+
+        <div class="clausula"><h4>Cláusula Décima Quarta – Do Foro</h4>
+          <p>Fica eleito o foro da Comarca de Guarujá/SP para dirimir quaisquer controvérsias oriundas do presente contrato, com renúncia a qualquer outro, por mais privilegiado que seja.</p>
+        </div>
+
+        <div class="assina">
+          <p class="data-local"><span class="f" data-f="cidade">Guarujá/SP</span>, <span class="f" data-f="dataassin">__ de ______ de ____</span>.</p>
+          <div class="linha-ass"><div class="tra"></div><p><strong id="ass-contratante">CONTRATANTE</strong></p><p id="ass-contratante-sub"></p></div>
+          <div class="linha-ass"><div class="tra"></div><p><strong>L.F CONSULTORIA E SISTEMAS LTDA</strong></p><p>Representante: Luiz Fernando Corrêa Augusto</p></div>
+          <p class="nota-gov">Documento destinado a assinatura eletrônica por meio do Assinador oficial do Governo Federal (gov.br / ITI).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="rodape app-ui">L.F Consultoria e Sistemas LTDA · CNPJ 54.584.629/0001-55<br>Dúvidas sobre o contrato? É só chamar no WhatsApp.</p>
+</div>
+
+<script src="../assets/logo/brasao.js"></script>
+<script>
+(function(){
+  "use strict";
+  var MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  var $=function(id){return document.getElementById(id);};
+  var campos={razao:$("c-razao"),cnpj:$("c-cnpj"),fantasia:$("c-fantasia"),rep:$("c-rep"),repcpf:$("c-repcpf"),end:$("c-end"),
+    email:$("c-email"),tel:$("c-tel"),inicio:$("c-inicio"),venc:$("c-venc"),cidade:$("c-cidade")};
+  var aceites=[$("ok-zap"),$("ok-lgpd")];
+  var pad=function(n){return ("0"+n).slice(-2);};
+  function fmtData(d){return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear();}
+  function fmtExtensa(d){return d.getDate()+" de "+MESES[d.getMonth()]+" de "+d.getFullYear();}
+  function parseData(v){if(!v)return null;var p=v.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+  function addMeses(d,n){var r=new Date(d);var dia=r.getDate();r.setDate(1);r.setMonth(r.getMonth()+n);r.setDate(Math.min(dia,new Date(r.getFullYear(),r.getMonth()+1,0).getDate()));return r;}
+  function setF(nome,valor,ph){var els=document.querySelectorAll('[data-f="'+nome+'"]');for(var i=0;i<els.length;i++){if(valor){els[i].textContent=valor;els[i].classList.remove("vazio");}else{els[i].textContent=ph;els[i].classList.add("vazio");}}}
+  // máscaras simples
+  function mask(el,fmt){el.addEventListener("input",function(){var d=el.value.replace(/\D/g,""),o="",k=0;for(var i=0;i<fmt.length&&k<d.length;i++){o+=fmt[i]==="#"?d[k++]:fmt[i];}el.value=o;atualiza();});}
+  mask(campos.cnpj,"##.###.###/####-##");mask(campos.repcpf,"###.###.###-##");mask(campos.tel,"(##) #####-####");
+
+  function atualiza(){
+    var razao=(campos.razao.value||"").trim().toUpperCase(), fant=(campos.fantasia.value||"").trim();
+    setF("razao",razao,"____________________");
+    $("fant-frag").style.display=fant&&fant.toUpperCase()!==razao?"":"none";
+    setF("fantasia",fant,"");
+    setF("cnpj",campos.cnpj.value.trim(),"__.___.___/____-__");
+    setF("rep",campos.rep.value.trim(),"____________________");
+    setF("repcpf",campos.repcpf.value.trim(),"___.___.___-__");
+    setF("end",campos.end.value.trim(),"____________________");
+    setF("email",campos.email.value.trim(),"______");
+    setF("tel",campos.tel.value.trim(),"______");
+
+    var ini=parseData(campos.inicio.value), venc=campos.venc.value;
+    if(ini){
+      var fimMin=addMeses(ini,3); fimMin.setDate(fimMin.getDate()-1);
+      var iniIA=addMeses(ini,3);
+      setF("inicio",fmtData(ini)); setF("fimmin",fmtData(fimMin)); setF("fimmin2",fmtData(fimMin));
+      setF("iniia",fmtData(iniIA)); setF("iniia2",fmtData(iniIA));
+      var txt="Prazo mínimo de <b>"+fmtData(ini)+"</b> a <b>"+fmtData(fimMin)+"</b>. A IA entra na fatura em <b>"+fmtData(iniIA)+"</b> (R$ 1.725/mês).";
+      if(venc){
+        var v2=new Date(ini.getFullYear(),ini.getMonth()+1,+venc);
+        if(+venc>ini.getDate()){v2=new Date(ini.getFullYear(),ini.getMonth(),+venc);}
+        setF("diavenc",venc+" ("+["cinco","dez","quinze","vinte","vinte e cinco"][["05","10","15","20","25"].indexOf(venc)]+")"); setF("venc2",fmtData(v2));
+        txt+=" 1ª mensalidade na assinatura; a 2ª vence em <b>"+fmtData(v2)+"</b> e, depois, todo dia <b>"+venc+"</b>.";
+      } else { setF("diavenc","","__"); setF("venc2","","__/__/____"); }
+      $("info-datas").innerHTML=txt;
+    } else {
+      ["inicio","fimmin","fimmin2","iniia","iniia2","venc2"].forEach(function(k){setF(k,"","__/__/____");});
+      setF("diavenc","","__");
+      $("info-datas").textContent="Escolha a data de início para calcular o prazo mínimo e a entrada da IA na fatura.";
+    }
+    setF("cidade",(campos.cidade.value||"").trim(),"Guarujá/SP");
+    setF("dataassin",fmtExtensa(new Date()));
+    $("ass-contratante").textContent=razao||"CONTRATANTE";
+    $("ass-contratante-sub").textContent=campos.rep.value.trim()?"Representante: "+campos.rep.value.trim():"";
+
+    var obrig=[campos.razao,campos.cnpj,campos.rep,campos.repcpf,campos.end,campos.email,campos.tel,campos.inicio,campos.venc];
+    var ok=obrig.every(function(c){return (c.value||"").trim();}) && aceites.every(function(a){return a.checked;});
+    $("btn-pdf").disabled=!ok;
+    $("aviso-form").classList.toggle("mostra",!ok);
+    try{var d={};Object.keys(campos).forEach(function(k){d[k]=campos[k].value;});localStorage.setItem("contrato-mineirao",JSON.stringify(d));}catch(e){}
+  }
+  try{var s=JSON.parse(localStorage.getItem("contrato-mineirao")||"null");if(s){Object.keys(campos).forEach(function(k){if(typeof s[k]==="string"&&s[k])campos[k].value=s[k];});}}catch(e){}
+  Object.keys(campos).forEach(function(k){campos[k].addEventListener("input",atualiza);campos[k].addEventListener("change",atualiza);});
+  aceites.forEach(function(a){a.addEventListener("change",atualiza);});
+  $("btn-pdf").addEventListener("click",function(){window.print();});
+  atualiza();
+})();
+</script>
+</body>
+</html>
