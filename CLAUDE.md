@@ -18,7 +18,7 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 
 ## Fonte única
 - Tokens/componentes: `public/assets/ds.css` (o render das peças e dos vídeos também usa).
-- Brasão: `public/assets/logo/brasao.svg` → `python pecas/marca.py` gera brasao.js, PNGs, avatar, favicon e og.jpg.
+- Brasão: logo padrão do cliente (`midia/logo/padrao-cliente.jpg`, arte 3D) → `python pecas/vetorizar_logo.py` gera `public/assets/logo/brasao.svg` → `python pecas/marca.py` gera brasao.js, PNGs, avatar, favicon (coroa + RM) e og.jpg. Depois re-renderizar peças e vídeos.
 - Rastreio: `public/assets/rastreio.js` (origem no localStorage, links `.js-zap`, eventos `dataLayer`).
 - Regras de marca e voz: `design-system.md`.
 

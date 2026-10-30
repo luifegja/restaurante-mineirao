@@ -32,7 +32,7 @@ def headline_html(t, kicker):
     size = 92 if len(t) <= 24 else 80 if len(t) <= 36 else 68
     return page(f"""
 <div style="position:absolute;left:0;right:0;top:0;height:760px;background:linear-gradient(180deg,rgba(11,32,25,.85),rgba(11,32,25,.5) 55%,rgba(11,32,25,0))"></div>
-<div style="position:absolute;left:50%;top:262px;transform:translateX(-50%);width:200px;filter:drop-shadow(0 6px 16px rgba(0,0,0,.7))">{BRASAO}</div>
+<div style="position:absolute;left:50%;top:262px;transform:translateX(-50%);width:160px;filter:drop-shadow(0 6px 16px rgba(0,0,0,.7))">{BRASAO}</div>
 <div style="position:absolute;left:70px;right:70px;top:430px;text-align:center">
 <div style="display:inline-block;background:var(--brasa);color:#fff;font:700 26px var(--f-marca);letter-spacing:.2em;text-transform:uppercase;
  padding:12px 26px;border-radius:999px;outline:2px dashed rgba(255,255,255,.5);outline-offset:-7px;margin-bottom:22px">{html.escape(kicker)}</div>

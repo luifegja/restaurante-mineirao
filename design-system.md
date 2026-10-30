@@ -10,7 +10,7 @@ Partimos da marca que o restaurante **já tem**, sem inventar uma nova:
 
 | Origem | O que virou |
 |---|---|
-| Brasão dourado sobre verde-mata (logo atual) | `--mata`, `--ouro`, fonte **Cinzel** e o brasão redesenhado em vetor (`assets/logo/brasao.svg`) |
+| Brasão dourado sobre verde-mata (logo atual) | `--mata`, `--ouro`, fonte **Cinzel** e o logo padrão do cliente vetorizado (`assets/logo/brasao.svg`, gerado de `midia/logo/padrao-cliente.jpg`) |
 | Selo verde "Delivery · Disponível no iFood" com moldura de madeira | `--selo`, `--madeira` e o componente `.selo` |
 | Letreiro vermelho da fachada, tipografia slab | `--brasa` e a fonte **Alfa Slab One** |
 | Pano de prato / toalha xadrez de mesa mineira | `--pano`, `.xadrez` e a borda tracejada de costura nos botões |

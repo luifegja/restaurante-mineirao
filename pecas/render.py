@@ -93,7 +93,7 @@ h1{{font-size:{size}px;margin:22px 0 22px}}
 .hint{{margin-top:22px;font:700 24px var(--f-texto);letter-spacing:.12em;text-transform:uppercase;color:#cfc4b2}}
 """) + f"""
 <div class="foto bg"></div><div class="shade"></div>
-<div class="brasao-wrap" style="left:70px;top:{F["TOP"]}px;width:250px">{BRASAO}</div>
+<div class="brasao-wrap" style="left:70px;top:{F["TOP"]}px;width:200px">{BRASAO}</div>
 <div class="local" style="right:76px;top:{F["TOP"] + 40}px">Enseada<br>Guarujá · SP</div>
 {selo}
 <div class="box"><p class="mao">{html.escape(e.get("bilhete", ""))}</p><div class="kicker">{html.escape(e["kicker"])}</div>
@@ -159,14 +159,14 @@ body{{background:var(--mata)}}
  <path d="{costura}" transform="translate(0 26)" stroke="#C62B3A" stroke-opacity=".5" stroke-width="2.5" stroke-dasharray="10 14"/></svg>
 <div class="foto fcapa"></div><div class="fcapa-shade"></div>
 <div class="edge" style="left:560px;width:720px;clip-path:polygon(76% 100%,77.4% 100%,25.4% 0,24% 0)"></div>
-<div class="brasao-wrap" style="left:70px;top:70px;width:230px">{BRASAO}</div>
+<div class="brasao-wrap" style="left:70px;top:70px;width:180px">{BRASAO}</div>
 <div class="q" style="left:0"><div class="capa"><div class="kicker">{html.escape(capa["kicker"])}</div>
 <h1 class="t-display">{hl(tcap)}</h1><p class="sub">{hl(capa["sub"])}</p></div></div>
 <div class="deslize" style="left:790px">Arrasta {SETA}</div>
 {pontos_html}
 <div class="foto fcta"></div><div class="fcta-shade"></div>
 <div class="edge" style="left:4860px;width:540px;clip-path:polygon(0 100%,1.8% 100%,31.8% 0,30% 0)"></div>
-<div class="q" style="left:4320px"><div class="brasao-wrap" style="left:70px;top:70px;width:230px">{BRASAO}</div>
+<div class="q" style="left:4320px"><div class="brasao-wrap" style="left:70px;top:70px;width:180px">{BRASAO}</div>
 <div class="cta"><p class="mao" style="font-size:58px;color:var(--milho);transform:rotate(-3deg);margin-bottom:22px">é trem bão!</p>
 <div class="kicker">Restaurante Mineirão</div><h2 class="t-display">{hl(cta["titulo"])}</h2>
 <p class="sub">{hl(cta["texto"])}</p><div class="btn">{ICONES[cta.get("icone", "zap")]}{html.escape(cta["botao"])}</div></div>

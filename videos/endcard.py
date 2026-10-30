@@ -61,7 +61,7 @@ def main(vid):
         "seta": layer("<div style='position:absolute;left:50%;top:0;transform:translateX(-50%)'><svg viewBox='0 0 24 24' width='120' height='120' fill='none' "
                       "stroke='#F5C542' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round' style='filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))'>"
                       "<path d='M12 3v17M5 13l7 7 7-7'/></svg></div>", 130),
-        "logo": layer(f'<div style="position:absolute;left:50%;top:290px;transform:translateX(-50%);width:300px;filter:drop-shadow(0 8px 24px rgba(0,0,0,.7))">{BRASAO}</div>'
+        "logo": layer(f'<div style="position:absolute;left:50%;top:290px;transform:translateX(-50%);width:240px;filter:drop-shadow(0 8px 24px rgba(0,0,0,.7))">{BRASAO}</div>'
                       '<div style="position:absolute;left:0;right:0;bottom:0;height:30px;background:var(--xadrez),var(--pano)"></div>', 1920),
         "bilhete": layer('<div style="position:absolute;left:0;right:0;top:560px;text-align:center"><span style="display:inline-block;transform:rotate(-4deg);'
                          'font:400 62px var(--f-mao);color:var(--milho);text-shadow:0 3px 14px rgba(0,0,0,.7)">é trem bão, sô!</span></div>', 1920),

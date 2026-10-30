@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Implantação · Mineirão</title>
-<link rel="icon" href="../assets/logo/favicon.png">
+<link rel="icon" href="../assets/logo/favicon.png?v=2">
 <link rel="stylesheet" href="../assets/ds.css">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -13,7 +13,7 @@ body{font:400 16px/1.45 var(--f-texto);background:var(--pano);color:var(--cafe)}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px}
 header{background:var(--mata);color:var(--pano);position:relative;overflow:hidden}
 header .wrap{display:flex;gap:18px;align-items:center;padding-top:26px;padding-bottom:26px}
-header .br{width:110px;flex:none}
+header .br{width:86px;flex:none}
 header h1{font:400 clamp(26px,5vw,36px)/1.05 var(--f-display)}
 header h1 span{color:var(--milho)}
 header p{font-size:14px;opacity:.8;margin-top:6px}
@@ -61,7 +61,7 @@ li.tk{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-
 .oculto{display:none!important}
 .foot{margin:30px 0 50px;font-size:13px;text-align:center;opacity:.65}
 #msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--mata);color:var(--pano);border-radius:999px;padding:9px 18px;font-size:14px;display:none;z-index:9}
-@media (max-width:520px){header .br{width:80px}li.tk{grid-template-columns:28px minmax(0,1fr)}li.tk .ow{grid-column:2;justify-self:start}.admin li.tk{grid-template-columns:28px minmax(0,1fr) 32px}.admin li.tk .ow{grid-column:2}}
+@media (max-width:520px){header .br{width:62px}li.tk{grid-template-columns:28px minmax(0,1fr)}li.tk .ow{grid-column:2;justify-self:start}.admin li.tk{grid-template-columns:28px minmax(0,1fr) 32px}.admin li.tk .ow{grid-column:2}}
 </style>
 </head>
 <body>
@@ -102,7 +102,7 @@ li.tk{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-
 </main>
 <div id="msg" role="status"></div>
 
-<script src="../assets/logo/brasao.js"></script>
+<script src="../assets/logo/brasao.js?v=2"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
