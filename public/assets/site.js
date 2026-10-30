@@ -280,7 +280,7 @@
     /* como chegar: itens em sequência, pino quica */
     g.from('.info > div', { x: -40, opacity: 0, duration: 0.6, stagger: 0.1, scrollTrigger: { trigger: '.info', start: 'top 80%', once: true } });
     g.from('.info > div:first-of-type svg', { y: -40, duration: 0.9, ease: 'bounce.out', scrollTrigger: { trigger: '.info', start: 'top 80%', once: true } });
-    g.fromTo('.mapa', { clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)', duration: 1.2, ease: 'power3.inOut', scrollTrigger: { trigger: '.mapa', start: 'top 85%', once: true } });
+    g.from('.mapa', { scale: 0.85, opacity: 0, rotateX: 12, duration: 1, ease: 'power3.out', scrollTrigger: { trigger: '.mapa', start: 'top 85%', once: true } });
 
     /* CTA final: brasão gira como moeda */
     g.fromTo('.final .moeda', { rotateY: -540, scale: 0.4, opacity: 0 }, { rotateY: 0, scale: 1, opacity: 1, duration: 1.6, ease: 'power3.out', scrollTrigger: { trigger: '.final', start: 'top 75%', once: true } });

@@ -48,7 +48,8 @@ def main():
     (LOGO / "brasao.js").write_text(
         "// gerado por pecas/marca.py — não editar à mão\n"
         f"(function(){{var s={json.dumps(SVG.strip())};"
-        "document.querySelectorAll('[data-brasao]').forEach(function(el){el.innerHTML=s;"
+        "/* id do gradiente único por cópia: com ids repetidos o Chrome usa o da 1ª cópia e, se ela estiver oculta, o dourado some */"
+        "document.querySelectorAll('[data-brasao]').forEach(function(el,i){el.innerHTML=s.replace(/bOuro/g,'bOuro'+i);"
         "var v=el.querySelector('svg');v.removeAttribute('width');v.style.width='100%';v.style.height='auto';"
         "if(el.dataset.brasao==='claro')v.classList.add('brasao-claro');});})();\n",
         encoding="utf-8")
