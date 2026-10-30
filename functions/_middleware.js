@@ -20,6 +20,8 @@ const TEXTOS = [
   ['Confirme no cardápio ou no WhatsApp.', 'Confirme no WhatsApp.'],
   ['Pelo cardápio próprio o pedido chega direto no nosso WhatsApp', 'Pedindo direto no nosso WhatsApp, sem app no meio,'],
   [',"menu":"' + PAGES + '/cardapio/"', ''],
+  // sem o cardápio, quem chega digitando o endereço vira [SITE] e não [DIR]; ?origem= continua valendo
+  ['<script src="assets/rastreio.js">', `<script>try{localStorage.getItem('mn_origem')||localStorage.setItem('mn_origem','site')}catch(e){}</script>\n<script src="assets/rastreio.js">`],
 ];
 
 function siteSemCardapio(html) {
