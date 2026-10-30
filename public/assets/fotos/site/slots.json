@@ -1,0 +1,252 @@
+{
+ "hero-1": {
+  "cor": "#7b7259",
+  "lqip": "data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAAAwBACdASoQABQAPu1iqU2ppaOiMAgBMB2JbACdAYxYykg4YZH4mvUXEjgA/e9Gv2fXDU7hSlxtbrOmNjVe/srYj86Tz0lQ1ffkbzaidbH4qaxLgOoBMlszMrM8uB4AqoWmrN0Pt/z3p04Y7gqQJFvbDGw00q9wrNsnAH5o566B/7Ddl3o8TpeIUBtTrfW/kEEL88SkC4ge34CCdWtvlKnjOyvuUMIAAAA=",
+  "w": 900,
+  "h": 1125,
+  "alt": "Prato com feijão, couve, farofa e carne no Mineirão",
+  "nome": "",
+  "preco": "",
+  "fonte": "L12.jpg"
+ },
+ "hero-2": {
+  "cor": "#8e8666",
+  "lqip": "data:image/webp;base64,UklGRn4AAABXRUJQVlA4IHIAAAAwAgCdASoQABAAA4BaJbACdADp/0llW3p7sAD5SJCjG+DptA6OoVooqlEHuanqOQtJ7dKP3gHLRzLDW7wdu+rYbeNgbYGfzYUDE/jV9Yd/liJm/bnaGw/086MxVwOfI746lQ9Mmff19icfYKGiirRDwAA=",
+  "w": 828,
+  "h": 828,
+  "alt": "Churrasqueira do Mineirão com o letreiro do brasão aceso",
+  "nome": "",
+  "preco": "",
+  "fonte": "L06.jpg"
+ },
+ "hero-3": {
+  "cor": "#6f5d3e",
+  "lqip": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAABQAgCdASoQAA0AA4BaJbACdAYw7Vn0uxiaQgAA+p4aPC3N98FBudvGa133OqBLOhrwZ3HLEbj6/VHAFPrpvTK1ljzCnN6cQki4QYf8CQQqUQ3aAKaOCqOssj+YUuUjiITj3UX6BTvSnUhWGQmNLKU33knToTAA",
+  "w": 1200,
+  "h": 960,
+  "alt": "Suco de maracujá no balcão com a equipe ao fundo",
+  "nome": "",
+  "preco": "",
+  "fonte": "L20.jpg"
+ },
+ "oferta-buffet": {
+  "cor": "#86621d",
+  "lqip": "data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAAAwAgCdASoQAAsAA4BaJbACdAYulwk+egdmAAD+5k7IuPqXNK+HMcB7X/zGFYmlOTdLBv7dswZhiF9xn6s7r6B58U2x+r6E3ByuuEDvBMKUO2iGrIv2Wd78cqX2//6Fe/nApX9NJZPAAA==",
+  "w": 900,
+  "h": 600,
+  "alt": "Prato do self-service com arroz temperado, couve e frango",
+  "nome": "",
+  "preco": "",
+  "fonte": "L11.jpg"
+ },
+ "oferta-churrasco": {
+  "cor": "#ae866c",
+  "lqip": "data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQAgCdASoQAAsAA4BaJbACdADxALuJ1oDAAP67Za5bL35Ieu1o3GKuvNslXg4euDFABFS8s4dMdm+QbDB/aRDHvSssZCZ05HSE3hEpkJsEqY38jnek5AAA",
+  "w": 576,
+  "h": 384,
+  "alt": "Carne no ponto sendo fatiada na tábua",
+  "nome": "",
+  "preco": "",
+  "fonte": "picanha-corte.webp"
+ },
+ "oferta-marmitex": {
+  "cor": "#6c603c",
+  "lqip": "data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAAAQAgCdASoQAAsAA4BaJbACdAYrngE0EdQAAPfH3+RUNuoiySqfosM0OOQ9o1y+KoiHBX71Ety7eDD5oJVrcqTObXHlgB2SyDFLQ0UGLLxAtLbqXeb8LpiRSVB/8RvptDCz2Cp5xNL9u7K1fuAAAA==",
+  "w": 1200,
+  "h": 800,
+  "alt": "Marmitex completo com feijão, couve, mandioca e carne",
+  "nome": "",
+  "preco": "",
+  "fonte": "L16.jpg"
+ },
+ "prato-01": {
+  "cor": "#7d7259",
+  "lqip": "data:image/webp;base64,UklGRrwAAABXRUJQVlA4ILAAAADwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdL13xbttUB3gVf1KZTErnpjwGusAA3mRdJ+R4U8C7W76ywSFgT9KABExgctP0b3ZsBN37SrSVa6cUE31vjZMSyYoc9vYlgSLklS9y1SLGm9A8f6oPvDL4VPZvj9NeKK7tRio6N0GpvCYG4t99e5ecdibsQKCAb/hw9NQZ7CUrRJQwFVGV1eFcFvHisLUC/PhJfikAAA==",
+  "w": 900,
+  "h": 1200,
+  "alt": "Prato com feijão, couve, farofa e carne",
+  "nome": "Feijão, couve e farofa",
+  "preco": "",
+  "fonte": "L12.jpg"
+ },
+ "prato-02": {
+  "cor": "#997b44",
+  "lqip": "data:image/webp;base64,UklGRrwAAABXRUJQVlA4ILAAAACQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdLwAVgm4IaUfZ7tIZvs5qCTAA9qajE/Ot14/pJWyeYe0zbH2h3VWJqC4Z283bsA4VLUIuWRlqdzfwCspA/YfvE1iwSSv5x/KLC8NPwcClcgbFgaenCrbWxGnjhCpVyk+9Rz3ezBjvCflrsfuVLA6usk0YuqJqJPV4k3ax/Tao8/6z2OPWzV/5A25e42kuGGb2UAAAAA==",
+  "w": 900,
+  "h": 1200,
+  "alt": "Prato com arroz temperado, couve, croquete e frango",
+  "nome": "Arroz temperado e frango",
+  "preco": "",
+  "fonte": "L11.jpg"
+ },
+ "prato-03": {
+  "cor": "#967b73",
+  "lqip": "data:image/webp;base64,UklGRqQAAABXRUJQVlA4IJgAAAAQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdACB8I4tVAmu+f9BdOAD+mXcrN2N/1cRWM0puzkkau90Z2PSS18h0dkdvbatGOtSxFIoCDKEazSZOh/ZY5+88NoLE1cr2hoHajlsHwKMrrZYtoh/JwlzQrWKSWYAfY90a7vv/dfNdhPGxc2vMELCS/FIkdLggMYR6uHcAAA==",
+  "w": 576,
+  "h": 768,
+  "alt": "Carne assada na brasa",
+  "nome": "Churrasco na brasa",
+  "preco": "Espetinho R$ 15",
+  "fonte": "picanha.webp"
+ },
+ "prato-04": {
+  "cor": "#7e705e",
+  "lqip": "data:image/webp;base64,UklGRsgAAABXRUJQVlA4ILwAAABQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoAlohVCcMYnO6oXRwEAAPOZVGIvYjmns5CtHuKJLe9Q3iEtLrFjSNWudYDB2TJkp0s1LYCMGjw3YC6sMrUEhZmc2H6IkDJGYTNzqvoxEBN1fITEQh/LIFyqm4q46CpU32GFP3vb6yEiP2L6HO6nBdDzQjwjwhvbakWHdRj7+bj+Rc0M9Idss39gfyXi8epzQt5cRFmH6FS98KMFMgAAAA==",
+  "w": 1200,
+  "h": 1600,
+  "alt": "Marmitex com arroz, feijão, couve e torresmo",
+  "nome": "Marmitex",
+  "preco": "A partir de R$ 25",
+  "fonte": "L15.jpg"
+ },
+ "prato-05": {
+  "cor": "#845425",
+  "lqip": "data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAAAwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoR3ACm94k5odhze6tAA/hu+GsDOsEmXbdH9PRQap39ndvdUOYguSI6lC1BE4T2OPH3aQMe2Z10S4XnmkM/fvIOjV+HDjlS9bLX3cwYey8MDb2kke9gsoK8+k+78m62f0MehKknwFk59XkhICOOsnIb/xFAAAA==",
+  "w": 1200,
+  "h": 1600,
+  "alt": "Marmita com carne ao molho, mandioca, feijão e couve",
+  "nome": "Marmita caprichada",
+  "preco": "",
+  "fonte": "L19.jpg"
+ },
+ "prato-06": {
+  "cor": "#997f65",
+  "lqip": "data:image/webp;base64,UklGRsAAAABXRUJQVlA4ILQAAADwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoR4GdDFCDf2Kw5P+0e7qj4bAIAA/i98RfZQkfCjnBN2ONvSM+MnPep39McpvBuv/pfrTlbVPbHPYNJdZUa3voX8Zgb0xja/UTQhoE1mhTZzyuHEl80m0LSSG+hBeWRIJAqMmpIiK9GUuNpFj0UyuHwyw5PvNVv0qkvt8IMTj3ayxaYllyAXXW9dMr3NjRm4Y8CjX44AAAA=",
+  "w": 900,
+  "h": 1200,
+  "alt": "Petit gâteau com sorvete e calda",
+  "nome": "Petit gâteau com sorvete",
+  "preco": "",
+  "fonte": "L10.jpg"
+ },
+ "prato-07": {
+  "cor": "#987068",
+  "lqip": "data:image/webp;base64,UklGRroAAABXRUJQVlA4IK4AAABQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JagCdMoAltBC7p0oYpg9kVg1AAP40c8z/EtQaFz+GPR0Lx74FVukvov4wwRqPbr8qmCFsiwVhtkK55OFsTM1vbT6hvkpEpeVq8QlsJvUahmfcrZQsOMVYrv5k7iNhdZjCeyndwT++agNqukjIKapgkpxSoYrKta7xW5SmBvOCfTN72rf32REnWvC72hbzTd2fbsatAAA=",
+  "w": 900,
+  "h": 1200,
+  "alt": "Bolo de chocolate com chantilly e cerejas",
+  "nome": "Bolo de chocolate com cereja",
+  "preco": "",
+  "fonte": "L09.jpg"
+ },
+ "prato-08": {
+  "cor": "#7d6543",
+  "lqip": "data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAAAQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoABUDn1B7fRcVeDQAD+nh82jyd5JEOai0rFXdSWTHy+sZEehMmM0HDIHz8E6iT3za9qt4iLzEv76Y6Z7SUXr8UiwWKDX8e8jVEghWUxRQ7PuDtdgGcHaEWbYOMGEEbwzMwv7XCrVYg/IOmef0P9q6GVZAnUs0k1PPMPzxGnLszZcKsN+wLFPAAA",
+  "w": 1200,
+  "h": 1600,
+  "alt": "Dois sucos de maracujá no balcão com o salão ao fundo",
+  "nome": "Sucos naturais",
+  "preco": "",
+  "fonte": "L17.jpg"
+ },
+ "historia": {
+  "cor": "#78645a",
+  "lqip": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAAAQBACdASoQABQAPu1iqU2ppaOiMAgBMB2JaACdMoMYAEuMjvC0YQYCsAD+GUm+JftGGB2nvvSU0wNa3Z0aXnbQxtI+XkMAU++0jNCI+c81nxpKSUqAsCUfy/kd6dAzM+i1/cwybibPa6EjRRVnBPVNxO6VuPJQaCT6xI5idS3dAUB7aS9GgrnqhT93pIAA",
+  "w": 1080,
+  "h": 1350,
+  "alt": "Dono do Mineirão de chapéu no salão do restaurante",
+  "nome": "",
+  "preco": "",
+  "fonte": "dono-salao.webp"
+ },
+ "galeria-01": {
+  "cor": "#796a62",
+  "lqip": "data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAACwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JZgCsMoRwBSABqcMQAPzmzRE0DasAAP4ntFYDg98Ov+Sb7qdTlbkCf5IiRwkRzhrFPDK2WpOHC1z/TB1zZ4T014Edk/tD2q6rCmzXJRwV55Q4efQJkleHTdQ5kbQB/ywLHGxFhhyDrpZnChYgMuZg6JKuy8ew82769BmRsQN4bD5h6KPvPAAA",
+  "w": 828,
+  "h": 1104,
+  "alt": "Fachada do Mineirão na Rua Bolívia",
+  "nome": "",
+  "preco": "",
+  "fonte": "L01.jpg"
+ },
+ "galeria-02": {
+  "cor": "#7a7765",
+  "lqip": "data:image/webp;base64,UklGRpIAAABXRUJQVlA4IIYAAAAwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JZgCdMoACa/Svq0mbfn6g3YAA/MiFtJipNkWFyTqguECESKOzJzPmUAehGnYXi6aCW+5+esUxCxKJTM2rDblRnCMZkyG1Uq1wG33FSlIHdTFBfHNLbJBT27/xzBgUC+l0SxPnxba2L+nCP+SgAA==",
+  "w": 828,
+  "h": 1104,
+  "alt": "Churrasqueira com o brasão iluminado",
+  "nome": "",
+  "preco": "",
+  "fonte": "L07.jpg"
+ },
+ "galeria-03": {
+  "cor": "#918c8c",
+  "lqip": "data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAAAwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JQBdgMZFcEYnd1hQ2SwLuP2wA/uAG6JRcszNOeWXwOdgQDlir2BnTJT4+U1ENcuwJtMg6/GKI8yFeRZvy6fv3b2bGOWy4Nkm0hJ5qrloOr2YnEmKYWs4mieSbjl+e7PMH9xMDW+Y5n2pzEnLhxsAPeuDTuhapoLxhCAAA",
+  "w": 495,
+  "h": 660,
+  "alt": "Salão climatizado",
+  "nome": "",
+  "preco": "",
+  "fonte": "salao.webp"
+ },
+ "galeria-04": {
+  "cor": "#736147",
+  "lqip": "data:image/webp;base64,UklGRrgAAABXRUJQVlA4IKwAAACQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoGv/i18FQF28bwbJeorJUAA+g9Q4f7EIVNYzoA9sEc3Pq8TcH3T08fA283aixzq/utLb+vEsC6S71LfL+Y+VhIqb3S8O6fVyk/BMP8C61svw/XEc42WJspLK/1XVIK7037V3OjgSK+sStJRAzN9Hdq1/jAZsqzOA3dCTH+GQvQizkHIFQdaoZYHu5PhAAAA",
+  "w": 1200,
+  "h": 1600,
+  "alt": "Suco no balcão com a equipe",
+  "nome": "",
+  "preco": "",
+  "fonte": "L20.jpg"
+ },
+ "galeria-05": {
+  "cor": "#8a7d6e",
+  "lqip": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAABQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoMulEmx1RZBvsTKxEcAAP7axozqshiG5hJV0F8BOjlj5iJ0t4jeMQFmszotuwyBefe1rmtv3pPtNKahU3Hj4D/RaFtedrTrbNqzXze2nZpQgE+F8LL/zfNzyeE8jbAA876JB/wj3Z/mA8+RVhtZCAAA",
+  "w": 1080,
+  "h": 1440,
+  "alt": "Saladas frescas no buffet",
+  "nome": "",
+  "preco": "",
+  "fonte": "saladas.webp"
+ },
+ "galeria-06": {
+  "cor": "#7e7f81",
+  "lqip": "data:image/webp;base64,UklGRpYAAABXRUJQVlA4IIoAAADQAwCdASoQABUAPu1iqU2ppaOiMAgBMB2JYwAAV6oQ6n+ycSWzNAAA/SERDjs7xs36L90bK5oJqeU8Sop+MOA+zDwdi3Bvoo7xHrAz5mrY2C43SXoyuWEAWduRCA40+rprV7N4+T+X223b7LVTiXIi40fZipK//NaBAfbHJeI3o+SbvK9ouMCgAAA=",
+  "w": 1200,
+  "h": 1600,
+  "alt": "Vitrine de sorvete no quilo",
+  "nome": "",
+  "preco": "",
+  "fonte": "L14.jpg"
+ },
+ "galeria-07": {
+  "cor": "#916c51",
+  "lqip": "data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAABQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoR3Ac/4fEHJZDM/rj1AAP07YxW+YK3Ipmqk19JB8Kb18bYhd2+SuY0TXIoBWj5bJVXEKnTv/LULB7J9sbfAvGExoRXaWV/GdKSznhoKy/LYZdASYgMTzkmGc6QBJlkD8m5X33b/yW82XIUjroVTJ6ulEOxHytvkQW/nd++gWZlpRiyUb4+cpEAA",
+  "w": 1080,
+  "h": 1440,
+  "alt": "Linguiça assada no buffet",
+  "nome": "",
+  "preco": "",
+  "fonte": "linguica.webp"
+ },
+ "galeria-08": {
+  "cor": "#8b836c",
+  "lqip": "data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAADwAwCdASoQABUAPu1iqU2ppaOiMAgBMB2JbAC7ACIBIjDNhxLmEy56APzxKQFiPMjOQx8YQ4bszgPZtD349TofZYY2/2VRtN1mTPC3RMU4usEouUekj5rV24iCJrlq+VARQyHAkagNO1/r+2pxC+YBJk+e09id9ncYdfkJNjmbOE5x4BC7Yi3Xr/v/nN1uPdRjJGOFUGsD2UYMoFZAAA==",
+  "w": 615,
+  "h": 820,
+  "alt": "Buffet com os pratos do dia",
+  "nome": "",
+  "preco": "",
+  "fonte": "buffet-novo.webp"
+ },
+ "galeria-09": {
+  "cor": "#928260",
+  "lqip": "data:image/webp;base64,UklGRrQAAABXRUJQVlA4IKgAAAAwBACdASoQABUAPu1iqU2ppaOiMAgBMB2JbACdMoACE/7L8NfkRnwqG6AA/rlIO7d081oqwKtn+EwNO9tBbFaz+VtggUDNp4ITrLvEldUXyAv/iGjX9QydjwxifK8J/B2N7RGMJ+mar9ioVjjoo8y6x1unBn3JutFNQnc+v80GTQC+3Zgrm+/vhYxXgCfNjDLv8PRXTSbV9UIIVso5AQJyE/j5xwKWAAA=",
+  "w": 1080,
+  "h": 1440,
+  "alt": "Cubas do buffet com macarrão, mandioca e carne",
+  "nome": "",
+  "preco": "",
+  "fonte": "frango.webp"
+ },
+ "galeria-10": {
+  "cor": "#987068",
+  "lqip": "data:image/webp;base64,UklGRroAAABXRUJQVlA4IK4AAABQBACdASoQABUAPu1iqU2ppaOiMAgBMB2JagCdMoAltBC7p0oYpg9kVg1AAP40c8z/EtQaFz+GPR0Lx74FVukvov4wwRqPbr8qmCFsiwVhtkK55OFsTM1vbT6hvkpEpeVq8QlsJvUahmfcrZQsOMVYrv5k7iNhdZjCeyndwT++agNqukjIKapgkpxSoYrKta7xW5SmBvOCfTN72rf32REnWvC72hbzTd2fbsatAAA=",
+  "w": 900,
+  "h": 1200,
+  "alt": "Bolo de chocolate com cerejas",
+  "nome": "",
+  "preco": "",
+  "fonte": "L09.jpg"
+ }
+}

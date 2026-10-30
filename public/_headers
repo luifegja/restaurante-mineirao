@@ -10,3 +10,15 @@
   X-Robots-Tag: noindex, nofollow
 /contrato/*
   X-Robots-Tag: noindex, nofollow
+# fotos e vídeos por slot (pecas/fotos_site.py): mesmo nome quando a foto muda, então cache curto
+/assets/fotos/site/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600
+/assets/video/site/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600
+/assets/site.js
+  ! Cache-Control
+  Cache-Control: public, max-age=3600
+/checklist/fotos/*
+  X-Robots-Tag: noindex, nofollow

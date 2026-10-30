@@ -1,0 +1,39 @@
+{
+  "_como_usar": "Cada slot é um lugar fixo do site. Para trocar a foto: salve a nova como midia/fotos-site/<slot>.jpg (ela tem prioridade sobre 'src') e rode python pecas/fotos_site.py. Ajuste 'foco' [x,y] de 0 a 1 se o recorte cortar o prato. 'briefing' vira a lista da sessão de fotos.",
+  "fotos": [
+    {"slot": "hero-1", "src": "midia/fotos-site/brutos/L12.jpg", "proporcao": "4:5", "foco": [0.5, 0.58], "alt": "Prato com feijão, couve, farofa e carne no Mineirão", "briefing": "Prato montado do self-service visto de cima a 45°, mesa de madeira, luz natural. É a foto principal do site."},
+    {"slot": "hero-2", "src": "midia/fotos-site/brutos/L06.jpg", "proporcao": "1:1", "foco": [0.5, 0.3], "alt": "Churrasqueira do Mineirão com o letreiro do brasão aceso", "briefing": "Churrasqueira acesa com o letreiro do brasão ao fundo, espetos na grelha."},
+    {"slot": "hero-3", "src": "midia/fotos-site/brutos/L20.jpg", "proporcao": "5:4", "foco": [0.62, 0.55], "alt": "Suco de maracujá no balcão com a equipe ao fundo", "briefing": "Bebida ou prato em primeiro plano com a equipe trabalhando desfocada ao fundo."},
+
+    {"slot": "oferta-buffet", "src": "midia/fotos-site/brutos/L11.jpg", "proporcao": "3:2", "foco": [0.5, 0.6], "alt": "Prato do self-service com arroz temperado, couve e frango", "briefing": "Self-service: prato sendo servido no buffet, cubas cheias, vapor. Horizontal."},
+    {"slot": "oferta-churrasco", "src": "public/assets/fotos/picanha-corte.webp", "proporcao": "3:2", "foco": [0.5, 0.5], "alt": "Carne no ponto sendo fatiada na tábua", "briefing": "Picanha sendo fatiada na tábua, suculenta, luz lateral. Horizontal."},
+    {"slot": "oferta-marmitex", "src": "midia/fotos-site/brutos/L16.jpg", "proporcao": "3:2", "foco": [0.5, 0.62], "alt": "Marmitex completo com feijão, couve, mandioca e carne", "briefing": "Marmitex aberto e completo, visto de cima, com a tampa ao lado e a sacola do delivery. Horizontal."},
+
+    {"slot": "prato-01", "src": "midia/fotos-site/brutos/L12.jpg", "proporcao": "3:4", "foco": [0.5, 0.55], "nome": "Feijão, couve e farofa", "alt": "Prato com feijão, couve, farofa e carne", "briefing": "Prato típico mineiro montado, de cima."},
+    {"slot": "prato-02", "src": "midia/fotos-site/brutos/L11.jpg", "proporcao": "3:4", "foco": [0.5, 0.55], "nome": "Arroz temperado e frango", "alt": "Prato com arroz temperado, couve, croquete e frango", "briefing": "Prato com frango assado em destaque."},
+    {"slot": "prato-03", "src": "public/assets/fotos/picanha.webp", "proporcao": "3:4", "foco": [0.5, 0.5], "nome": "Churrasco na brasa", "preco": "Espetinho R$ 15", "alt": "Carne assada na brasa", "briefing": "Espetos na brasa em close, fumaça."},
+    {"slot": "prato-04", "src": "midia/fotos-site/brutos/L15.jpg", "proporcao": "3:4", "foco": [0.55, 0.6], "nome": "Marmitex", "preco": "A partir de R$ 25", "alt": "Marmitex com arroz, feijão, couve e torresmo", "briefing": "Marmitex fechando, pronto para a entrega."},
+    {"slot": "prato-05", "src": "midia/fotos-site/brutos/L19.jpg", "proporcao": "3:4", "foco": [0.5, 0.55], "nome": "Marmita caprichada", "alt": "Marmita com carne ao molho, mandioca, feijão e couve", "briefing": "Marmita vista de cima, bem servida."},
+    {"slot": "prato-06", "video": "prato-video", "src": "midia/fotos-site/brutos/L10.jpg", "proporcao": "3:4", "foco": [0.5, 0.5], "nome": "Petit gâteau com sorvete", "alt": "Petit gâteau com sorvete e calda", "briefing": "Sobremesa sendo cortada, chocolate escorrendo."},
+    {"slot": "prato-07", "src": "midia/fotos-site/brutos/L09.jpg", "proporcao": "3:4", "foco": [0.5, 0.45], "nome": "Bolo de chocolate com cereja", "alt": "Bolo de chocolate com chantilly e cerejas", "briefing": "Fatia de bolo no prato, com garfo."},
+    {"slot": "prato-08", "src": "midia/fotos-site/brutos/L17.jpg", "proporcao": "3:4", "foco": [0.5, 0.6], "nome": "Sucos naturais", "alt": "Dois sucos de maracujá no balcão com o salão ao fundo", "briefing": "Sucos naturais no balcão, salão ao fundo."},
+
+    {"slot": "historia", "src": "public/assets/fotos/dono-salao.webp", "proporcao": "4:5", "foco": [0.5, 0.25], "alt": "Dono do Mineirão de chapéu no salão do restaurante", "briefing": "Retrato do dono e da equipe no salão, sorrindo, de avental. Vertical."},
+
+    {"slot": "galeria-01", "src": "midia/fotos-site/brutos/L01.jpg", "proporcao": "3:4", "foco": [0.4, 0.4], "alt": "Fachada do Mineirão na Rua Bolívia", "briefing": "Fachada de dia, letreiro inteiro e porta aberta."},
+    {"slot": "galeria-02", "src": "midia/fotos-site/brutos/L07.jpg", "proporcao": "3:4", "foco": [0.5, 0.35], "alt": "Churrasqueira com o brasão iluminado", "briefing": "Churrasqueira e letreiro."},
+    {"slot": "galeria-03", "src": "public/assets/fotos/salao.webp", "proporcao": "3:4", "foco": [0.5, 0.5], "alt": "Salão climatizado", "briefing": "Salão cheio no almoço (com autorização), luz quente."},
+    {"slot": "galeria-04", "src": "midia/fotos-site/brutos/L20.jpg", "proporcao": "3:4", "foco": [0.6, 0.5], "alt": "Suco no balcão com a equipe", "briefing": "Equipe em ação no balcão."},
+    {"slot": "galeria-05", "src": "public/assets/fotos/saladas.webp", "proporcao": "3:4", "foco": [0.5, 0.6], "alt": "Saladas frescas no buffet", "briefing": "Ilha de saladas, cores."},
+    {"slot": "galeria-06", "src": "midia/fotos-site/brutos/L14.jpg", "proporcao": "3:4", "foco": [0.5, 0.5], "alt": "Vitrine de sorvete no quilo", "briefing": "Sorvete sendo servido na casquinha ou no pote."},
+    {"slot": "galeria-07", "src": "public/assets/fotos/linguica.webp", "proporcao": "3:4", "foco": [0.5, 0.5], "alt": "Linguiça assada no buffet", "briefing": "Linguiça na brasa em close."},
+    {"slot": "galeria-08", "src": "public/assets/fotos/buffet-novo.webp", "proporcao": "3:4", "foco": [0.5, 0.5], "alt": "Buffet com os pratos do dia", "briefing": "Buffet completo visto de lado, cubas cheias."},
+    {"slot": "galeria-09", "src": "public/assets/fotos/frango.webp", "proporcao": "3:4", "foco": [0.5, 0.65], "alt": "Cubas do buffet com macarrão, mandioca e carne", "briefing": "Frango assado dourado."},
+    {"slot": "galeria-10", "src": "midia/fotos-site/brutos/L09.jpg", "proporcao": "3:4", "foco": [0.5, 0.45], "alt": "Bolo de chocolate com cerejas", "briefing": "Sobremesas da casa lado a lado."}
+  ],
+  "videos": [
+    {"slot": "churrasco-video", "src": "midia/brutos/leticia/L08.mp4", "inicio": 4, "duracao": 7, "largura": 576, "briefing": "Espetos girando na brasa, câmera parada, 10s."},
+    {"slot": "prato-video", "src": "midia/brutos/leticia/L21.mp4", "inicio": 7.4, "duracao": 2.6, "largura": 576, "briefing": "Petit gâteau sendo cortado, câmera parada."},
+    {"slot": "final-video", "src": "midia/brutos/leticia/L13.mp4", "inicio": 2, "duracao": 6, "largura": 854, "crf": 33, "briefing": "Buffet na horizontal, travelling lento pelas cubas."}
+  ]
+}

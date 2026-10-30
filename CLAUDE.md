@@ -8,12 +8,13 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 ## Páginas (`public/`)
 | Rota | O que é |
 |---|---|
-| `/` | site institucional (SEO local, schema Restaurant) |
+| `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br só ele fica no ar (`functions/_middleware.js`) |
 | `/cardapio/` | cardápio online → pedido no WhatsApp com etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`) |
 | `/social-media/` | vitrine das peças em moldura de Instagram (lê `assets/social/manifest.json`) — noindex |
 | `/apresentacao/` | proposta da agência (deck scroll-snap, modelo Dra. Ana) — noindex |
 | `/design-system/` | design system "Trem Bão" vivo — noindex |
 | `/contrato/` | contrato digital (preenche → PDF → gov.br), noindex. Valores: 1.259 + 29 + 50 = R$ 1.338/mês; IA R$ 387 bônus 3 meses; multa 20% antes de 3 meses |
+| `/checklist/fotos/` | lista da sessão de fotos (gerada por `pecas/fotos_site.py`) — noindex |
 | `/checklist/` | checklist de implantação (KV via `functions/api/tasks.js`; editar em `/checklist/#admin` com a chave de `.admin-key`, fora do git) — noindex |
 
 ## Fonte única
@@ -21,6 +22,12 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 - Brasão: logo padrão do cliente (`midia/logo/padrao-cliente.jpg`, arte 3D) → `python pecas/vetorizar_logo.py` gera `public/assets/logo/brasao.svg` → `python pecas/marca.py` gera brasao.js, PNGs, avatar, favicon (coroa + RM) e og.jpg. Depois re-renderizar peças e vídeos.
 - Rastreio: `public/assets/rastreio.js` (origem no localStorage, links `.js-zap`, eventos `dataLayer`).
 - Regras de marca e voz: `design-system.md`.
+
+## Fotos e vídeos do site (troca sem mexer no HTML)
+- Cada lugar do site é um *slot* com nome fixo (`hero-1`, `oferta-buffet`, `prato-01…08`, `galeria-01…10`, `churrasco-video`…), configurado em `pecas/fotos_site.json` (proporção, foco, alt, briefing).
+- Foto nova: salvar como `midia/fotos-site/<slot>.jpg` (ou `.mp4` para vídeo) → `python pecas/fotos_site.py` → deploy. Gera `public/assets/fotos/site/<slot>-600|1200.webp`, `public/assets/video/site/<slot>.mp4` e a lista `/checklist/fotos/`. Cache dessas pastas é de 1h (`_headers`).
+- Material bruto da dona (WhatsApp 30/10): `midia/fotos-site/brutos/L*.jpg` e `midia/brutos/leticia/L*.mp4` (fora do git). Vídeos com texto queimado (L22, L24–L26) não vão para o site.
+- Se mudar textos do `index.html`, conferir a lista `TEXTOS` e o mapa `MSG` (data-ev dos links `cardapio/`) em `functions/_middleware.js`.
 
 ## Pipeline das peças (mesmo método do EliteTopTeam)
 1. `python pecas/fotos.py`: frames em `midia/fotos/*.jpg` → `public/assets/fotos/*.webp` (recorta legendas queimadas).

@@ -12,6 +12,7 @@ const MSG = {
   oferta_churrasco: [null, 'Olá! Vim pelo site e queria pedir churrasco 🔥'],
   oferta_marmitex: ['Pedir marmitex', 'Olá! Vim pelo site e queria pedir marmitex 🍱'],
   final_cardapio: ['Pedir no WhatsApp', 'Olá! Vim pelo site e queria fazer um pedido 😋'],
+  pratos_cardapio: ['Pedir no WhatsApp', 'Olá! Vim pelo site e queria saber o cardápio de hoje 😋'],
   rodape: ['WhatsApp', 'Olá! Vim pelo site 🙂'],
 };
 
