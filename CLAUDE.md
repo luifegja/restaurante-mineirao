@@ -9,13 +9,23 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 | Rota | O que é |
 |---|---|
 | `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br só ele fica no ar (`functions/_middleware.js`) |
-| `/cardapio/` | cardápio online → pedido no WhatsApp com etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`) |
+| `/cardapio/` | cardápio online lendo a API (`/api/cardapio`), pedido gravado no sistema + confirmação no WhatsApp, etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`, `&mesa=N`) |
+| `/pedido/` | acompanhamento do pedido (`?c=MN-0123&t=telefone`) — noindex |
+| `/admin/` | painel da dona/equipe: pedidos, cardápio, cupons, clientes, relatórios, configurações, equipe, integrações, QR, backup — noindex |
 | `/social-media/` | vitrine das peças em moldura de Instagram (lê `assets/social/manifest.json`) — noindex |
 | `/apresentacao/` | proposta da agência (deck scroll-snap, modelo Dra. Ana) — noindex |
 | `/design-system/` | design system "Trem Bão" vivo — noindex |
 | `/contrato/` | contrato digital (preenche → PDF → gov.br), noindex. Valores: 1.259 + 29 + 50 = R$ 1.338/mês; IA R$ 387 bônus 3 meses; multa 20% antes de 3 meses |
 | `/checklist/fotos/` | lista da sessão de fotos (gerada por `pecas/fotos_site.py`) — noindex |
 | `/checklist/` | checklist de implantação (KV via `functions/api/tasks.js`; editar em `/checklist/#admin` com a chave de `.admin-key`, fora do git) — noindex |
+
+## Sistema de cardápio (`api/`)
+- API Hono em `api/app.js` (roda no Pages via `functions/api/[[rota]].js` e em Node via `api/server.js`). Banco: D1 `mineirao` (binding `DB`), temporário até migrar para o Postgres do servidor do cliente (`api/MIGRACAO.md`). SQL só no subconjunto comum SQLite/Postgres, pelo adaptador `api/db.js`; esquema em `api/schema.js`.
+- Regras do pedido em `api/pedidos.js` (preço sempre do servidor, bairro/taxa, cupom, Clube Trem Bão), configuração em `api/config.js` (padrões no código, overrides na tabela `config`), mensagens em `api/notificar.js` (Evolution → webhook n8n → senão botão wa.me no cardápio).
+- Instalação/seed: `POST /api/setup` com header `x-key: ADMIN_KEY` e corpo `{email, senha, nome}` (cria o esquema, o cardápio demonstrativo, o cupom TREMBAO, bairros e o usuário dono). Idempotente.
+- Secrets (`wrangler pages secret put`): `ADMIN_KEY` (já existe), `API_TOKEN` (IA/n8n, rotas `/api/v1/*`), `EVOLUTION_URL|KEY|INSTANCE`, `WEBHOOK_URL`. Local: `.dev.vars` (fora do git).
+- Testes: `npm test` (node:sqlite em memória). Dev: `npx wrangler@4 pages dev public --port 8811` (8788 está ocupado por outro projeto nesta máquina). Fluxo ponta a ponta com Playwright: `scratchpad/e2e.py`.
+- Papéis: `dono` vê tudo; `equipe` só opera pedidos e marca esgotado. Sessão por cookie `mn_sess`.
 
 ## Fonte única
 - Tokens/componentes: `public/assets/ds.css` (o render das peças e dos vídeos também usa).

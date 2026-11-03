@@ -1,8 +1,16 @@
 name = "restaurante-mineirao"
 pages_build_output_dir = "./public"
 compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
 
-# checklist de implantação (functions/api/tasks.js)
+# checklist de implantação (functions/api/tasks.js) e rate limit do login
 [[kv_namespaces]]
 binding = "KV"
 id = "46fd6dea21dc4c6c8476f43ded06478e"
+
+# sistema de cardápio (api/): pedidos, produtos, clientes. Temporário até migrar
+# para o Postgres do servidor do cliente (ver api/MIGRACAO.md).
+[[d1_databases]]
+binding = "DB"
+database_name = "mineirao"
+database_id = "f7b63b24-34bc-4d22-a220-b6c99e211f0f"

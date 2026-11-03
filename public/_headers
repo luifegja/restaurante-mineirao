@@ -22,3 +22,11 @@
   Cache-Control: public, max-age=3600
 /checklist/fotos/*
   X-Robots-Tag: noindex, nofollow
+# sistema de cardápio: painel e acompanhamento fora dos buscadores
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+/pedido/*
+  X-Robots-Tag: noindex, nofollow
+/admin/admin.js
+  ! Cache-Control
+  Cache-Control: public, max-age=3600

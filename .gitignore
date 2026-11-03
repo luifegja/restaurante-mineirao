@@ -13,3 +13,6 @@ node_modules/
 mateus-paes/
 midia/logo/trace/
 midia/fotos-site/brutos/
+.dev.vars
+api/local.db
+.admin-login
