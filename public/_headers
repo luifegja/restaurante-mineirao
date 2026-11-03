@@ -22,11 +22,27 @@
   Cache-Control: public, max-age=3600
 /checklist/fotos/*
   X-Robots-Tag: noindex, nofollow
-# sistema de cardápio: painel e acompanhamento fora dos buscadores
+# segurança básica em tudo
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+# sistema de cardápio: painel e acompanhamento fora dos buscadores e de iframes
 /admin/*
   X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 /pedido/*
   X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+/cardapio/*
+  X-Frame-Options: DENY
 /admin/admin.js
   ! Cache-Control
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=600
+/admin/admin.css
+  ! Cache-Control
+  Cache-Control: public, max-age=600
+/admin/sw.js
+  ! Cache-Control
+  Cache-Control: no-cache

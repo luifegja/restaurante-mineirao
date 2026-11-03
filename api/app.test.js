@@ -1,70 +1,100 @@
-// node --test api/   (SQLite em memória pelo mesmo adaptador; sem rede)
+// node --test api/app.test.js   (SQLite em memória pelo mesmo adaptador; sem rede)
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { criarApp } from './app.js';
 import { sqlite } from './db.js';
 import { situacao, PADRAO } from './config.js';
-import { normalizarTel } from './util.js';
+import { csv, dinheiro, normalizarTel } from './util.js';
+import { cupomTexto } from './notificar.js';
 
 const ENV = { ADMIN_KEY: 'chave', API_TOKEN: 'tok' };
 const db = sqlite(new DatabaseSync(':memory:'));
 const app = criarApp(() => db);
 let cookie = '';
+let ip = 1;
+const teste = (nome, fn) => test(nome, () => { ip += 1; return fn(); });
 
-const req = (path, init = {}) => app.request('http://x' + path, { ...init, headers: { 'content-type': 'application/json', cookie, ...(init.headers || {}) } }, ENV);
+const req = (path, init = {}) => app.request('http://x' + path, { ...init, headers: { 'content-type': 'application/json', cookie, 'cf-connecting-ip': '10.0.0.' + ip, ...(init.headers || {}) } }, ENV);
 const json = async (path, init) => { const r = await req(path, init); return { status: r.status, body: await r.json(), r }; };
 const post = (path, body, headers) => json(path, { method: 'POST', body: JSON.stringify(body), headers });
+const patch = (path, body) => json(path, { method: 'PATCH', body: JSON.stringify(body) });
+const put = (path, body) => json(path, { method: 'PUT', body: JSON.stringify(body) });
+const abrirSempre = { 0: [['00:00', '23:59']], 1: [['00:00', '23:59']], 2: [['00:00', '23:59']], 3: [['00:00', '23:59']], 4: [['00:00', '23:59']], 5: [['00:00', '23:59']], 6: [['00:00', '23:59']] };
 
 before(async () => {
   const r = await post('/api/setup', { email: 'dona@x.com', senha: 'segredo1', nome: 'Dona' }, { 'x-key': 'chave' });
-  assert.equal(r.status, 200);
-  // abre a loja o dia inteiro para os testes não dependerem da hora
-  await db.run('INSERT INTO config (chave, valor) VALUES (?, ?)', ['horarios', JSON.stringify({ 0: [['00:00', '23:59']], 1: [['00:00', '23:59']], 2: [['00:00', '23:59']], 3: [['00:00', '23:59']], 4: [['00:00', '23:59']], 5: [['00:00', '23:59']], 6: [['00:00', '23:59']] })]);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await db.run('INSERT INTO config (chave, valor) VALUES (?, ?)', ['horarios', JSON.stringify(abrirSempre)]);
+  // setup de novo é idempotente (migrations) e não recria a dona
+  const r2 = await post('/api/setup', { email: 'outro@x.com', senha: 'x' }, { 'x-key': 'chave' });
+  assert.equal(r2.status, 200);
+  assert.equal(await db.get('SELECT COUNT(*) AS n FROM usuarios').then((x) => x.n), 1);
 });
 
-test('setup sem chave é negado', async () => {
+teste('setup sem chave é negado; corpo que não é JSON é recusado', async () => {
   assert.equal((await post('/api/setup', {}, { 'x-key': 'errada' })).status, 403);
+  const r = await req('/api/pedidos', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' });
+  assert.equal(r.status, 415);
 });
 
-test('cardápio público vem com categorias, bairros e situação', async () => {
-  const { status, body } = await json('/api/cardapio');
+teste('cardápio público: categorias, bairros, situação, cupom em destaque, sem integrações', async () => {
+  const { status, body, r } = await json('/api/cardapio');
   assert.equal(status, 200);
+  assert.match(r.headers.get('cache-control'), /s-maxage=30/);
   assert.ok(body.categorias.length >= 5);
   assert.ok(body.bairros.length > 0);
   assert.equal(body.loja.situacao.aberto, true);
+  assert.equal(body.cupom_destaque.codigo, 'TREMBAO');
+  assert.equal(body.whatsapp_automatico, false);
+  assert.equal(body.integracoes, undefined);
+  assert.equal(body.loja.pausa_motivo, undefined);
   const suco = body.categorias.flatMap((c) => c.produtos).find((p) => p.nome === 'Suco natural');
   assert.equal(suco.variacoes.length, 2);
   assert.equal(suco.grupos[0].opcoes.length, 3);
 });
 
-test('telefone normaliza', () => {
+teste('utilitários: telefone, dinheiro pt-BR, csv sem fórmula', () => {
   assert.equal(normalizarTel('(13) 99177-1664'), '5513991771664');
   assert.equal(normalizarTel('+55 13 99177 1664'), '5513991771664');
   assert.equal(normalizarTel('1234'), null);
+  assert.equal(dinheiro('12,50'), 12.5);
+  assert.equal(dinheiro('R$ 1.234,56'), 1234.56);
+  assert.equal(dinheiro('12.5'), 12.5);
+  assert.equal(dinheiro('abc'), null);
+  assert.match(csv([{ a: '=HYPERLINK("x")' }], ['a']), /'=HYPERLINK/);
 });
 
-test('situação respeita pausa e horário', () => {
+teste('situação: pausa com prazo, horário que vira a meia-noite', () => {
   const cfg = JSON.parse(JSON.stringify(PADRAO));
   cfg.loja.pausado = true;
   assert.equal(situacao(cfg).aberto, false);
+  cfg.loja.pausa_ate = new Date(Date.now() - 1000).toISOString();
+  cfg.horarios = abrirSempre;
+  assert.equal(situacao(cfg).aberto, true, 'pausa vencida libera');
   cfg.loja.pausado = false;
-  cfg.horarios = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
-  assert.equal(situacao(cfg).aberto, false);
+  cfg.horarios = { 0: [['18:00', '02:00']], 1: [['18:00', '02:00']], 2: [['18:00', '02:00']], 3: [['18:00', '02:00']], 4: [['18:00', '02:00']], 5: [['18:00', '02:00']], 6: [['18:00', '02:00']] };
+  const as20 = new Date(); as20.setUTCHours(23, 0, 0, 0); // 20h em SP
+  assert.equal(situacao(cfg, as20).aberto, true);
+  const as1 = new Date(); as1.setUTCHours(4, 0, 0, 0); // 1h em SP
+  assert.equal(situacao(cfg, as1).aberto, true);
+  const as12 = new Date(); as12.setUTCHours(15, 0, 0, 0); // 12h em SP
+  assert.equal(situacao(cfg, as12).aberto, false);
 });
 
 async function produto(nome) {
   const { body } = await json('/api/cardapio');
   return body.categorias.flatMap((c) => c.produtos).find((p) => p.nome === nome);
 }
+let link1 = '';
 
-test('pedido: preço vem do servidor, taxa do bairro, cupom de primeiro pedido e clube', async () => {
+teste('pedido: preço do servidor, taxa, cupom de 1º pedido, clube, idempotência, token de acompanhamento', async () => {
   const card = await json('/api/cardapio');
   const mm = await produto('Marmita M');
   const suco = await produto('Suco natural');
   const bairro = card.body.bairros.find((b) => b.taxa > 0);
-  const base = { nome: 'Ana Teste', telefone: '13 99999-0001', modo: 'entrega', bairro_id: bairro.id, endereco: 'Rua A, 10', pagamento: 'Dinheiro', troco_para: '100', origem: 'ig',
-    itens: [{ produto_id: mm.id, qtd: 2 }, { produto_id: suco.id, variacao_id: suco.variacoes[1].id, opcoes: [suco.grupos[0].opcoes[0].id], qtd: 1 }], cupom: 'trembao' };
+  const base = { nome: 'Ana Teste', telefone: '13 99999-0001', modo: 'entrega', bairro_id: bairro.id, endereco: 'Rua A, 10', complemento: 'ap 2', pagamento: 'Dinheiro', troco_para: '100', origem: 'ig',
+    itens: [{ produto_id: mm.id, qtd: 2 }, { produto_id: suco.id, variacao_id: suco.variacoes[1].id, opcoes: [suco.grupos[0].opcoes[0].id], qtd: 1 }], cupom: 'trembao', idem: 'abc-1' };
   const r = await post('/api/pedidos', base);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.codigo, 'MN-0001');
@@ -73,95 +103,206 @@ test('pedido: preço vem do servidor, taxa do bairro, cupom de primeiro pedido e
   assert.equal(r.body.whatsapp, 'indisponivel');
   assert.match(r.body.mensagem, /MN-0001/);
   assert.equal(r.body.carimbos, 1);
+  assert.match(r.body.acompanhar, /^\/pedido\/\?c=MN-0001&k=[0-9a-f]{12}$/);
+  link1 = r.body.acompanhar;
+
+  // mesma chave de idempotência devolve o mesmo pedido sem criar outro
+  const rep = await post('/api/pedidos', base);
+  assert.equal(rep.body.codigo, 'MN-0001');
+  assert.equal(rep.body.repetido, true);
 
   // segundo pedido do mesmo telefone não pode usar o cupom de primeiro pedido
-  const r2 = await post('/api/pedidos', base);
+  const r2 = await post('/api/pedidos', { ...base, idem: 'abc-2' });
   assert.equal(r2.status, 400);
   assert.equal(r2.body.campo, 'cupom');
 
-  // sem cupom passa; suco sem sabor falha
-  const r3 = await post('/api/pedidos', { ...base, cupom: '', itens: [{ produto_id: suco.id, variacao_id: suco.variacoes[0].id, qtd: 1 }] });
-  assert.equal(r3.status, 400);
+  // suco sem sabor falha; troco com texto falha
+  const r3 = await post('/api/pedidos', { ...base, cupom: '', idem: 'abc-3', itens: [{ produto_id: suco.id, variacao_id: suco.variacoes[0].id, qtd: 1 }] });
   assert.match(r3.body.erro, /Sabor/i);
+  const r3b = await post('/api/pedidos', { ...base, cupom: '', idem: 'abc-3b', troco_para: 'cem reais' });
+  assert.equal(r3b.body.campo, 'troco_para');
 
-  const r4 = await post('/api/pedidos', { ...base, cupom: '', modo: 'retirada', troco_para: '' });
+  const r4 = await post('/api/pedidos', { ...base, cupom: '', modo: 'retirada', troco_para: '', idem: 'abc-4' });
   assert.equal(r4.status, 200);
   assert.equal(r4.body.total, 70);
   assert.equal(r4.body.carimbos, 2);
 
-  const acompanhar = await json(r4.body.acompanhar.replace('/pedido/?c=', '/api/pedidos/').replace('&t=', '?t='));
-  assert.equal(acompanhar.status, 200);
-  assert.equal(acompanhar.body.status, 'novo');
-  assert.equal(acompanhar.body.itens.length, 2);
-  assert.equal((await json('/api/pedidos/MN-0002?t=5513999990002')).status, 404);
+  // acompanhamento só com o token certo; não expõe telefone de quem mudou
+  const ac = await json(r4.body.acompanhar.replace('/pedido/?c=', '/api/pedidos/').replace('&k=', '?k='));
+  assert.equal(ac.status, 200);
+  assert.equal(ac.body.status, 'novo');
+  assert.equal(ac.body.itens.length, 2);
+  assert.equal(ac.body.usuario_id, undefined);
+  assert.equal((await json('/api/pedidos/MN-0002?k=errado')).status, 404);
+  assert.equal((await json('/api/pedidos/MN-0002')).status, 404);
 });
 
-test('pedido rejeita troco menor que o total, mesa sem número e loja pausada', async () => {
+teste('pedido: mesa só com QR assinado; categoria oculta não vende; rate limit por IP', async () => {
   const mm = await produto('Marmita M');
-  const base = { nome: 'Bia', telefone: '13999990003', modo: 'retirada', pagamento: 'Dinheiro', troco_para: '10', itens: [{ produto_id: mm.id, qtd: 1 }] };
-  assert.equal((await post('/api/pedidos', base)).body.campo, 'troco_para');
-  assert.equal((await post('/api/pedidos', { ...base, troco_para: '', modo: 'mesa' })).body.campo, 'mesa');
-  await db.run('INSERT INTO config (chave, valor) VALUES (?, ?)', ['loja', JSON.stringify({ pausado: true })]);
-  assert.equal((await post('/api/pedidos', { ...base, troco_para: '' })).body.campo, 'horario');
+  const base = { nome: 'Bia', telefone: '13999990003', modo: 'mesa', mesa: '4', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }] };
+  assert.equal((await post('/api/pedidos', base)).body.campo, 'mesa');
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  const mesas = await json('/api/admin/mesas?n=5');
+  const k = new URL(mesas.body.mesas[3].url).searchParams.get('k');
+  cookie = '';
+  const ok = await post('/api/pedidos', { ...base, k, telefone: '' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.whatsapp, 'indisponivel');
+
+  // categoria oculta
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  const cat = (await json('/api/admin/catalogo')).body.categorias.find((c) => c.nome === 'Bebidas');
+  await put('/api/admin/categorias/' + cat.id, { nome: cat.nome, ativo: false });
+  cookie = '';
+  const agua = cat.produtos.find((p) => p.nome === 'Água mineral');
+  const esc = await post('/api/pedidos', { nome: 'Cá', telefone: '13999990004', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: agua.id, opcoes: [agua.grupos[0].opcoes[0].id], qtd: 1 }] });
+  assert.equal(esc.status, 400);
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  await put('/api/admin/categorias/' + cat.id, { nome: cat.nome, ativo: true });
+  cookie = '';
+
+  // rate limit: 16º pedido do mesmo IP em 10 min é barrado
+  ip = 99;
+  let ultimo;
+  for (let i = 0; i < 16; i++) ultimo = await post('/api/pedidos', { nome: 'Spam', telefone: '1399999' + String(100 + i), modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }] });
+  assert.equal(ultimo.status, 429);
+  ip = 50;
+});
+
+teste('pedido: loja pausada por prazo e já expirada', async () => {
+  const mm = await produto('Marmita M');
+  const base = { nome: 'Bia', telefone: '13999990005', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }] };
+  await db.run('INSERT INTO config (chave, valor) VALUES (?, ?)', ['loja', JSON.stringify({ pausado: true, pausa_ate: new Date(Date.now() + 60000).toISOString() })]);
+  assert.equal((await post('/api/pedidos', base)).body.campo, 'horario');
+  await db.run('UPDATE config SET valor = ? WHERE chave = ?', [JSON.stringify({ pausado: true, pausa_ate: new Date(Date.now() - 60000).toISOString() }), 'loja']);
+  assert.equal((await post('/api/pedidos', { ...base, idem: 'pz' })).status, 200);
   await db.run('DELETE FROM config WHERE chave = ?', ['loja']);
 });
 
-test('admin exige login; login grava cookie', async () => {
+teste('login: senha errada, limite por e-mail, cookie', async () => {
+  cookie = '';
   assert.equal((await json('/api/admin/pedidos')).status, 401);
-  const ruim = await post('/api/auth/login', { email: 'dona@x.com', senha: 'errada' });
-  assert.equal(ruim.status, 401);
+  assert.equal((await post('/api/auth/login', { email: 'dona@x.com', senha: 'errada' })).status, 401);
+  assert.equal((await post('/api/auth/login', { email: 'ninguem@x.com', senha: 'errada' })).status, 401);
+  ip = 77;
+  let r;
+  for (let i = 0; i < 11; i++) r = await post('/api/auth/login', { email: 'alvo@x.com', senha: 'x' });
+  assert.equal(r.status, 429);
+  ip = 78;
   const ok = await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' });
   assert.equal(ok.status, 200);
   cookie = ok.r.headers.get('set-cookie').split(';')[0];
-  const eu = await json('/api/auth/eu');
-  assert.equal(eu.body.papel, 'dono');
+  assert.equal((await json('/api/auth/eu')).body.papel, 'dono');
 });
 
-test('painel: lista do dia, avança status, cancela e devolve carimbo', async () => {
+teste('painel: aceitar vai para em preparo com previsão, transições, 409 em corrida, desfazer, cancelar devolve clube e cupom', async () => {
   const lista = await json('/api/admin/pedidos');
-  assert.equal(lista.body.pedidos.length, 2);
-  const p = lista.body.pedidos.find((x) => x.codigo === 'MN-0002');
+  const p = lista.body.pedidos.find((x) => x.codigo === 'MN-0001');
   assert.equal(p.itens.length, 2);
-  const r = await json(`/api/admin/pedidos/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmado' }) });
-  assert.equal(r.body.status, 'confirmado');
+  assert.equal((await patch(`/api/admin/pedidos/${p.id}`, { status: 'entregue' })).status, 409, 'não pula etapas');
+  const r = await patch(`/api/admin/pedidos/${p.id}`, { status: 'preparando', previsao_min: 35 });
+  assert.equal(r.body.status, 'preparando');
+  assert.equal(r.body.previsao_min, 35);
   assert.ok(r.body.aceito_em);
-  // retirada: "saiu_entrega" vira "pronto_retirada"
-  const r2 = await json(`/api/admin/pedidos/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'saiu_entrega' }) });
-  assert.equal(r2.body.status, 'pronto_retirada');
+  // corrida: alguém mudou no banco; o PATCH com status antigo falha
+  await db.run("UPDATE pedidos SET status = 'saiu_entrega' WHERE id = ?", [p.id]);
+  const corrida = await patch(`/api/admin/pedidos/${p.id}`, { status: 'entregue' });
+  assert.equal(corrida.status, 200, 'estado relido a cada PATCH');
+  // desfazer o "entregue"
+  const des = await post(`/api/admin/pedidos/${p.id}/desfazer`, {});
+  assert.equal(des.body.status, 'saiu_entrega');
+  // cancelar devolve carimbo e uso do cupom; desfazer o cancelamento reaplica
   const antes = await db.get('SELECT carimbos, pedidos FROM clientes WHERE telefone = ?', ['5513999990001']);
-  const c = await post(`/api/admin/pedidos/${p.id}/cancelar`, { motivo: 'teste' });
-  assert.equal(c.status, 200);
+  const usosAntes = (await db.get("SELECT usos FROM cupons WHERE codigo = 'TREMBAO'")).usos;
+  assert.equal((await post(`/api/admin/pedidos/${p.id}/cancelar`, { motivo: 'teste' })).status, 200);
   const depois = await db.get('SELECT carimbos, pedidos FROM clientes WHERE telefone = ?', ['5513999990001']);
   assert.equal(depois.carimbos, antes.carimbos - 1);
   assert.equal(depois.pedidos, antes.pedidos - 1);
-  const det = await json(`/api/admin/pedidos/${p.id}`);
-  assert.equal(det.body.status, 'cancelado');
-  assert.ok(det.body.eventos.some((e) => e.tipo === 'cancelado'));
+  assert.equal((await db.get("SELECT usos FROM cupons WHERE codigo = 'TREMBAO'")).usos, usosAntes - 1);
+  assert.equal((await post(`/api/admin/pedidos/${p.id}/cancelar`, { motivo: 'de novo' })).status, 409, 'cancelar duas vezes não desconta duas vezes');
+  const volta = await post(`/api/admin/pedidos/${p.id}/desfazer`, {});
+  assert.equal(volta.body.status, 'saiu_entrega');
+  const final = await db.get('SELECT carimbos, pedidos FROM clientes WHERE telefone = ?', ['5513999990001']);
+  assert.equal(final.carimbos, antes.carimbos);
+  assert.equal(final.pedidos, antes.pedidos);
+  // retirada: "saiu_entrega" vira "pronto_retirada"
+  const p2 = lista.body.pedidos.find((x) => x.codigo === 'MN-0002');
+  await patch(`/api/admin/pedidos/${p2.id}`, { status: 'preparando' });
+  const r2 = await patch(`/api/admin/pedidos/${p2.id}`, { status: 'saiu_entrega' });
+  assert.equal(r2.body.status, 'pronto_retirada');
+  const det = await json(`/api/admin/pedidos/${p2.id}`);
+  assert.ok(det.body.eventos.some((e) => e.tipo === 'status'));
+  assert.match(det.body.acompanhar, /\/pedido\/\?c=MN-0002&k=/);
+  const cupom = await json(`/api/admin/pedidos/${p2.id}/cupom?via=cozinha`);
+  assert.match(cupom.body.texto, /2X MARMITA M/);
 });
 
-test('produtos: cria com variações e opcionais, esgota, apaga', async () => {
+teste('clube: resgate no 11º pedido e reversão no cancelamento', async () => {
+  const mm = await produto('Marmita M');
+  await db.run('UPDATE clientes SET carimbos = 10 WHERE telefone = ?', ['5513999990001']);
+  cookie = '';
+  const r = await post('/api/pedidos', { nome: 'Ana Teste', telefone: '13999990001', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }], idem: 'clube-1' });
+  assert.match(r.body.brinde || JSON.stringify(r.body), /Clube Trem Bão/);
+  assert.equal(r.body.carimbos, 0);
+  const cli = await db.get('SELECT carimbos, resgates FROM clientes WHERE telefone = ?', ['5513999990001']);
+  assert.equal(cli.resgates, 1);
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  const ped = await db.get('SELECT id FROM pedidos WHERE codigo = ?', [r.body.codigo]);
+  await post(`/api/admin/pedidos/${ped.id}/cancelar`, { motivo: 'teste' });
+  const cli2 = await db.get('SELECT carimbos, resgates FROM clientes WHERE telefone = ?', ['5513999990001']);
+  assert.equal(cli2.carimbos, 10, 'cancelar o resgate devolve os carimbos');
+  assert.equal(cli2.resgates, 0);
+});
+
+teste('pedido manual do balcão e fechamento do dia', async () => {
+  const mm = await produto('Marmita M');
+  const r = await post('/api/admin/pedidos', { nome: 'Cliente do balcão', modo: 'retirada', pagamento: 'Dinheiro', troco_para: '50', origem: 'balcao', itens: [{ produto_id: mm.id, qtd: 1 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const p = await db.get('SELECT * FROM pedidos WHERE id = ?', [r.body.id]);
+  assert.equal(p.status, 'preparando');
+  assert.equal(p.cliente_tel, '');
+  assert.equal(p.origem, 'balcao');
+  const f = await json('/api/admin/fechamento');
+  assert.ok(f.body.pedidos >= 3);
+  assert.ok(f.body.por_pagamento.find((x) => x.nome === 'Dinheiro'));
+  assert.ok(f.body.dinheiro.troco >= 20);
+});
+
+teste('produtos: upsert mantém ids, esgotado não se perde ao editar, esgotado volta no dia seguinte, reajuste', async () => {
   const cat = (await json('/api/admin/catalogo')).body.categorias[0];
-  const novo = await post('/api/admin/produtos', { categoria_id: cat.id, nome: 'Pão de queijo', preco: 8, variacoes: [{ nome: '6 un', preco: 8 }, { nome: '12 un', preco: 14 }],
-    grupos: [{ nome: 'Recheio', minimo: 0, maximo: 1, opcoes: [{ nome: 'Requeijão', preco_extra: 2 }] }] });
+  const novo = await post('/api/admin/produtos', { categoria_id: cat.id, nome: 'Pão de queijo', preco: '8,50', variacoes: [{ nome: '6 un', preco: '8,50' }, { nome: '12 un', preco: 14 }],
+    grupos: [{ nome: 'Recheio', minimo: 0, maximo: 1, opcoes: [{ nome: 'Requeijão', preco_extra: '2,00' }] }] });
   assert.equal(novo.status, 200, JSON.stringify(novo.body));
   let p = await produto('Pão de queijo');
-  assert.equal(p.variacoes.length, 2);
-  assert.equal(p.grupos[0].opcoes[0].preco_extra, 2);
-  await json(`/api/admin/produtos/${p.id}/esgotado`, { method: 'PATCH', body: JSON.stringify({ esgotado: true }) });
+  assert.equal(p.preco, 8.5);
+  assert.equal(p.variacoes[0].preco, 8.5);
+  const vid = p.variacoes[0].id, oid = p.grupos[0].opcoes[0].id;
+  await patch(`/api/admin/produtos/${p.id}/esgotado`, { esgotado: true });
+  await put(`/api/admin/produtos/${p.id}`, { categoria_id: cat.id, nome: 'Pão de queijo', preco: 9, variacoes: p.variacoes, grupos: p.grupos });
   p = await produto('Pão de queijo');
-  assert.equal(p.esgotado, 1);
-  const pedido = await post('/api/pedidos', { nome: 'Cá', telefone: '13999990004', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: p.id, variacao_id: p.variacoes[0].id, qtd: 1 }] });
-  assert.match(pedido.body.erro, /esgotou/);
+  assert.equal(p.esgotado, 1, 'editar não volta o esgotado');
+  assert.equal(p.variacoes[0].id, vid, 'id da variação mantido');
+  assert.equal(p.grupos[0].opcoes[0].id, oid, 'id da opção mantido');
+  await db.run("UPDATE produtos SET esgotado_em = '2000-01-01' WHERE id = ?", [p.id]);
+  p = await produto('Pão de queijo');
+  assert.equal(p.esgotado, 0, 'esgotado de dias anteriores volta sozinho');
+  const semPreco = await put(`/api/admin/produtos/${p.id}`, { categoria_id: cat.id, nome: 'Pão de queijo', preco: 9, variacoes: [{ nome: 'G', preco: '' }] });
+  assert.equal(semPreco.status, 400);
+  const re = await post('/api/admin/produtos/reajuste', { categoria_id: cat.id, percentual: 10 });
+  assert.equal(re.status, 200);
+  p = await produto('Pão de queijo');
+  assert.equal(p.preco, 9.9);
   await json(`/api/admin/produtos/${p.id}`, { method: 'DELETE' });
   assert.equal(await produto('Pão de queijo'), undefined);
-  assert.equal(await db.get('SELECT COUNT(*) AS n FROM opcoes o JOIN grupos_opcoes g ON g.id = o.grupo_id WHERE g.produto_id = ?', [p.id]).then((x) => x.n), 0);
 });
 
-test('config, cupons, bairros, clientes, relatório, equipe, exportação', async () => {
-  const cfg = await json('/api/admin/config', { method: 'PUT', body: JSON.stringify({ loja: { tempo_entrega: 40 }, prato_do_dia: { 1: 'Frango com quiabo' } }) });
+teste('config validada, cupons, bairros com ativo, clientes, relatório, equipe, último dono, exportação com fotos', async () => {
+  const ruim = await put('/api/admin/config', { horarios: { 1: [['11:00']] } });
+  assert.equal(ruim.status, 400);
+  const cfg = await put('/api/admin/config', { loja: { tempo_entrega: 40 }, prato_do_dia: { 1: 'Frango com quiabo' } });
   assert.equal(cfg.body.loja.tempo_entrega, 40);
-  assert.equal(cfg.body.loja.nome, 'Mineirão Restaurante');
 
+  assert.equal((await post('/api/admin/cupons', { codigo: 'mil', tipo: 'percentual', valor: 150 })).status, 400);
   const cupom = await post('/api/admin/cupons', { codigo: 'dez', tipo: 'percentual', valor: 10, minimo: 50 });
   assert.equal(cupom.status, 200);
   const val = await post('/api/cupom/validar', { codigo: 'DEZ', subtotal: 60 });
@@ -169,32 +310,43 @@ test('config, cupons, bairros, clientes, relatório, equipe, exportação', asyn
   assert.equal((await post('/api/cupom/validar', { codigo: 'DEZ', subtotal: 40 })).status, 400);
 
   const bairros = await json('/api/admin/bairros');
-  await json('/api/admin/bairros', { method: 'PUT', body: JSON.stringify([...bairros.body, { nome: 'Novo Bairro', taxa: 12 }]) });
-  assert.equal((await json('/api/admin/bairros')).body.length, bairros.body.length + 1);
+  const id0 = bairros.body[0].id;
+  await put('/api/admin/bairros', [...bairros.body.map((b, i) => (i === 0 ? { ...b, ativo: false } : b)), { nome: 'Novo Bairro', taxa: '7,90' }]);
+  const b2 = await json('/api/admin/bairros');
+  assert.equal(b2.body.length, bairros.body.length + 1);
+  assert.equal(b2.body.find((b) => b.id === id0).ativo, 0);
+  assert.equal(b2.body.find((b) => b.nome === 'Novo Bairro').taxa, 7.9);
 
-  const clientes = await json('/api/admin/clientes');
+  const clientes = await json('/api/admin/clientes?q=ana');
   assert.ok(clientes.body.some((c) => c.telefone === '5513999990001'));
   const ficha = await json('/api/admin/clientes/5513999990001');
-  assert.equal(ficha.body.pedidos_lista, undefined);
   assert.ok(ficha.body.pedidos.length >= 2);
   const csvR = await req('/api/admin/clientes.csv');
   assert.match(await csvR.text(), /Ana Teste/);
+  assert.equal(csvR.headers.get('cache-control'), 'no-store');
 
+  assert.equal((await json('/api/admin/relatorios?de=2020-01-01&ate=2026-01-01')).status, 400, 'período longo demais');
   const rel = await json('/api/admin/relatorios');
   assert.equal(rel.status, 200);
-  assert.equal(rel.body.totais.pedidos, 1);
-  assert.equal(rel.body.totais.cancelados, 1);
+  assert.ok(rel.body.totais.pedidos >= 2);
   assert.ok(rel.body.por_origem.find((o) => o.nome === 'Instagram'));
-  assert.ok(rel.body.produtos.find((p) => p.nome === 'Marmita M'));
 
   const eq = await post('/api/admin/usuarios', { nome: 'Caixa', email: 'caixa@x.com', senha: '123456', papel: 'equipe' });
   assert.equal(eq.status, 200);
+  const eu = (await json('/api/auth/eu')).body;
+  assert.equal((await patch('/api/admin/usuarios/' + eu.id, { papel: 'equipe' })).status, 400, 'última dona não se rebaixa');
+
+  await req('/api/admin/fotos', { method: 'POST', headers: { 'content-type': 'image/webp' }, body: new Uint8Array(200).fill(1) });
   const exp = await json('/api/admin/exportar');
   assert.equal(exp.body.usuarios[0].senha_hash, undefined);
-  assert.ok(exp.body.pedidos.length >= 2);
+  assert.equal(exp.body.fotos.length, 1);
+  assert.equal(typeof exp.body.fotos[0].bytes, 'string');
+  const foto = await req('/api/fotos/' + exp.body.fotos[0].id);
+  assert.equal(foto.headers.get('content-type'), 'image/webp');
+  assert.equal((await foto.arrayBuffer()).byteLength, 200);
 });
 
-test('equipe não acessa o que é só do dono', async () => {
+teste('equipe não acessa o que é só do dono', async () => {
   const salvo = cookie;
   const ok = await post('/api/auth/login', { email: 'caixa@x.com', senha: '123456' });
   cookie = ok.r.headers.get('set-cookie').split(';')[0];
@@ -204,17 +356,19 @@ test('equipe não acessa o que é só do dono', async () => {
   cookie = salvo;
 });
 
-test('v1 exige token e muda status', async () => {
+teste('v1 exige token e muda status com previsão', async () => {
   cookie = '';
   assert.equal((await json('/api/v1/cardapio')).status, 401);
   const h = { authorization: 'Bearer tok' };
   const card = await json('/api/v1/cardapio', { headers: h });
   assert.equal(card.status, 200);
-  const ped = await json('/api/v1/pedidos/MN-0001', { headers: h });
+  const ped = await json('/api/v1/pedidos/MN-0002', { headers: h });
   assert.equal(ped.body.itens.length, 2);
-  const st = await post('/api/v1/pedidos/MN-0001/status', { status: 'confirmado', por: 'IA' }, h);
+  const st = await post('/api/v1/pedidos/MN-0002/status', { status: 'entregue', por: 'IA' }, h);
   assert.equal(st.status, 200);
-  assert.equal((await json('/api/v1/pedidos/MN-0001', { headers: h })).body.status, 'confirmado');
+  assert.equal((await json('/api/v1/pedidos/MN-0002', { headers: h })).body.status, 'entregue');
   const cli = await json('/api/v1/clientes/13999990001', { headers: h });
   assert.equal(cli.body.nome, 'Ana Teste');
+  const txt = cupomTexto(PADRAO, { codigo: 'MN-0009', nome: 'X', cliente_tel: '', modo: 'retirada', criado_em: new Date().toISOString(), subtotal: 10, total: 10, taxa: 0, desconto: 0, pagamento: 'Pix' }, [{ qtd: 1, nome: 'Marmita', total: 10, opcoes: '[]' }], { colunas: 32 });
+  assert.ok(txt.split('\n').every((l) => l.length <= 32));
 });

@@ -7,6 +7,7 @@
 <title>Seu pedido · Mineirão</title>
 <meta name="theme-color" content="#12332A">
 <link rel="icon" href="../assets/logo/favicon.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="../assets/ds.css">
 <style>
 *{box-sizing:border-box;margin:0}
@@ -18,66 +19,97 @@ header .br{width:80px;flex:none}
 header h1{font:400 1.5rem/1.05 var(--f-display)}
 header .cod{font:700 .85rem var(--f-marca);letter-spacing:.12em;color:var(--ouro)}
 .card{background:#fff;border-radius:var(--r-l);padding:20px;margin-top:18px}
-.passos{list-style:none;padding:0;display:grid;gap:0}
-.passos li{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;padding:8px 0;position:relative;opacity:.45}
+.passos{list-style:none;padding:0}
+.passos li{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;padding:8px 0;position:relative;opacity:.55}
 .passos li.ok,.passos li.atual{opacity:1}
 .passos li i{width:28px;height:28px;border-radius:50%;border:2px solid var(--pano-2);display:grid;place-items:center;font-style:normal;font-size:.8rem;background:#fff;z-index:1}
 .passos li.ok i{background:var(--selo);border-color:var(--selo);color:#fff}
 .passos li.atual i{background:var(--brasa);border-color:var(--brasa);color:#fff;animation:pulsa 1.4s infinite}
 @keyframes pulsa{0%,100%{box-shadow:0 0 0 0 rgba(198,43,58,.4)}50%{box-shadow:0 0 0 8px rgba(198,43,58,0)}}
+@media (prefers-reduced-motion:reduce){.passos li.atual i{animation:none}}
 .passos li:not(:last-child)::before{content:'';position:absolute;left:13px;top:36px;bottom:-8px;width:2px;background:var(--pano-2)}
-.passos b{display:block}.passos small{opacity:.7}
+.passos b{display:block}.passos small{opacity:.8}
 .cancel{background:var(--brasa);color:#fff;border-radius:var(--r-m);padding:14px 16px;margin-top:14px;font-weight:600}
+.prev{background:var(--pano);border-radius:var(--r-m);padding:12px 14px;margin-top:10px;font-size:.92rem}
+.prev b{font-size:1.2rem;display:block}
 .itens{list-style:none;padding:0}
 .itens li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1.5px dashed rgba(138,90,53,.22);font-size:.92rem}
-.itens small{display:block;opacity:.7}
+.itens small{display:block;opacity:.8}
 .tot{display:flex;justify-content:space-between;font-weight:800;font-size:1.05rem;padding-top:10px}
 .info{font-size:.9rem;display:grid;gap:6px;margin-top:10px}
-.info span{opacity:.65}
-.btn{width:100%;margin-top:16px;justify-content:center}
+.info span{opacity:.75}
+.btn{width:100%;margin-top:14px;justify-content:center;min-height:50px}
 h2{font:400 1.2rem var(--f-display);margin-bottom:10px}
-.erro{text-align:center;padding:40px 0;opacity:.8}
+.erro{text-align:center;padding:40px 0;opacity:.85}
+.rede{background:var(--milho);color:var(--ferro);font-weight:700;font-size:.82rem;text-align:center;padding:8px}
+.atual-em{font-size:.75rem;opacity:.7;text-align:center;margin-top:10px}
+.pixbox{background:var(--pano);border-radius:14px;padding:10px 12px;margin-top:10px;display:flex;gap:8px;align-items:center;font-size:.9rem}
+.pixbox code{flex:1;word-break:break-all}.pixbox button{border:0;border-radius:10px;background:var(--mata);color:var(--pano);font-weight:700;padding:.6em .9em;font:inherit;min-height:40px}
 </style>
 </head>
 <body>
 <header><div class="grao" style="opacity:.12"></div><div class="wrap"><a href="../cardapio/" class="br" data-brasao aria-label="Cardápio"></a><div><div class="cod" id="cod">&nbsp;</div><h1 id="titulo">Seu pedido</h1></div></div><div class="xadrez" style="height:10px"></div></header>
-<main class="wrap" id="main"><p class="erro">Carregando…</p></main>
-<script src="../assets/logo/brasao.js?v=3"></script>
+<div class="rede" id="rede" hidden>Sem conexão. Tentando de novo…</div>
+<main class="wrap" id="main" aria-live="polite"><p class="erro">Carregando…</p></main>
+<script src="../assets/logo/brasao.js?v=3" defer></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const q = new URLSearchParams(location.search);
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+let ultimo = null, timer = null, statusAnterior = null;
 
 async function carregar() {
-  const r = await fetch(`../api/pedidos/${encodeURIComponent(q.get('c') || '')}?t=${encodeURIComponent(q.get('t') || '')}`, { cache: 'no-store' });
-  if (!r.ok) { $('#main').innerHTML = '<p class="erro">Pedido não encontrado. Confere o link que veio na confirmação.</p>'; return; }
-  const p = await r.json();
+  clearTimeout(timer);
+  let p;
+  try {
+    const r = await fetch(`../api/pedidos/${encodeURIComponent(q.get('c') || '')}?k=${encodeURIComponent(q.get('k') || '')}`, { cache: 'no-store' });
+    if (r.status === 404) { $('#main').innerHTML = '<p class="erro">Pedido não encontrado. Confere o link que veio na confirmação.</p>'; return; }
+    if (!r.ok) throw new Error('http');
+    p = await r.json(); ultimo = p; $('#rede').hidden = true;
+  } catch {
+    $('#rede').hidden = false;
+    if (ultimo) p = ultimo; else { timer = setTimeout(carregar, 5000); return; }
+  }
+  desenhar(p);
+  const ativo = !['entregue', 'cancelado'].includes(p.status);
+  if (ativo) timer = setTimeout(carregar, document.hidden ? 60000 : 15000);
+}
+function desenhar(p) {
   $('#cod').textContent = p.codigo;
-  $('#titulo').textContent = `Oi, ${esc(p.nome.split(' ')[0])}!`;
-  const entrega = p.modo === 'entrega';
-  const passos = [['novo', 'Pedido recebido', 'Chegou na cozinha'], ['confirmado', 'Confirmado', 'O restaurante aceitou'], ['preparando', 'Em preparo', 'Tá no fogão'],
-    [entrega ? 'saiu_entrega' : 'pronto_retirada', entrega ? 'Saiu para entrega' : 'Pronto pra retirar', entrega ? 'A caminho' : 'Te esperando no balcão'], ['entregue', 'Concluído', 'Bom apetite!']];
+  $('#titulo').textContent = `Oi, ${p.nome.split(' ')[0]}!`;
+  const entrega = p.modo === 'entrega', mesa = p.modo === 'mesa';
+  const passos = [['novo', 'Pedido recebido', 'Chegou na cozinha'], ['preparando', 'Em preparo', 'A cozinha aceitou e tá no fogão'],
+    [entrega ? 'saiu_entrega' : mesa ? 'servido' : 'pronto_retirada', entrega ? 'Saiu para entrega' : mesa ? 'Indo pra sua mesa' : 'Pronto pra retirar', entrega ? 'A caminho' : mesa ? 'Já já chega' : 'Te esperando no balcão'], ['entregue', 'Concluído', 'Bom apetite!']];
   const ordem = passos.map((x) => x[0]);
-  const idx = p.status === 'cancelado' ? -1 : ordem.indexOf(p.status);
-  const quando = {}; for (const e of p.eventos) { try { const d = JSON.parse(e.dados || '{}'); if (e.tipo === 'criado') quando.novo = e.criado_em; else if (d.para) quando[d.para] = e.criado_em; } catch {} }
+  const st = p.status === 'confirmado' ? 'preparando' : p.status;
+  const idx = p.status === 'cancelado' ? -1 : ordem.indexOf(st);
+  const quando = {}; for (const e of p.eventos) { if (e.tipo === 'criado') quando.novo = e.criado_em; else if (e.para) quando[e.para === 'confirmado' ? 'preparando' : e.para] = e.criado_em; }
+  const base = quando.preparando || quando.novo || p.criado_em;
+  const previsto = idx >= 0 && idx < 3 ? new Date(Date.parse(base) + p.loja.tempo * 60000) : null;
+  if (statusAnterior && statusAnterior !== p.status) { try { navigator.vibrate?.(60); } catch {} }
+  statusAnterior = p.status;
   $('#main').innerHTML = `<div class="card"><h2>Acompanhamento</h2>
     ${p.status === 'cancelado' ? `<div class="cancel">Pedido cancelado${p.cancelado_motivo ? ': ' + esc(p.cancelado_motivo) : ''}. Chama a gente no WhatsApp que resolvemos.</div>` : ''}
     <ol class="passos">${passos.map(([s, t, d], i) => `<li class="${i < idx ? 'ok' : i === idx ? 'atual' : ''}"><i>${i < idx ? '✓' : i + 1}</i><div><b>${t}</b><small>${quando[s] ? hora(quando[s]) + ' · ' : ''}${d}</small></div></li>`).join('')}</ol>
-    ${idx >= 0 && idx < 3 ? `<p style="margin-top:10px;font-size:.9rem">Previsão: cerca de <b>${p.loja.tempo} min</b> a partir da confirmação.</p>` : ''}</div>
+    ${previsto ? `<div class="prev">Previsão de ${entrega ? 'chegada' : 'ficar pronto'}<b>por volta das ${hora(previsto.toISOString())}</b><small style="opacity:.8">${p.loja.tempo} min${idx === 0 ? ' a partir de quando a cozinha aceitar' : ''}</small></div>` : ''}
+    <p class="atual-em">Atualizado às ${hora(new Date().toISOString())}</p></div>
     <div class="card"><h2>Resumo</h2><ul class="itens">${p.itens.map((i) => `<li><div>${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoes(i)}</div><div>${brl(i.total)}</div></li>`).join('')}
     ${p.brinde ? `<li><div>🎁 ${esc(p.brinde)}</div><div>R$ 0,00</div></li>` : ''}</ul>
     ${p.desconto ? `<div class="info"><div>Desconto <b>− ${brl(p.desconto)}</b></div></div>` : ''}${p.taxa ? `<div class="info"><div>Entrega <b>${brl(p.taxa)}</b></div></div>` : ''}
     <div class="tot"><span>Total</span><span>${brl(p.total)}</span></div>
     <div class="info"><div><span>Pagamento</span> ${esc(p.pagamento)}${p.troco_para ? ' · troco para ' + brl(p.troco_para) : ''}</div>
-    <div><span>${entrega ? 'Entrega' : p.modo === 'mesa' ? 'Mesa' : 'Retirada'}</span> ${entrega ? esc(p.endereco) + (p.bairro ? ' · ' + esc(p.bairro) : '') : p.modo === 'mesa' ? esc(p.mesa) : 'no balcão'}</div>
+    ${p.pix ? `<div class="pixbox"><code>${esc(p.pix)}</code><button type="button" id="cp">Copiar Pix</button></div>` : ''}
+    <div><span>${entrega ? 'Entrega' : mesa ? 'Mesa' : 'Retirada'}</span> ${entrega ? esc(p.endereco) + (p.complemento ? ', ' + esc(p.complemento) : '') + (p.bairro ? ' · ' + esc(p.bairro) : '') : mesa ? esc(p.mesa) : 'no balcão'}</div>
     ${p.obs ? `<div><span>Obs.</span> ${esc(p.obs)}</div>` : ''}</div>
     <a class="btn btn-zap" href="https://wa.me/${p.loja.telefone}?text=${encodeURIComponent('Olá! Sobre o meu pedido ' + p.codigo + ':')}" target="_blank" rel="noopener">Falar com o restaurante</a>
     <a class="btn btn-linha" href="../cardapio/">Ver o cardápio</a></div>`;
-  if (idx >= 0 && idx < 4) setTimeout(carregar, 15000);
+  const cp = $('#cp'); if (cp) cp.onclick = () => navigator.clipboard?.writeText(p.pix).then(() => { cp.textContent = 'Copiado ✓'; });
 }
 function opcoes(i) { try { const o = JSON.parse(i.opcoes || '[]'); return o.length ? `<small>${esc(o.map((x) => x.nome).join(', '))}</small>` : ''; } catch { return ''; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
+window.addEventListener('online', carregar);
 carregar();
 </script>
 </body>

@@ -1,21 +1,29 @@
-// Mensagens ao cliente: Evolution API (WhatsApp) e/ou webhook (n8n). Sem nenhum dos dois
+// Mensagens ao cliente: Evolution API (WhatsApp) e/ou webhook (n8n, assinado). Sem nenhum dos dois
 // configurado, o pedido fica 'indisponivel' e o cardápio oferece o botão wa.me com a mensagem pronta.
-import { agora, brl, template, uid, STATUS_NOME } from './util.js';
+// No ato do pedido vai só o "recebido" (sem texto livre do cliente); a confirmação completa vai ao aceitar.
+import { agora, brl, hmac, template, uid, STATUS_NOME } from './util.js';
+
+const TIMEOUT = 5000;
+
+export function linkAcompanhar(cfg, pedido, base = '') {
+  return `${base || cfg.loja.url_cardapio?.replace(/\/cardapio\/?$/, '') || ''}/pedido/?c=${pedido.codigo}&k=${pedido.token || ''}`;
+}
 
 export function montarMensagem(cfg, pedido, itens, tipo, extra = {}) {
   const dados = {
     nome: (pedido.nome || '').split(' ')[0],
     codigo: pedido.codigo,
     loja: cfg.loja.nome,
+    link: linkAcompanhar(cfg, pedido, extra.base),
     itens: itens.map((i) => `• ${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}${opcoesTxt(i)} (${brl(i.total)})`).join('\n')
       + (pedido.brinde ? `\n🎁 ${pedido.brinde}` : ''),
     total: brl(pedido.total) + (pedido.taxa ? ` (entrega ${brl(pedido.taxa)})` : '') + (pedido.desconto ? ` · desconto ${brl(pedido.desconto)}` : ''),
-    modo: pedido.modo === 'entrega' ? `Entrega: ${pedido.endereco}${pedido.bairro ? ' · ' + pedido.bairro : ''}`
+    modo: pedido.modo === 'entrega' ? `Entrega: ${pedido.endereco}${pedido.complemento ? ', ' + pedido.complemento : ''}${pedido.bairro ? ' · ' + pedido.bairro : ''}`
       : pedido.modo === 'mesa' ? `Mesa ${pedido.mesa}` : 'Retirada no balcão',
     pagamento: pedido.pagamento + (pedido.troco_para ? ` (troco para ${brl(pedido.troco_para)})` : ''),
-    tempo: pedido.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada,
+    tempo: pedido.previsao_min || (pedido.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada),
     status: STATUS_NOME[pedido.status] || pedido.status,
-    motivo: extra.motivo || '',
+    motivo: extra.motivo || 'imprevisto na cozinha',
   };
   return template(cfg.mensagens[tipo], dados);
 }
@@ -25,18 +33,54 @@ export function mensagemCliente(cfg, pedido, itens) {
   const linhas = itens.map((i) => `• ${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}${opcoesTxt(i)} (${brl(i.total)})`);
   return [`Olá, ${cfg.loja.nome.split(' ')[0]}! Fiz o pedido *${pedido.codigo}* pelo cardápio 😋`, '', ...linhas, pedido.brinde ? `🎁 ${pedido.brinde}` : '', '',
     `*Total: ${brl(pedido.total)}*`, `Nome: ${pedido.nome}`,
-    pedido.modo === 'entrega' ? `Entrega: ${pedido.endereco}${pedido.bairro ? ' · ' + pedido.bairro : ''}` : pedido.modo === 'mesa' ? `Mesa ${pedido.mesa}` : 'Retirada no balcão',
+    pedido.modo === 'entrega' ? `Entrega: ${pedido.endereco}${pedido.complemento ? ', ' + pedido.complemento : ''}${pedido.bairro ? ' · ' + pedido.bairro : ''}` : pedido.modo === 'mesa' ? `Mesa ${pedido.mesa}` : 'Retirada no balcão',
     `Pagamento: ${pedido.pagamento}${pedido.troco_para ? ' (troco pra ' + brl(pedido.troco_para) + ')' : ''}`, pedido.obs ? `Obs.: ${pedido.obs}` : '']
     .filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
 
+/** Texto puro para impressora térmica / compartilhar (largura em colunas). */
+export function cupomTexto(cfg, pedido, itens, { colunas = 32, cozinha = false } = {}) {
+  const L = [], sep = '-'.repeat(colunas);
+  const centro = (s) => s.padStart(Math.floor((colunas + s.length) / 2)).padEnd(colunas);
+  const linha = (a, b) => { const r = String(b); const esq = String(a).slice(0, colunas - r.length - 1); return esq.padEnd(colunas - r.length) + r; };
+  L.push(centro(cfg.loja.nome.toUpperCase()), centro(cfg.loja.endereco.slice(0, colunas)), sep);
+  L.push(`PEDIDO ${pedido.codigo}`, `${new Date(pedido.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${(pedido.origem || 'direto').toUpperCase()}`, sep);
+  L.push(pedido.nome, pedido.cliente_tel ? telTxt(pedido.cliente_tel) : '', pedido.modo === 'entrega' ? 'ENTREGA' : pedido.modo === 'mesa' ? `MESA ${pedido.mesa}` : 'RETIRADA');
+  if (pedido.modo === 'entrega') L.push(...quebrar(`${pedido.endereco}${pedido.complemento ? ', ' + pedido.complemento : ''}`, colunas), pedido.bairro || '', pedido.referencia ? `Ref.: ${pedido.referencia}` : '');
+  L.push(sep);
+  for (const i of itens) {
+    const nome = `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`;
+    L.push(cozinha ? nome.toUpperCase() : linha(nome, brl(i.total)));
+    const op = opcoesTxt(i).replace(/^ \(|\)$/g, '');
+    if (op) L.push(...quebrar('  ' + op, colunas));
+  }
+  if (pedido.brinde) L.push(`* ${pedido.brinde}`);
+  L.push(sep);
+  if (!cozinha) {
+    L.push(linha('Subtotal', brl(pedido.subtotal)));
+    if (pedido.desconto) L.push(linha(`Desconto${pedido.cupom ? ' (' + pedido.cupom + ')' : ''}`, '-' + brl(pedido.desconto)));
+    if (pedido.taxa) L.push(linha('Entrega', brl(pedido.taxa)));
+    L.push(linha('TOTAL', brl(pedido.total)), sep);
+    L.push(`${pedido.pagamento}${pedido.troco_para ? ' · troco p/ ' + brl(pedido.troco_para) + ' (levar ' + brl(pedido.troco_para - pedido.total) + ')' : ''}`);
+  }
+  if (pedido.obs) L.push(sep, ...quebrar('OBS: ' + pedido.obs, colunas));
+  L.push(sep, centro(cozinha ? `PREVISAO ${pedido.previsao_min || '-'} MIN` : 'Obrigado! Volte sempre.'), '', '');
+  return L.filter((l) => l !== '').join('\n');
+}
+const telTxt = (t) => { const m = String(t).match(/^55(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : t; };
+function quebrar(s, n) { const out = []; let t = String(s || ''); while (t.length > n) { let i = t.lastIndexOf(' ', n); if (i < n / 2) i = n; out.push(t.slice(0, i)); t = t.slice(i).trim(); } if (t) out.push(t); return out; }
+
 function opcoesTxt(i) {
-  try { const o = JSON.parse(i.opcoes || '[]'); return o.length ? ' (' + o.map((x) => x.nome).join(', ') + ')' : ''; } catch { return ''; }
+  try { const o = typeof i.opcoes === 'string' ? JSON.parse(i.opcoes || '[]') : (i.opcoes || []); return o.length ? ' (' + o.map((x) => x.nome).join(', ') + ')' : ''; } catch { return ''; }
 }
 
 /** Envia (ou registra que não dá) e devolve o whatsapp_status resultante. */
 export async function notificar(env, db, cfg, pedido, itens, tipo, extra = {}) {
-  if (cfg.mensagens.enviar?.[tipo] === false) return 'pulado';
+  if (!pedido.cliente_tel) return 'pulado';
+  if (cfg.mensagens.enviar?.[tipo] === false) {
+    await db.batch([['UPDATE pedidos SET whatsapp_status = ? WHERE id = ? AND whatsapp_status = ?', ['pulado', pedido.id, 'pendente']]]);
+    return 'pulado';
+  }
   const texto = montarMensagem(cfg, pedido, itens, tipo, extra);
   let status = 'indisponivel';
   const log = [];
@@ -45,21 +89,21 @@ export async function notificar(env, db, cfg, pedido, itens, tipo, extra = {}) {
     try {
       const r = await fetch(`${env.EVOLUTION_URL.replace(/\/$/, '')}/message/sendText/${env.EVOLUTION_INSTANCE}`, {
         method: 'POST', headers: { 'content-type': 'application/json', apikey: env.EVOLUTION_KEY },
-        body: JSON.stringify({ number: pedido.cliente_tel, text: texto }),
+        body: JSON.stringify({ number: pedido.cliente_tel, text: texto }), signal: AbortSignal.timeout(TIMEOUT),
       });
       status = r.ok ? 'enviado' : 'erro';
       log.push({ canal: 'evolution', http: r.status });
-    } catch (e) { status = 'erro'; log.push({ canal: 'evolution', erro: String(e) }); }
+    } catch (e) { status = 'erro'; log.push({ canal: 'evolution', erro: String(e).slice(0, 200) }); }
   }
   if (env?.WEBHOOK_URL) {
     try {
-      const r = await fetch(env.WEBHOOK_URL, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ evento: tipo, pedido: { ...pedido, itens }, mensagem: texto, loja: cfg.loja.nome }),
-      });
+      const corpo = JSON.stringify({ evento: tipo, pedido: { ...pedido, itens }, mensagem: texto, loja: cfg.loja.nome });
+      const headers = { 'content-type': 'application/json' };
+      if (env.WEBHOOK_SECRET) headers['x-mineirao-assinatura'] = 'sha256=' + (await hmac(env.WEBHOOK_SECRET, corpo));
+      const r = await fetch(env.WEBHOOK_URL, { method: 'POST', headers, body: corpo, signal: AbortSignal.timeout(TIMEOUT) });
       log.push({ canal: 'webhook', http: r.status });
       if (status === 'indisponivel') status = r.ok ? 'enviado' : 'erro';
-    } catch (e) { log.push({ canal: 'webhook', erro: String(e) }); if (status === 'indisponivel') status = 'erro'; }
+    } catch (e) { log.push({ canal: 'webhook', erro: String(e).slice(0, 200) }); if (status === 'indisponivel') status = 'erro'; }
   }
   await db.batch([
     ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)',
@@ -76,3 +120,4 @@ export function integracoes(env) {
     api_token: Boolean(env?.API_TOKEN),
   };
 }
+export const whatsappAutomatico = (env) => { const i = integracoes(env); return i.evolution || i.webhook; };

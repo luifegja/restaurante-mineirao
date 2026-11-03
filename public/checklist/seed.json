@@ -186,7 +186,8 @@
           "id": "t31",
           "t": "Atualizar o cardápio online com os itens e preços reais",
           "o": "Gestão",
-          "s": 0
+          "s": 0,
+          "n": "No painel (/admin/ → Cardápio). Depois, em Configurações → Loja, desmarcar \"cardápio demonstrativo\"."
         },
         {
           "id": "t32",
