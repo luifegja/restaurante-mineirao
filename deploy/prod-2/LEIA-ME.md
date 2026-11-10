@@ -8,7 +8,8 @@ Um contêiner só, `mineirao-web`, na rede Docker `infra`.
 exemplo do código (é ele que a dona vai validar e editar: não há dados a migrar do Cloudflare) e um
 login de teste (papel dona) em `/opt/mineirao/ACESSOS.txt` no prod-2
 (`ssh prod-2 cat /opt/mineirao/ACESSOS.txt`, no seu terminal). Checklist copiado do Cloudflare.
-O domínio ainda aponta para o Cloudflare.
+**Domínio no ar no prod-2 desde 10/11/2026** (ver "Domínio"). O dia a dia da dona é em
+https://painel.restaurantemineirao.com.br, e o checklist em https://painel.restaurantemineirao.com.br/checklist/.
 
 | O quê | Onde |
 |---|---|
@@ -60,26 +61,31 @@ Regra entre Vítor e Luiz: publicar a `main` depois do pull request. Branch só 
 A `ADMIN_KEY` e as outras chaves ficam só em `/opt/mineirao/.env`. Para usar uma, leia no servidor
 (`ssh prod-2 grep ADMIN_KEY /opt/mineirao/.env`) e rode no seu terminal. Não cole em chat.
 
-## Domínio (virada do DNS)
+## Domínio
 
-Só depois de tudo testado no endereço provisório.
+**No ar desde 10/11/2026.** O DNS continua na Cloudflare (conta do Luiz), só como DNS: quatro registros
+**A** para `2.31.55.9` com a nuvem **cinza** ("Somente DNS"), TTL automático (300 s): `@`, `www`, `cardapio`
+e `painel`. Os dois TXT de "domínio sem e-mail" (`v=spf1 -all` e `_dmarc` `p=reject`) ficaram como estavam.
+Certificados do Let's Encrypt emitidos e renovados pelo Caddy (`infra-prod-2/stack/caddy/sites/mineirao.caddy`).
 
-1. No Registro.br, trocar os servidores DNS para os do próprio Registro.br e criar registros **A** para
-   `2.31.55.9`: `@`, `www`, `cardapio` e `painel`. Recriar os dois TXT de "domínio sem e-mail":
-   `@ TXT "v=spf1 -all"` e `_dmarc TXT "v=DMARC1; p=reject;"`.
-2. Esperar o DNS responder com o IP novo (`dig +short restaurantemineirao.com.br`) **antes** de pôr os
-   nomes no Caddy, senão o Let's Encrypt gasta tentativas. Depois, no `mineirao.caddy`:
+Como foi a virada, para repetir se um dia mudar de servidor:
+1. Conferir antes que a página do domínio no servidor novo é igual à que está no ar (HTML e cada arquivo
+   que ela usa). Foi assim que apareceu o bug do HTML cortado em 10/11, antes de afetar alguém.
+2. Trocar os registros na Cloudflare (nuvem cinza).
+3. Esperar o IP novo no autoritativo e nos públicos
+   (`dig +short A restaurantemineirao.com.br @alice.ns.cloudflare.com`, `@1.1.1.1`, `@8.8.8.8`) **antes** de
+   pôr os nomes no Caddy, senão o Let's Encrypt gasta tentativas.
+4. Nomes no `mineirao.caddy` → `infra-prod-2/scripts/envia-stack.sh` → conferir o certificado de cada nome.
+5. Painel → *Configurações → Link do cardápio nos QR codes*. Gravado:
+   `https://cardapio.restaurantemineirao.com.br/cardapio/`. Termina em `/cardapio/` porque é o formato que o
+   `linkAcompanhar` (`api/notificar.js`) entende.
+6. Deixar o Cloudflare Pages no ar um ou dois dias e então desligar (o Luiz faz: tirar os domínios
+   personalizados do projeto e desativar o projeto `restaurante-mineirao`).
 
-   ```caddyfile
-   restaurantemineirao.com.br, www.restaurantemineirao.com.br, cardapio.restaurantemineirao.com.br, painel.restaurantemineirao.com.br {
-   	encode zstd gzip
-   	reverse_proxy mineirao-web:8788
-   }
-   ```
-
-3. Painel → *Configurações → Link do cardápio nos QR codes*: `https://cardapio.restaurantemineirao.com.br/`
-   antes de imprimir QR.
-4. Manter o Cloudflare Pages no ar até a propagação terminar (algumas horas); depois desligar.
+Para sair de vez da Cloudflare (opcional): no Registro.br, trocar os servidores DNS para os do Registro.br
+e recriar lá os mesmos quatro A e os dois TXT. Ninguém percebe, porque os registros são os mesmos.
+Se um dia quiser o CDN da Cloudflare na frente (nuvem laranja), precisa do SSL em "Full (strict)" e cuidado
+com a renovação do certificado do Caddy: testar antes.
 
 O que cada endereço mostra (regras em `api/dominio.js`, ligadas pelo `DOMINIO` do `.env`):
 
@@ -93,6 +99,17 @@ O que cada endereço mostra (regras em `api/dominio.js`, ligadas pelo `DOMINIO` 
 
 Liberar o cardápio: `CARDAPIO_LIBERADO=1` no `/opt/mineirao/.env` e `cd /opt/mineirao && docker compose up -d`
 (com pedido explícito do Vítor: recria o contêiner).
+
+## Pendências
+
+- **Contas reais:** criar a dona e o Luiz em *Equipe* e depois apagar o login de teste (e o `ACESSOS.txt`).
+- **Liberar o cardápio** quando a dona validar itens e preços: desmarcar a faixa "demonstrativo"
+  (*Configurações → Loja*), `CARDAPIO_LIBERADO=1` no `.env` e recriar o contêiner (pedido do Vítor).
+- **Link de acompanhamento pelo endereço do cliente:** hoje o `linkAcompanhar` usa o endereço de onde veio a
+  ação. Quando a dona aceita no `painel.`, o cliente receberia `painel.restaurantemineirao.com.br/pedido/...`.
+  Funciona, mas expõe o endereço do painel. Resolver (preferir o `url_cardapio` da configuração) antes de
+  ligar o WhatsApp automático.
+- **Desligar o Cloudflare Pages** (um ou dois dias depois de 10/11).
 
 ## WhatsApp automático (Evolution)
 

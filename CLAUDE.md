@@ -4,8 +4,8 @@ Restaurante de comida mineira na Enseada, Guarujá/SP (Rua Bolívia, 833 · What
 Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 
 ## Ambientes
-- **Hoje (em produção):** Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev, banco D1 `mineirao`, domínio restaurantemineirao.com.br servindo só o site. Publicar: `npm run deploy:cf` (wrangler v4; o @latest não aceita mais `pages`).
-- **Destino:** o **prod-2** (Hetzner, `2.31.55.9`; infra em `/root/projetos/infra-prod-2`), Node 22 + o Postgres da infra, ao lado de n8n, Evolution e Chatwoot. Site, cardápio e painel vão todos para lá (decidido em 10/11/2026). Publicar: `deploy/prod-2/publica.sh`; instalação, DNS e operação: `deploy/prod-2/LEIA-ME.md`. Roteiro genérico da virada: `docs/MIGRACAO.md`. O Cloudflare segue no ar até a virada; o código serve aos dois.
+- **Em produção desde 10/11/2026:** o **prod-2** (Hetzner, `2.31.55.9`; infra em `/root/projetos/infra-prod-2`), Node 22 + o Postgres da infra, ao lado de n8n, Evolution e Chatwoot. Site, cardápio e painel estão todos lá: `restaurantemineirao.com.br` (só o site até o cardápio ser validado), `painel.` e `cardapio.` (DNS na Cloudflare, nuvem cinza). Publicar: `deploy/prod-2/publica.sh`; instalação, DNS, operação e pendências: `deploy/prod-2/LEIA-ME.md`.
+- **Antes (saindo):** Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev, banco D1 `mineirao`, sem o domínio desde 10/11. Fica no ar só até ser desligado; não publicar mais lá (`npm run deploy:cf`). O código ainda roda nos dois.
 - Segredos só no `.env` (VPS/local; modelo em `.env.example`) e nos secrets do Pages. Nunca no git.
 
 ## Páginas (`public/`)
