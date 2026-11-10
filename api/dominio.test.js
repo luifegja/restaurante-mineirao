@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PAGES, rotaDoDominio, siteSemCardapio } from './dominio.js';
+import { Hono } from 'hono';
+import { PAGES, dominioNode, rotaDoDominio, siteSemCardapio } from './dominio.js';
 
 const D = 'restaurantemineirao.com.br';
 const rota = (url, op = {}) => rotaDoDominio(new URL(url), op);
@@ -57,4 +58,23 @@ test('siteSemCardapio no index.html de verdade: links do cardápio viram WhatsAp
   assert.ok(!novo.includes('"menu":'));
   assert.match(novo, /class="js-zap[^"]*"[^>]*href="https:\/\/wa\.me\/5513981919888" data-msg="Olá! Vim pelo site/);
   assert.match(novo, /localStorage\.setItem\('mn_origem','site'\)/);
+});
+
+test('Node: a página trocada sai inteira, sem o tamanho e o etag do arquivo original', async () => {
+  // o servidor estático manda content-length e etag do arquivo; o HTML trocado é maior (bug de 10/11:
+  // o Hono recopiava o content-length velho e o navegador cortava a página antes dos scripts do fim)
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const app = new Hono();
+  app.use('*', dominioNode({ dominio: D }));
+  app.get('*', (c) => c.body(html, 200, { 'content-type': 'text/html; charset=utf-8', 'content-length': String(Buffer.byteLength(html)), etag: '"arquivo"' }));
+  const r = await app.request(`http://${D}/`);
+  const corpo = await r.text();
+  const tamanho = r.headers.get('content-length');
+  assert.ok(tamanho === null || Number(tamanho) === Buffer.byteLength(corpo), `content-length ${tamanho} ≠ corpo ${Buffer.byteLength(corpo)}`);
+  assert.equal(r.headers.get('etag'), null);
+  assert.ok(Buffer.byteLength(corpo) > Buffer.byteLength(html), 'o HTML trocado é maior que o original');
+  assert.match(corpo, /<script src="assets\/site\.js[^"]*" defer><\/script>[\s\S]*<\/html>\s*$/);
+  assert.equal((await app.request(`http://${D}/cardapio/`)).status, 302);
+  assert.equal((await app.request(`http://painel.${D}/`)).headers.get('location'), '/admin/');
+  assert.equal((await app.request('http://mineirao.2-31-55-9.sslip.io/')).headers.get('etag'), '"arquivo"', 'fora do domínio nada muda');
 });

@@ -10,7 +10,7 @@ import { criarApp } from './app.js';
 import { instalar } from './schema.js';
 import { pg, sqlite } from './db.js';
 import { integracoes } from './notificar.js';
-import { rotaDoDominio, siteSemCardapio } from './dominio.js';
+import { dominioNode } from './dominio.js';
 import { ligado } from './util.js';
 
 const RAIZ = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -46,18 +46,7 @@ root.use('*', async (c, next) => {
 // cardapio.): regras em api/dominio.js. Sem DOMINIO no .env, serve tudo em qualquer host, como o pages.dev.
 const DOMINIO = (process.env.DOMINIO || '').trim();
 const LIBERADO = ligado(process.env.CARDAPIO_LIBERADO);
-if (DOMINIO) root.use('*', async (c, next) => {
-  const rota = rotaDoDominio(new URL(c.req.url), { dominio: DOMINIO, liberado: LIBERADO, subdominios: true });
-  if (!rota || rota.livre) return next();
-  if (rota.redirecionar) return c.redirect(rota.redirecionar, rota.status);
-  if (rota.texto) return c.body(rota.texto, 200, { 'content-type': rota.tipo });
-  await next();
-  if (!(c.res.headers.get('content-type') || '').includes('text/html')) return;
-  const headers = new Headers(c.res.headers);
-  headers.delete('content-length');
-  headers.delete('etag');
-  c.res = new Response(siteSemCardapio(await c.res.text(), DOMINIO), { status: c.res.status, headers });
-});
+if (DOMINIO) root.use('*', dominioNode({ dominio: DOMINIO, liberado: LIBERADO }));
 
 // API (basePath /api) e arquivos estáticos (site, cardápio, painel, acompanhamento)
 root.route('/', criarApp(() => adaptador));
