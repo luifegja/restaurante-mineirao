@@ -27,7 +27,9 @@ hex() { openssl rand -hex "$1"; }
 psql_infra() { docker exec -i infra-postgres psql -U postgres -v ON_ERROR_STOP=1 -qtA "$@"; }
 
 if ! tem DATABASE_URL; then
-  if [ -n "$(psql_infra -c "SELECT 1 FROM pg_roles WHERE rolname = 'mineirao'")" ]; then
+  # </dev/null: este script chega pela entrada padrão (bash -s); um "docker exec -i" sem entrada própria
+  # engoliria o resto do script (aconteceu na primeira instalação, em 10/11)
+  if [ -n "$(psql_infra -c "SELECT 1 FROM pg_roles WHERE rolname = 'mineirao'" </dev/null)" ]; then
     echo "O papel mineirao já existe no Postgres, mas o .env não tem DATABASE_URL." >&2
     echo "Não troco senha de papel existente: resolva à mão." >&2
     exit 1

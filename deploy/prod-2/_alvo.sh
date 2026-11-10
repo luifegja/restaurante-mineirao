@@ -5,7 +5,9 @@
 if [[ "$(hostname)" == prod-2 ]]; then
   NO_PROD2=1
   no_servidor() { sudo bash -c "$1"; }
-  roda_script() { sudo bash -s; }                       # script pela entrada padrão
+  # script pela entrada padrão: dentro dele, comando que lê stdin (docker exec -i, ssh) precisa de
+  # entrada própria (<<HEREDOC ou </dev/null), senão consome o resto do script
+  roda_script() { sudo bash -s; }
   envia_arquivo() { sudo install -m 600 "$1" "$2"; }   # origem destino
 else
   NO_PROD2=0
