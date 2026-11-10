@@ -40,6 +40,7 @@ export async function lerConfig(db) {
   const linhas = await db.all('SELECT chave, valor FROM config');
   const cfg = JSON.parse(JSON.stringify(PADRAO));
   for (const l of linhas) {
+    if (!(l.chave in PADRAO)) continue; // outras chaves da tabela (ex.: "checklist") não são configuração da loja
     try { cfg[l.chave] = mesclar(cfg[l.chave], JSON.parse(l.valor)); } catch {}
   }
   return cfg;

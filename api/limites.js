@@ -1,5 +1,5 @@
 // Rate limit portável (D1 e Postgres): contador atômico por chave e janela, na tabela limites.
-import { ErroPedido } from './util.js';
+import { ErroPedido, ligado } from './util.js';
 
 /** Incrementa e devolve o contador da chave na janela atual. */
 export async function contar(db, chave, janelaSeg) {
@@ -19,6 +19,6 @@ export async function limitar(db, chave, max, janelaSeg, msg = 'Muitas tentativa
 
 /** IP do cliente (Cloudflare ou proxy confiável no Node). */
 export function ipDe(c) {
-  const h = c.req.header('cf-connecting-ip') || (c.env?.CONFIAR_PROXY ? (c.req.header('x-forwarded-for') || '').split(',')[0].trim() : '') || c.req.header('x-real-ip');
+  const h = c.req.header('cf-connecting-ip') || (ligado(c.env?.CONFIAR_PROXY) ? (c.req.header('x-forwarded-for') || '').split(',')[0].trim() : '') || c.req.header('x-real-ip');
   return (h || 'local').slice(0, 45);
 }
