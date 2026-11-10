@@ -82,3 +82,24 @@ export function rotaDoDominio(url, { dominio = DOMINIO, liberado = false, subdom
   if (!LIVRES.some((r) => r.test(url.pathname))) return { redirecionar: raiz + '/', status: 302 };
   return { soSite: true };
 }
+
+/** Middleware Hono do servidor Node (api/server.js): estas regras, com os subdomínios. */
+export function dominioNode({ dominio = DOMINIO, liberado = false } = {}) {
+  return async (c, next) => {
+    const rota = rotaDoDominio(new URL(c.req.url), { dominio, liberado, subdominios: true });
+    if (!rota || rota.livre) return next();
+    if (rota.redirecionar) return c.redirect(rota.redirecionar, rota.status);
+    if (rota.texto) return c.body(rota.texto, 200, { 'content-type': rota.tipo });
+    await next();
+    const tipo = c.res.headers.get('content-type') || '';
+    if (!tipo.includes('text/html')) return;
+    const { status } = c.res;
+    const html = siteSemCardapio(await c.res.text(), dominio);
+    c.res = new Response(html, { status, headers: { 'content-type': tipo } });
+    // Ao trocar c.res, o Hono copia os cabeçalhos da resposta anterior, inclusive o tamanho e o etag do
+    // arquivo original. O HTML trocado é maior: com o tamanho velho o navegador cortava a página no meio,
+    // sem os scripts do fim (achado em 10/11, antes da virada do DNS). Por isso apagar DEPOIS de atribuir.
+    c.res.headers.delete('content-length');
+    c.res.headers.delete('etag');
+  };
+}
