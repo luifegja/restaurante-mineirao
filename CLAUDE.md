@@ -1,31 +1,37 @@
 # Restaurante Mineirão — kit de marketing (L.F Consultoria e Sistemas)
 
 Restaurante de comida mineira na Enseada, Guarujá/SP (Rua Bolívia, 833 · WhatsApp 13 98191-9888 · @restaurantemineirao833).
-Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev
+Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 
-> A pasta `mateus-paes/` é outro cliente (Mateus Paes, consórcio Ademicon), hospedado aqui temporariamente, com CLAUDE.md e deploy próprios. Não mistura com o Mineirão.
+## Ambientes
+- **Hoje (em produção):** Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev, banco D1 `mineirao`, domínio restaurantemineirao.com.br servindo só o site. Publicar: `npm run deploy:cf` (wrangler v4; o @latest não aceita mais `pages`).
+- **Destino:** VPS do cliente (Node 22 + Postgres, ao lado de n8n, Evolution e Chatwoot), via `docker compose` ou `npm start`. Roteiro da virada: `docs/MIGRACAO.md`. O Cloudflare segue no ar até a virada; o código serve aos dois.
+- Segredos só no `.env` (VPS/local; modelo em `.env.example`) e nos secrets do Pages. Nunca no git.
 
 ## Páginas (`public/`)
 | Rota | O que é |
 |---|---|
 | `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br só ele fica no ar (`functions/_middleware.js`) |
 | `/cardapio/` | cardápio online lendo a API (`/api/cardapio`), pedido gravado no sistema + confirmação no WhatsApp, etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`, `&mesa=N`) |
-| `/pedido/` | acompanhamento do pedido (`?c=MN-0123&t=telefone`) — noindex |
+| `/pedido/` | acompanhamento do pedido (`?c=MN-0123&k=<token>`) — noindex |
 | `/admin/` | painel da dona/equipe: pedidos, cardápio, cupons, clientes, relatórios, configurações, equipe, integrações, QR, backup — noindex |
 | `/social-media/` | vitrine das peças em moldura de Instagram (lê `assets/social/manifest.json`) — noindex |
 | `/apresentacao/` | proposta da agência (deck scroll-snap, modelo Dra. Ana) — noindex |
 | `/design-system/` | design system "Trem Bão" vivo — noindex |
 | `/contrato/` | contrato digital (preenche → PDF → gov.br), noindex. Valores: 1.259 + 29 + 50 = R$ 1.338/mês; IA R$ 387 bônus 3 meses; multa 20% antes de 3 meses |
 | `/checklist/fotos/` | lista da sessão de fotos (gerada por `pecas/fotos_site.py`) — noindex |
-| `/checklist/` | checklist de implantação (KV via `functions/api/tasks.js`; editar em `/checklist/#admin` com a chave de `.admin-key`, fora do git) — noindex |
+| `/checklist/` | checklist de implantação (KV do Cloudflare via `functions/api/tasks.js`, fora da API Hono: precisa ser portado para a VPS; editar em `/checklist/#admin` com a `ADMIN_KEY`) — noindex |
 
 ## Sistema de cardápio (`api/`)
-- API Hono em `api/app.js` (roda no Pages via `functions/api/[[rota]].js` e em Node via `api/server.js`). Banco: D1 `mineirao` (binding `DB`), temporário até migrar para o Postgres do servidor do cliente (`api/MIGRACAO.md`). SQL só no subconjunto comum SQLite/Postgres, pelo adaptador `api/db.js`; esquema + migrations incrementais em `api/schema.js` (`instalar()`); coluna nova = entrada em `MIGRACOES`.
+- API Hono em `api/app.js` (roda no Pages via `functions/api/[[rota]].js` e em Node via `api/server.js`). Banco: D1 `mineirao` (binding `DB`), temporário até migrar para o Postgres do servidor do cliente (`docs/MIGRACAO.md`). SQL só no subconjunto comum SQLite/Postgres, pelo adaptador `api/db.js`; esquema + migrations incrementais em `api/schema.js` (`instalar()`); coluna nova = entrada em `MIGRACOES`.
 - Regras do pedido em `api/pedidos.js` (preço sempre do servidor, bairro/taxa, cupom, Clube Trem Bão com `carimbo_delta`, idempotência `idem`, token de acompanhamento), configuração em `api/config.js` (padrões no código, overrides na tabela `config`; turno que vira a meia-noite é aceito), mensagens em `api/notificar.js` (no ato só "recebido" sem texto livre; confirmação completa ao aceitar; Evolution → webhook n8n assinado → senão botão wa.me), rate limit portável em `api/limites.js` (tabela `limites`).
 - Fluxo de status: `novo → preparando` (Aceitar, com previsão) `→ saiu_entrega | pronto_retirada | servido → entregue`; `cancelado` de qualquer aberto; `POST .../desfazer` volta a última mudança em até 10 min. Transições em `util.js TRANSICOES`; UPDATE condicional (`AND status = ?`) devolve 409 em corrida.
 - Instalação/migrations: `POST /api/setup` com header `x-key: ADMIN_KEY` (ou `SETUP_KEY`) e corpo `{email, senha, nome}`. Idempotente: roda o esquema e as migrations, só cria o dono se não houver usuário. Mesa só com QR assinado (`GET /api/admin/mesas`, HMAC com `MESA_SECRET` ou `ADMIN_KEY`).
 - Secrets (`wrangler pages secret put`, valem no próximo deploy): `ADMIN_KEY` (já existe), `API_TOKEN` (já existe; IA/n8n, rotas `/api/v1/*`), `EVOLUTION_URL|KEY|INSTANCE`, `WEBHOOK_URL`, `WEBHOOK_SECRET`, `MESA_SECRET`. Local: `.dev.vars` (fora do git). Senha do painel e token em `.admin-login` (fora do git).
-- Testes: `npm test` (node:sqlite em memória, 15 casos). Dev: `npx wrangler@4 pages dev public --port 8811` (8788/8799 estão ocupados por outros projetos nesta máquina). Ponta a ponta com Playwright: `scratchpad/e2e2.py URL email senha pasta` (contexto com `bypass_csp=True`, porque o painel tem CSP).
+- Node/VPS: `api/server.js` lê o `.env`, roda `instalar()` no boot, serve `public/` e aplica os cabeçalhos de `public/_headers` (fonte única para Cloudflare e VPS). Saúde em `GET /api/saude`. Sem `DATABASE_URL` usa SQLite em `api/local.db`.
+- Dev: `npm run dev:node` (Node + SQLite, porta 8788) ou `npm run dev:cf` (wrangler + D1 local, porta 8811).
+- Testes: `npm test` (SQLite) e `npm run test:pg` (a mesma bateria em Postgres embutido, PGlite, pelo adaptador `pg()`): os dois verdes antes de subir. SQL novo precisa passar no Postgres (ex.: `ROUND` só com `CAST(... AS NUMERIC)`; `COUNT(*)` sempre com `Number()`). Telas: `npm run e2e -- URL email senha pasta` (`testes/e2e.py`, Playwright, cria pedidos de teste).
+- Migração de dados: `npm run importar -- exportacao.json` (`api/importar.js`, banco vazio, `DONO_EMAIL/DONO_SENHA`).
 - Painel (`public/admin/`): `admin.js` + `admin.css` + `sw.js` (casca offline, nunca a API nem CDNs). Polling global a cada 8 s com alerta em loop (`<audio>` WAV gerado) até tocar na tela; Chart.js e qrcodejs carregados sob demanda do cdnjs. Subir o `?v=` em `index.html` e `sw.js` quando mudar o JS/CSS.
 - Papéis: `dono` vê tudo; `equipe` opera pedidos, lança pedido manual e marca esgotado. Sessão por cookie `mn_sess` (renovada quando faltam < 7 dias).
 
@@ -47,13 +53,14 @@ Deploy: Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante
 3. `python videos/editar.py M1 M2 M3` e depois `python videos/endcard.py M1 M2 M3`: `videos/videos.json` → `videos/final/*.mp4`.
    `"legendas": "whisper"` transcreve com faster-whisper (cache em `midia/analise/`); uma lista vira texto cinético.
 4. `python pecas/exportar_web.py`: JPG, reels 720p e `manifest.json` em `public/assets/social/`.
-5. Deploy (wrangler v4; o @latest não aceita mais `pages`): `npx wrangler@4 pages deploy public --project-name restaurante-mineirao --branch main --commit-dirty=true`.
+5. Publicar no Cloudflare: `npm run deploy:cf`.
 
-Brutos (reels baixados com yt-dlp), frames e saídas intermediárias ficam fora do git (ver .gitignore).
+Brutos (reels baixados com yt-dlp), frames e saídas intermediárias ficam fora do git (ver .gitignore). Dependências Python em `requirements.txt` (+ ffmpeg); não são necessárias na VPS.
 
 ## Regras
 - Só foto/vídeo real do restaurante. Nunca banco de imagem ou IA de comida.
 - Preços: os reais vêm das legendas do Instagram (2026). O cardápio online é **demonstrativo** até o restaurante validar.
 - Nada de depoimento inventado. Os comentários do site são comentários reais do Instagram, sem @.
 - Proposta: mensalidade de R$ 2.259 por R$ 1.259/mês, contrato mínimo de 3 meses. Cases: Elite Top Team, WFSA e Bom Beef (só entregas, sem métricas).
-- Edite arquivos com acento pelo Edit/Python, nunca com PowerShell `Set-Content`.
+- Edite arquivos com acento pelo Edit/Python, nunca com PowerShell `Set-Content`. Repositório em UTF-8 com LF (`.gitattributes`, `.editorconfig`).
+- Trabalho em branch + pull request para a `main`; commits em português.

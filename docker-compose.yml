@@ -1,0 +1,50 @@
+# Mineirão na VPS.
+#
+# Padrão: usa o Postgres que já existe no servidor (DATABASE_URL no .env).
+#   docker compose up -d --build
+#
+# Postgres dedicado num container (se preferir não usar o existente):
+#   no .env: PG_SENHA=... e DATABASE_URL=postgres://mineirao:<PG_SENHA>@postgres:5432/mineirao
+#   docker compose --profile banco-proprio up -d --build
+#
+# Para falar com n8n/Evolution/Postgres que rodam em outra rede Docker da VPS, veja
+# deploy/docker-compose.rede-externa.yml (override com a rede compartilhada).
+
+services:
+  mineirao:
+    build: .
+    image: mineirao:latest
+    container_name: mineirao
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8788
+    # Só o proxy da própria VPS acessa; troque por "8788:8788" se o proxy estiver em outra máquina
+    ports:
+      - "127.0.0.1:${PORTA_HOST:-8788}:8788"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8788/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  postgres:
+    profiles: ["banco-proprio"]
+    image: postgres:16-alpine
+    container_name: mineirao-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mineirao
+      POSTGRES_USER: mineirao
+      POSTGRES_PASSWORD: ${PG_SENHA:?defina PG_SENHA no .env}
+    volumes:
+      - mineirao-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mineirao -d mineirao"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mineirao-pg:

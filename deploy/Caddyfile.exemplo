@@ -1,0 +1,8 @@
+# Exemplo com Caddy (TLS automático). Use só se a VPS ainda não tiver proxy; se já houver
+# Traefik/Nginx atendendo n8n/Chatwoot/Evolution, configure o domínio lá apontando para 127.0.0.1:8788.
+# Com proxy na frente, coloque CONFIAR_PROXY=1 no .env.
+
+restaurantemineirao.com.br, www.restaurantemineirao.com.br {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8788
+}

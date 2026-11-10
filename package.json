@@ -1,18 +1,29 @@
 {
   "name": "restaurante-mineirao",
+  "description": "Restaurante Mineirão: site, cardápio online com pedidos, painel da dona e API (Hono). Roda no Cloudflare Pages + D1 e em Node + Postgres.",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "dev": "wrangler pages dev public --d1 DB=mineirao --kv KV",
-    "deploy": "wrangler pages deploy public --project-name restaurante-mineirao --branch main --commit-dirty=true",
+    "start": "node api/server.js",
+    "dev:node": "node --watch api/server.js",
+    "dev:cf": "wrangler pages dev public --port 8811",
     "test": "node --test api/app.test.js",
-    "schema": "node api/schema-pg.js"
+    "test:pg": "node --test api/pg.test.js",
+    "e2e": "python testes/e2e.py",
+    "schema": "node api/schema-pg.js",
+    "importar": "node api/importar.js",
+    "deploy:cf": "wrangler pages deploy public --project-name restaurante-mineirao --branch main --commit-dirty=true"
   },
   "dependencies": {
-    "hono": "^4.6.0"
+    "@hono/node-server": "^1.19.18",
+    "hono": "^4.6.0",
+    "postgres": "^3.4.9"
   },
   "devDependencies": {
-    "@hono/node-server": "^1.13.0",
+    "@electric-sql/pglite": "^0.5.16",
     "wrangler": "^4.0.0"
   }
 }

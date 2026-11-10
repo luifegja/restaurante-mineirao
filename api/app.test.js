@@ -9,7 +9,8 @@ import { csv, dinheiro, normalizarTel } from './util.js';
 import { cupomTexto } from './notificar.js';
 
 const ENV = { ADMIN_KEY: 'chave', API_TOKEN: 'tok' };
-const db = sqlite(new DatabaseSync(':memory:'));
+// TESTE_PG=1 roda tudo em Postgres embutido (PGlite) pelo adaptador pg(), o mesmo da VPS
+const db = process.env.TESTE_PG ? await (await import('./pglite.js')).pgliteDb() : sqlite(new DatabaseSync(':memory:'));
 const app = criarApp(() => db);
 let cookie = '';
 let ip = 1;
@@ -371,4 +372,27 @@ teste('v1 exige token e muda status com previsão', async () => {
   assert.equal(cli.body.nome, 'Ana Teste');
   const txt = cupomTexto(PADRAO, { codigo: 'MN-0009', nome: 'X', cliente_tel: '', modo: 'retirada', criado_em: new Date().toISOString(), subtotal: 10, total: 10, taxa: 0, desconto: 0, pagamento: 'Pix' }, [{ qtd: 1, nome: 'Marmita', total: 10, opcoes: '[]' }], { colunas: 32 });
   assert.ok(txt.split('\n').every((l) => l.length <= 32));
+});
+
+teste('backup: o que o painel exporta volta inteiro num banco novo (fotos, pedidos, contador)', async () => {
+  const { importar } = await import('./importar.js');
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  const exp = (await json('/api/admin/exportar')).body;
+  const destino = process.env.TESTE_PG ? await (await import('./pglite.js')).pgliteDb() : sqlite(new DatabaseSync(':memory:'));
+  const r = await importar(destino, exp, { donoEmail: 'dona@x.com', donoSenha: 'nova-senha' });
+  assert.equal(r.contagem.pedidos, exp.pedidos.length);
+  assert.equal(r.contagem.fotos, exp.fotos.length);
+  const app2 = criarApp(() => destino);
+  const foto = await app2.request('http://x/api/fotos/' + exp.fotos[0].id, {}, ENV);
+  assert.equal((await foto.arrayBuffer()).byteLength, 200, 'foto volta com os mesmos bytes');
+  const ped = exp.pedidos[0];
+  const ac = await app2.request(`http://x/api/pedidos/${ped.codigo}?k=${ped.token}`, {}, ENV);
+  assert.equal(ac.status, 200, 'link de acompanhamento antigo continua valendo');
+  const login = await app2.request('http://x/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'dona@x.com', senha: 'nova-senha' }) }, ENV);
+  assert.equal(login.status, 200);
+  const novo = await app2.request('http://x/api/admin/pedidos', { method: 'POST', headers: { 'content-type': 'application/json', cookie: login.headers.get('set-cookie').split(';')[0] },
+    body: JSON.stringify({ nome: 'Pós-migração', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: exp.produtos.find((p) => p.nome === 'Marmita M').id, qtd: 1 }] }) }, ENV);
+  const numMax = Math.max(...exp.pedidos.map((p) => p.numero));
+  assert.equal((await novo.json()).numero, numMax + 1, 'numeração continua de onde parou');
+  await assert.rejects(() => importar(destino, exp), /não está vazio/);
 });

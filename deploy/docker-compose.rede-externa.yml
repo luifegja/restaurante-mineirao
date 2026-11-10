@@ -1,0 +1,18 @@
+# Override para colocar o Mineirão na mesma rede Docker do n8n/Evolution/Postgres da VPS.
+# Descubra o nome da rede com: docker network ls   (ex.: a rede criada pelo stack da Evolution)
+#   REDE_VPS=nome_da_rede docker compose -f docker-compose.yml -f deploy/docker-compose.rede-externa.yml up -d --build
+# Aí o DATABASE_URL pode usar o nome do container do Postgres (ex.: postgres://mineirao:SENHA@postgres:5432/mineirao)
+# e o EVOLUTION_URL/WEBHOOK_URL os nomes internos (ex.: http://evolution-api:8080, http://n8n:5678/webhook/mineirao).
+
+services:
+  mineirao:
+    networks:
+      - padrao
+      - vps
+
+networks:
+  padrao:
+    name: mineirao_padrao
+  vps:
+    external: true
+    name: ${REDE_VPS:?defina REDE_VPS com o nome da rede docker da VPS}

@@ -1,0 +1,8 @@
+# Pipeline de peças, fotos e vídeos (pecas/ e videos/). NÃO é necessário para rodar o site/API na VPS.
+# Também precisa do ffmpeg no PATH. Playwright: depois do pip, rode python -m playwright install chromium.
+Pillow>=10
+numpy>=1.26
+scipy>=1.11
+potracer>=0.0.4
+playwright>=1.45
+faster-whisper>=1.0

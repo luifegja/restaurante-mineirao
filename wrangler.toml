@@ -9,7 +9,7 @@ binding = "KV"
 id = "46fd6dea21dc4c6c8476f43ded06478e"
 
 # sistema de cardápio (api/): pedidos, produtos, clientes. Temporário até migrar
-# para o Postgres do servidor do cliente (ver api/MIGRACAO.md).
+# para o Postgres do servidor do cliente (ver docs/MIGRACAO.md).
 [[d1_databases]]
 binding = "DB"
 database_name = "mineirao"

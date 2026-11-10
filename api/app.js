@@ -47,6 +47,12 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
   const bytesDe = (b) => (b instanceof ArrayBuffer ? new Uint8Array(b) : Array.isArray(b) ? new Uint8Array(b) : b);
 
   /* ---------- instalação (schema + migrations + seed), protegida pela SETUP_KEY/ADMIN_KEY ---------- */
+  // saúde: para Docker, proxy e monitoramento
+  app.get('/saude', async (c) => {
+    try { await db(c).get('SELECT 1 AS ok'); return c.json({ ok: true, banco: 'ok', hora: agora() }); }
+    catch { return c.json({ ok: false, banco: 'erro' }, 503); }
+  });
+
   app.post('/setup', async (c) => {
     if (!(await segredoConfere(c.req.header('x-key'), c.env?.SETUP_KEY || c.env?.ADMIN_KEY))) return c.json({ erro: 'forbidden' }, 403);
     await instalar(db(c));
@@ -254,8 +260,10 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
   adm.post('/pedidos/:id/desfazer', async (c) => {
     const p = await db(c).get('SELECT * FROM pedidos WHERE id = ?', [texto(c.req.param('id'), 40)]);
     if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
-    const ev = await db(c).get("SELECT * FROM eventos WHERE pedido_id = ? AND tipo IN ('status','cancelado') ORDER BY criado_em DESC LIMIT 1", [p.id]);
-    let d = {}; try { d = JSON.parse(ev?.dados || '{}'); } catch {}
+    // a mudança que levou ao status atual (duas mudanças no mesmo milissegundo empatam no criado_em)
+    const recentes = await db(c).all("SELECT * FROM eventos WHERE pedido_id = ? AND tipo IN ('status','cancelado') ORDER BY criado_em DESC LIMIT 10", [p.id]);
+    let ev = null, d = {};
+    for (const e of recentes) { let x = {}; try { x = JSON.parse(e.dados || '{}'); } catch {} if (x.para === p.status && x.de) { ev = e; d = x; break; } }
     if (!ev || d.para !== p.status || !d.de || Date.now() - Date.parse(ev.criado_em) > 10 * 60000) throw new ErroPedido('Não dá mais para desfazer essa mudança.', 'status', 409);
     const t = agora();
     const sets = ['status = ?'], vals = [d.de];
@@ -440,8 +448,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const w = b.categoria_id ? ' WHERE categoria_id = ?' : '';
     const p = b.categoria_id ? [b.categoria_id] : [];
     await db(c).batch([
-      [`UPDATE produtos SET preco = ROUND(preco * ?, 2), preco_promo = CASE WHEN preco_promo IS NULL THEN NULL ELSE ROUND(preco_promo * ?, 2) END${w}`, [f, f, ...p]],
-      [`UPDATE variacoes SET preco = ROUND(preco * ?, 2) WHERE produto_id IN (SELECT id FROM produtos${w})`, [f, ...p]],
+      [`UPDATE produtos SET preco = ROUND(CAST(preco * ? AS NUMERIC), 2), preco_promo = CASE WHEN preco_promo IS NULL THEN NULL ELSE ROUND(CAST(preco_promo * ? AS NUMERIC), 2) END${w}`, [f, f, ...p]],
+      [`UPDATE variacoes SET preco = ROUND(CAST(preco * ? AS NUMERIC), 2) WHERE produto_id IN (SELECT id FROM produtos${w})`, [f, ...p]],
     ]);
     await auditar(c, 'reajustou', 'produtos', b.categoria_id || 'todos', { percentual: pct });
     return c.json({ ok: true });

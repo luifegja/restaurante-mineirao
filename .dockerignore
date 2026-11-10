@@ -1,0 +1,16 @@
+node_modules
+.git
+.wrangler
+.env
+.dev.vars
+.admin-key
+.admin-login
+api/local.db
+midia
+pecas
+videos
+testes
+docs
+deploy
+functions
+*.bundle

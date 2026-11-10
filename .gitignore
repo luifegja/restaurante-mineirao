@@ -10,9 +10,16 @@ __pycache__/
 .wrangler/
 node_modules/
 .admin-key
-mateus-paes/
 midia/logo/trace/
 midia/fotos-site/brutos/
 .dev.vars
 api/local.db
 .admin-login
+
+# segredos e ambiente local
+.env
+.env.*
+!.env.example
+# outros projetos que estejam na mesma pasta de trabalho não entram neste repositório
+/*/CLAUDE.local.md
+*.bundle
