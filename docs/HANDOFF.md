@@ -5,7 +5,8 @@ Para o Vitor (e para o Claude Code que for trabalhar com ele). Estado em 10/11/2
 > **Atualização 10/11 (Vítor):** a VPS é o **prod-2** (Hetzner, `2.31.55.9`) e site, cardápio e painel vão
 > todos para lá. O passo a passo concreto (instalação, publicação, DNS) está em
 > [deploy/prod-2/LEIA-ME.md](../deploy/prod-2/LEIA-ME.md). Os dois pontos de atenção do checklist e da regra
-> do domínio já estão resolvidos no código (ver abaixo).
+> do domínio já estão resolvidos no código (ver abaixo). Homologação no ar desde 10/11 em
+> https://mineirao.2-31-55-9.sslip.io (cardápio de exemplo; login de teste em `/opt/mineirao/ACESSOS.txt`).
 
 ## O que existe e onde está no ar
 

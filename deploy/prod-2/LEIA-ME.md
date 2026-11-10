@@ -4,6 +4,11 @@ O Mineirão inteiro (site, cardápio, painel e API) roda no **prod-2** (Hetzner,
 da infra descrita em `/root/projetos/infra-prod-2` (Postgres, n8n, Evolution, Chatwoot e Caddy).
 Um contêiner só, `mineirao-web`, na rede Docker `infra`.
 
+**Estado (10/11/2026):** homologação no ar em https://mineirao.2-31-55-9.sslip.io, com o cardápio de
+exemplo do código e um login de teste (papel dona) em `/opt/mineirao/ACESSOS.txt` no prod-2
+(`ssh prod-2 cat /opt/mineirao/ACESSOS.txt`, no seu terminal). Checklist copiado do Cloudflare.
+O domínio ainda aponta para o Cloudflare.
+
 | O quê | Onde |
 |---|---|
 | Código (oficina) | este repositório: `/root/projetos/restaurante-mineirao` (Vítor, no advotrack-prod) ou `/home/luiz/projetos/restaurante-mineirao` (Luiz, no prod-2) |
@@ -38,7 +43,12 @@ Regra entre Vítor e Luiz: publicar a `main` depois do pull request. Branch só 
    }
    ```
 
-4. Dados, uma das duas opções, **com o banco vazio**:
+4. Dados. Em 10/11 a parte pública do Cloudflare (cardápio, preços, bairros, cupom e loja) era **idêntica**
+   ao cardápio de exemplo do `/api/setup`, sem foto nenhuma: se o Luiz confirmar que não editou nada no
+   painel de lá, não há o que importar, e a dona edita direto no painel novo. Para importar mesmo assim,
+   **com o banco vazio** (hoje ele tem o exemplo: recriar antes, com pedido explícito do Vítor, porque para o
+   contêiner: `docker compose stop`, `DROP DATABASE mineirao` + `CREATE DATABASE mineirao OWNER mineirao` +
+   `REVOKE CONNECT ON DATABASE mineirao FROM PUBLIC` no `infra-postgres`, `docker compose up -d`):
    - do Cloudflare: exportar no painel atual (*Mais → Backup → Exportar tudo*) e
      `docker exec -i -e DONO_EMAIL=... -e DONO_SENHA=... mineirao-web node api/importar.js /dev/stdin < arquivo.json`
    - do zero: `POST /api/setup` com `x-key: ADMIN_KEY` (cria a dona e o cardápio de exemplo)
