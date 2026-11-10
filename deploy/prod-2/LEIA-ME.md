@@ -5,7 +5,8 @@ da infra descrita em `/root/projetos/infra-prod-2` (Postgres, n8n, Evolution, Ch
 Um contêiner só, `mineirao-web`, na rede Docker `infra`.
 
 **Estado (10/11/2026):** homologação no ar em https://mineirao.2-31-55-9.sslip.io, com o cardápio de
-exemplo do código e um login de teste (papel dona) em `/opt/mineirao/ACESSOS.txt` no prod-2
+exemplo do código (é ele que a dona vai validar e editar: não há dados a migrar do Cloudflare) e um
+login de teste (papel dona) em `/opt/mineirao/ACESSOS.txt` no prod-2
 (`ssh prod-2 cat /opt/mineirao/ACESSOS.txt`, no seu terminal). Checklist copiado do Cloudflare.
 O domínio ainda aponta para o Cloudflare.
 
@@ -44,8 +45,9 @@ Regra entre Vítor e Luiz: publicar a `main` depois do pull request. Branch só 
    ```
 
 4. Dados. Em 10/11 a parte pública do Cloudflare (cardápio, preços, bairros, cupom e loja) era **idêntica**
-   ao cardápio de exemplo do `/api/setup`, sem foto nenhuma: se o Luiz confirmar que não editou nada no
-   painel de lá, não há o que importar, e a dona edita direto no painel novo. Para importar mesmo assim,
+   ao cardápio de exemplo do `/api/setup`, sem foto nenhuma, e o Luiz confirmou que não há nada a trazer:
+   **não houve importação**. O banco do prod-2 nasceu do `/api/setup` e a dona edita direto no painel novo.
+   Se um dia for preciso importar uma exportação,
    **com o banco vazio** (hoje ele tem o exemplo: recriar antes, com pedido explícito do Vítor, porque para o
    contêiner: `docker compose stop`, `DROP DATABASE mineirao` + `CREATE DATABASE mineirao OWNER mineirao` +
    `REVOKE CONNECT ON DATABASE mineirao FROM PUBLIC` no `infra-postgres`, `docker compose up -d`):
