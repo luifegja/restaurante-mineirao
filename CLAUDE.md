@@ -5,13 +5,13 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 
 ## Ambientes
 - **Hoje (em produção):** Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev, banco D1 `mineirao`, domínio restaurantemineirao.com.br servindo só o site. Publicar: `npm run deploy:cf` (wrangler v4; o @latest não aceita mais `pages`).
-- **Destino:** VPS do cliente (Node 22 + Postgres, ao lado de n8n, Evolution e Chatwoot), via `docker compose` ou `npm start`. Roteiro da virada: `docs/MIGRACAO.md`. O Cloudflare segue no ar até a virada; o código serve aos dois.
+- **Destino:** o **prod-2** (Hetzner, `2.31.55.9`; infra em `/root/projetos/infra-prod-2`), Node 22 + o Postgres da infra, ao lado de n8n, Evolution e Chatwoot. Site, cardápio e painel vão todos para lá (decidido em 10/11/2026). Publicar: `deploy/prod-2/publica.sh`; instalação, DNS e operação: `deploy/prod-2/LEIA-ME.md`. Roteiro genérico da virada: `docs/MIGRACAO.md`. O Cloudflare segue no ar até a virada; o código serve aos dois.
 - Segredos só no `.env` (VPS/local; modelo em `.env.example`) e nos secrets do Pages. Nunca no git.
 
 ## Páginas (`public/`)
 | Rota | O que é |
 |---|---|
-| `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br só ele fica no ar (`functions/_middleware.js`) |
+| `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br só ele fica no ar até o cardápio ser validado (regras e subdomínios `painel.`/`cardapio.` em `api/dominio.js`, usado pelo `functions/_middleware.js` e pelo `api/server.js`) |
 | `/cardapio/` | cardápio online lendo a API (`/api/cardapio`), pedido gravado no sistema + confirmação no WhatsApp, etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`, `&mesa=N`) |
 | `/pedido/` | acompanhamento do pedido (`?c=MN-0123&k=<token>`) — noindex |
 | `/admin/` | painel da dona/equipe: pedidos, cardápio, cupons, clientes, relatórios, configurações, equipe, integrações, QR, backup — noindex |
@@ -20,7 +20,7 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 | `/design-system/` | design system "Trem Bão" vivo — noindex |
 | `/contrato/` | contrato digital (preenche → PDF → gov.br), noindex. Valores: 1.259 + 29 + 50 = R$ 1.338/mês; IA R$ 387 bônus 3 meses; multa 20% antes de 3 meses |
 | `/checklist/fotos/` | lista da sessão de fotos (gerada por `pecas/fotos_site.py`) — noindex |
-| `/checklist/` | checklist de implantação (KV do Cloudflare via `functions/api/tasks.js`, fora da API Hono: precisa ser portado para a VPS; editar em `/checklist/#admin` com a `ADMIN_KEY`) — noindex |
+| `/checklist/` | checklist de implantação (no Cloudflare: KV via `functions/api/tasks.js`; no Node: `GET/PUT /api/tasks` da API, tabela `config`, chave `checklist`; editar em `/checklist/#admin` com a `ADMIN_KEY`) — noindex |
 
 ## Sistema de cardápio (`api/`)
 - API Hono em `api/app.js` (roda no Pages via `functions/api/[[rota]].js` e em Node via `api/server.js`). Banco: D1 `mineirao` (binding `DB`), temporário até migrar para o Postgres do servidor do cliente (`docs/MIGRACAO.md`). SQL só no subconjunto comum SQLite/Postgres, pelo adaptador `api/db.js`; esquema + migrations incrementais em `api/schema.js` (`instalar()`); coluna nova = entrada em `MIGRACOES`.
@@ -28,7 +28,7 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 - Fluxo de status: `novo → preparando` (Aceitar, com previsão) `→ saiu_entrega | pronto_retirada | servido → entregue`; `cancelado` de qualquer aberto; `POST .../desfazer` volta a última mudança em até 10 min. Transições em `util.js TRANSICOES`; UPDATE condicional (`AND status = ?`) devolve 409 em corrida.
 - Instalação/migrations: `POST /api/setup` com header `x-key: ADMIN_KEY` (ou `SETUP_KEY`) e corpo `{email, senha, nome}`. Idempotente: roda o esquema e as migrations, só cria o dono se não houver usuário. Mesa só com QR assinado (`GET /api/admin/mesas`, HMAC com `MESA_SECRET` ou `ADMIN_KEY`).
 - Secrets (`wrangler pages secret put`, valem no próximo deploy): `ADMIN_KEY` (já existe), `API_TOKEN` (já existe; IA/n8n, rotas `/api/v1/*`), `EVOLUTION_URL|KEY|INSTANCE`, `WEBHOOK_URL`, `WEBHOOK_SECRET`, `MESA_SECRET`. Local: `.dev.vars` (fora do git). Senha do painel e token em `.admin-login` (fora do git).
-- Node/VPS: `api/server.js` lê o `.env`, roda `instalar()` no boot, serve `public/` e aplica os cabeçalhos de `public/_headers` (fonte única para Cloudflare e VPS). Saúde em `GET /api/saude`. Sem `DATABASE_URL` usa SQLite em `api/local.db`.
+- Node/VPS: `api/server.js` lê o `.env`, roda `instalar()` no boot, serve `public/` e aplica os cabeçalhos de `public/_headers` (fonte única para Cloudflare e VPS). Saúde em `GET /api/saude`. Sem `DATABASE_URL` usa SQLite em `api/local.db`. `DOMINIO` liga as regras do domínio próprio (sem ele, serve tudo como o pages.dev), `CARDAPIO_LIBERADO=1` tira o bloqueio do cardápio e `CONFIAR_PROXY=1` (atrás do Caddy) usa o IP do `X-Forwarded-For` e o https do `X-Forwarded-Proto` (links do WhatsApp e QR).
 - Dev: `npm run dev:node` (Node + SQLite, porta 8788) ou `npm run dev:cf` (wrangler + D1 local, porta 8811).
 - Testes: `npm test` (SQLite) e `npm run test:pg` (a mesma bateria em Postgres embutido, PGlite, pelo adaptador `pg()`): os dois verdes antes de subir. SQL novo precisa passar no Postgres (ex.: `ROUND` só com `CAST(... AS NUMERIC)`; `COUNT(*)` sempre com `Number()`). Telas: `npm run e2e -- URL email senha pasta` (`testes/e2e.py`, Playwright, cria pedidos de teste).
 - Migração de dados: `npm run importar -- exportacao.json` (`api/importar.js`, banco vazio, `DONO_EMAIL/DONO_SENHA`).
@@ -45,7 +45,7 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 - Cada lugar do site é um *slot* com nome fixo (`hero-1`, `oferta-buffet`, `prato-01…08`, `galeria-01…10`, `churrasco-video`…), configurado em `pecas/fotos_site.json` (proporção, foco, alt, briefing).
 - Foto nova: salvar como `midia/fotos-site/<slot>.jpg` (ou `.mp4` para vídeo) → `python pecas/fotos_site.py` → deploy. Gera `public/assets/fotos/site/<slot>-600|1200.webp`, `public/assets/video/site/<slot>.mp4` e a lista `/checklist/fotos/`. Cache dessas pastas é de 1h (`_headers`).
 - Material bruto da dona (WhatsApp 30/10): `midia/fotos-site/brutos/L*.jpg` e `midia/brutos/leticia/L*.mp4` (fora do git). Vídeos com texto queimado (L22, L24–L26) não vão para o site.
-- Se mudar textos do `index.html`, conferir a lista `TEXTOS` e o mapa `MSG` (data-ev dos links `cardapio/`) em `functions/_middleware.js`.
+- Se mudar textos do `index.html`, conferir a lista `TEXTOS` e o mapa `MSG` (data-ev dos links `cardapio/`) em `api/dominio.js` (`npm test` confere no `index.html` de verdade).
 
 ## Pipeline das peças (mesmo método do EliteTopTeam)
 1. `python pecas/fotos.py`: frames em `midia/fotos/*.jpg` → `public/assets/fotos/*.webp` (recorta legendas queimadas).

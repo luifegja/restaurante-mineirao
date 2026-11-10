@@ -11,6 +11,9 @@ O código já é o mesmo nos dois lados:
 
 O Cloudflare continua no ar até a virada. Nada muda para o cliente até o passo 5.
 
+> Este é o roteiro genérico. No nosso caso a VPS é o **prod-2**, com scripts próprios (banco, `.env`,
+> publicação e volta de versão): [deploy/prod-2/LEIA-ME.md](../deploy/prod-2/LEIA-ME.md).
+
 ## 1. Banco no Postgres da VPS
 
 Crie um banco e um usuário só do Mineirão no Postgres que já existe:

@@ -1,6 +1,8 @@
 # Mineirão: site + cardápio + painel + API num container só (Node 22, Hono).
 # docker build -t mineirao . && docker run --env-file .env -p 8788:8788 mineirao
 FROM node:22-alpine
+# deploy/prod-2/publica.sh limpa versões velhas só com este rótulo (não encosta em imagem de outro projeto)
+LABEL projeto=mineirao
 
 ENV NODE_ENV=production
 WORKDIR /app
