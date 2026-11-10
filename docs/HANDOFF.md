@@ -7,6 +7,8 @@ Para o Vitor (e para o Claude Code que for trabalhar com ele). Estado em 10/11/2
 > [deploy/prod-2/LEIA-ME.md](../deploy/prod-2/LEIA-ME.md). Os dois pontos de atenção do checklist e da regra
 > do domínio já estão resolvidos no código (ver abaixo). Homologação no ar desde 10/11 em
 > https://mineirao.2-31-55-9.sslip.io (cardápio de exemplo; login de teste em `/opt/mineirao/ACESSOS.txt`).
+> **Domínio virado para o prod-2 no mesmo dia** (DNS na Cloudflare, nuvem cinza): o site sai de lá e o painel
+> fica em https://painel.restaurantemineirao.com.br. Pendências em `deploy/prod-2/LEIA-ME.md`.
 
 ## O que existe e onde está no ar
 
