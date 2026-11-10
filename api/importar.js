@@ -10,6 +10,9 @@ import { hashSenha } from './util.js';
 
 /** Importa `dados` (o JSON da exportação) em `db`. Recusa banco que já tem cardápio. */
 export async function importar(db, dados, { donoEmail = '', donoSenha = '', log = () => {} } = {}) {
+  // arquivo errado (ex.: o {"erro":"Faça login"} de uma exportação sem sessão) não pode "importar" nada em silêncio
+  if (!Array.isArray(dados?.categorias) || !dados.categorias.length || !Array.isArray(dados?.produtos))
+    throw new Error('o arquivo não parece uma exportação do painel (não tem cardápio)');
   await instalar(db);
   if (await db.get('SELECT id FROM categorias LIMIT 1')) throw new Error('o banco de destino não está vazio (já tem cardápio)');
   const senhaDono = donoSenha ? await hashSenha(donoSenha) : null;

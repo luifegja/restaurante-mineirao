@@ -2,6 +2,12 @@
 
 Para o Vitor (e para o Claude Code que for trabalhar com ele). Estado em 10/11/2026.
 
+> **Atualização 10/11 (Vítor):** a VPS é o **prod-2** (Hetzner, `2.31.55.9`) e site, cardápio e painel vão
+> todos para lá. O passo a passo concreto (instalação, publicação, DNS) está em
+> [deploy/prod-2/LEIA-ME.md](../deploy/prod-2/LEIA-ME.md). Os dois pontos de atenção do checklist e da regra
+> do domínio já estão resolvidos no código (ver abaixo). Homologação no ar desde 10/11 em
+> https://mineirao.2-31-55-9.sslip.io (cardápio de exemplo; login de teste em `/opt/mineirao/ACESSOS.txt`).
+
 ## O que existe e onde está no ar
 
 | Peça | Situação |
@@ -27,14 +33,14 @@ O domínio próprio mostra só o site: `functions/_middleware.js` bloqueia card�
 
 1. Clonar, `npm ci`, `cp .env.example .env`, `npm run dev:node`, rodar o `/api/setup` local (README) e abrir `/admin/`.
 2. `npm test` e `npm run test:pg` verdes na sua máquina.
-3. Na VPS, seguir [MIGRACAO.md](MIGRACAO.md) passos 1 e 2 num subdomínio de homologação. **Não validei `docker build` nem `docker compose` aqui (a máquina do Luiz não tem Docker)**: o primeiro build na VPS é a validação; o `server.js` e a API já foram testados em Node com SQLite e com Postgres (PGlite).
+3. Na VPS, seguir [MIGRACAO.md](MIGRACAO.md) passos 1 e 2 num subdomínio de homologação. **Não validei `docker build` nem `docker compose` aqui (a máquina do Luiz não tem Docker)**: o primeiro build na VPS é a validação; o `server.js` e a API já foram testados em Node com SQLite e com Postgres (PGlite). *Validado em 10/11 (Vítor): imagem montada e testada num Postgres 17 de verdade, com setup, pedido, subdomínios, exportar → importar e checklist.*
 4. Ligar a Evolution na homologação e testar o fluxo: pedido → "recebido" → aceitar → confirmação com previsão.
 5. Só então importar os dados reais e virar o DNS (MIGRACAO.md passos 3 a 5).
 
 ## Pontos de atenção na migração
 
-- **Checklist de implantação (`/checklist/`)** usa o KV do Cloudflare (`functions/api/tasks.js`), não a API Hono. Na VPS ele não funciona sem portar essa rota (é um GET/PUT de um JSON; dá para virar uma linha na tabela `config`). Exporte o JSON atual com `GET https://restaurante-mineirao.pages.dev/api/tasks` antes de desligar o Pages.
-- **Regra "domínio mostra só o site"** vive no middleware do Cloudflare. Na VPS, reproduzir no proxy ou no `server.js` enquanto o cardápio for demonstrativo.
+- **Checklist de implantação (`/checklist/`)** usa o KV do Cloudflare (`functions/api/tasks.js`), não a API Hono. *Resolvido:* no Node a API responde `GET/PUT /api/tasks` (tabela `config`, chave `checklist`, vai junto no backup). Copie o JSON atual com `GET https://restaurante-mineirao.pages.dev/api/tasks` antes de desligar o Pages.
+- **Regra "domínio mostra só o site"** vive no middleware do Cloudflare. *Resolvido:* as regras foram para `api/dominio.js`, usado pelo middleware e pelo `server.js` (ligado por `DOMINIO` no `.env`), junto com os subdomínios `painel.` e `cardapio.`.
 - **QR das mesas** são assinados com `MESA_SECRET` (ou `ADMIN_KEY`). Mesma chave na VPS, e atualizar a URL base no painel (*Configurações → Link do cardápio nos QR codes*) antes de imprimir.
 - **Cabeçalhos de segurança** (CSP do painel etc.) saem do próprio app lendo `public/_headers`. Se o proxy acrescentar outra CSP, ela soma e pode quebrar o painel.
 - **Sessões**: cookie `mn_sess`, `Secure` fora de localhost. Atrás de proxy HTTPS está ok.

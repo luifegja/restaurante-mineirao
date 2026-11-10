@@ -93,6 +93,8 @@ export async function conferirSenha(senha, hash) {
     return iguais(h, esperado);
   } catch { return false; }
 }
+/** Liga/desliga vindo do .env: só "1", "true", "sim", "yes" e "on" ligam. "0" e vazio desligam. */
+export const ligado = (v) => ['1', 'true', 'sim', 'yes', 'on'].includes(String(v ?? '').trim().toLowerCase());
 /** Comparação em tempo constante de strings do mesmo tamanho. */
 export function iguais(a, b) {
   a = String(a); b = String(b);

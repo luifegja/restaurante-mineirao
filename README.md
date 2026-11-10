@@ -61,6 +61,9 @@ midia/          fotos e logo de origem (brutos pesados ficam fora do git)
 
 ## Rodar na VPS
 
+A VPS do projeto é o **prod-2**: instalação, publicação (`deploy/prod-2/publica.sh`) e DNS em
+[deploy/prod-2/LEIA-ME.md](deploy/prod-2/LEIA-ME.md). O roteiro abaixo é o genérico, para qualquer VPS.
+
 ```bash
 cp .env.example .env              # DATABASE_URL do Postgres, ADMIN_KEY, API_TOKEN etc.
 docker compose up -d --build      # app em 127.0.0.1:8788, com healthcheck em /api/saude

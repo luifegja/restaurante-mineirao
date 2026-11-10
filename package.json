@@ -10,7 +10,7 @@
     "start": "node api/server.js",
     "dev:node": "node --watch api/server.js",
     "dev:cf": "wrangler pages dev public --port 8811",
-    "test": "node --test api/app.test.js",
+    "test": "node --test api/app.test.js api/dominio.test.js",
     "test:pg": "node --test api/pg.test.js",
     "e2e": "python testes/e2e.py",
     "schema": "node api/schema-pg.js",

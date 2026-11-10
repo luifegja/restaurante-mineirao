@@ -145,7 +145,7 @@ async function save() {
   data.updated = new Date().toISOString();
   render();
   try {
-    const r = await fetch('/api/tasks', {method: 'PUT', headers: {'x-key': key}, body: JSON.stringify(data)});
+    const r = await fetch('/api/tasks', {method: 'PUT', headers: {'x-key': key, 'content-type': 'application/json'}, body: JSON.stringify(data)});
     if (r.status === 403) { toast('Chave inválida'); try { localStorage.removeItem('mnk'); } catch (e) {} }
     else toast(r.ok ? 'Salvo' : 'Erro ao salvar');
   } catch (e) { toast('Sem conexão: não salvou'); }

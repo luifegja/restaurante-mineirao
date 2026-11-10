@@ -60,6 +60,22 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     return c.json({ ok: true, inseridos: n });
   });
 
+  /* ---------- checklist de implantação (/checklist/): leitura aberta, gravação com a ADMIN_KEY ---------- */
+  // No Cloudflare quem responde é functions/api/tasks.js (KV; rota exata tem prioridade sobre esta).
+  // No Node (prod-2) o mesmo JSON fica na tabela config, chave "checklist", e vai junto no backup.
+  app.get('/tasks', async (c) => {
+    const l = await db(c).get('SELECT valor FROM config WHERE chave = ?', ['checklist']);
+    return c.body(l?.valor || 'null', 200, { 'content-type': 'application/json' });
+  });
+  app.put('/tasks', async (c) => {
+    if (!(await segredoConfere(c.req.header('x-key'), c.env?.ADMIN_KEY))) return c.text('forbidden', 403);
+    const texto = await c.req.text();
+    if (texto.length > 200000) return c.text('too large', 413);
+    try { JSON.parse(texto); } catch { return c.text('bad json', 400); }
+    await db(c).batch([['DELETE FROM config WHERE chave = ?', ['checklist']], ['INSERT INTO config (chave, valor) VALUES (?, ?)', ['checklist', texto]]]);
+    return c.text('ok');
+  });
+
   /* ---------- público ---------- */
   async function cardapioPublico(c, tudo = false) {
     const cfg = await lerConfig(db(c));

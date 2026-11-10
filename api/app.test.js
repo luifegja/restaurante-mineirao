@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { criarApp } from './app.js';
 import { sqlite } from './db.js';
-import { situacao, PADRAO } from './config.js';
+import { situacao, PADRAO, lerConfig } from './config.js';
 import { csv, dinheiro, normalizarTel } from './util.js';
+import { ipDe } from './limites.js';
 import { cupomTexto } from './notificar.js';
 
 const ENV = { ADMIN_KEY: 'chave', API_TOKEN: 'tok' };
@@ -379,6 +380,7 @@ teste('backup: o que o painel exporta volta inteiro num banco novo (fotos, pedid
   cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
   const exp = (await json('/api/admin/exportar')).body;
   const destino = process.env.TESTE_PG ? await (await import('./pglite.js')).pgliteDb() : sqlite(new DatabaseSync(':memory:'));
+  await assert.rejects(() => importar(destino, { erro: 'Faça login' }), /não parece uma exportação/);
   const r = await importar(destino, exp, { donoEmail: 'dona@x.com', donoSenha: 'nova-senha' });
   assert.equal(r.contagem.pedidos, exp.pedidos.length);
   assert.equal(r.contagem.fotos, exp.fotos.length);
@@ -395,4 +397,26 @@ teste('backup: o que o painel exporta volta inteiro num banco novo (fotos, pedid
   const numMax = Math.max(...exp.pedidos.map((p) => p.numero));
   assert.equal((await novo.json()).numero, numMax + 1, 'numeração continua de onde parou');
   await assert.rejects(() => importar(destino, exp), /não está vazio/);
+});
+
+teste('checklist de implantação (VPS): leitura aberta, gravação só com a ADMIN_KEY, fora da configuração da loja', async () => {
+  assert.equal(await (await req('/api/tasks')).text(), 'null');
+  assert.equal((await req('/api/tasks', { method: 'PUT', body: '{"a":1}' })).status, 403);
+  assert.equal((await req('/api/tasks', { method: 'PUT', body: '{"a":1}', headers: { 'x-key': 'errada' } })).status, 403);
+  assert.equal((await req('/api/tasks', { method: 'PUT', body: '{a', headers: { 'x-key': 'chave' } })).status, 400);
+  const lista = { tarefas: [{ id: 1, feito: true }, { id: 2, feito: false }] };
+  assert.equal((await req('/api/tasks', { method: 'PUT', body: JSON.stringify(lista), headers: { 'x-key': 'chave' } })).status, 200);
+  assert.equal((await req('/api/tasks', { method: 'PUT', body: JSON.stringify(lista), headers: { 'x-key': 'chave' } })).status, 200, 'gravar de novo substitui');
+  const r = await req('/api/tasks');
+  assert.deepEqual(await r.json(), lista);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal((await lerConfig(db)).checklist, undefined);
+  assert.equal((await json('/api/cardapio')).status, 200);
+});
+
+teste('rate limit: só confia no X-Forwarded-For com CONFIAR_PROXY ligado ("0" desliga)', () => {
+  const ctx = (CONFIAR_PROXY) => ({ env: { CONFIAR_PROXY }, req: { header: (n) => ({ 'x-forwarded-for': '203.0.113.9, 10.0.0.1', 'x-real-ip': '10.0.0.1' })[n] } });
+  assert.equal(ipDe(ctx('1')), '203.0.113.9');
+  assert.equal(ipDe(ctx('0')), '10.0.0.1');
+  assert.equal(ipDe(ctx(undefined)), '10.0.0.1');
 });

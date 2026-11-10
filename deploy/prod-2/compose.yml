@@ -1,0 +1,35 @@
+# Mineirão no prod-2: um contêiner só (site + cardápio + painel + API) na rede da infra.
+# Vive em /opt/mineirao no servidor e chega lá por deploy/prod-2/publica.sh. Não editar lá.
+#
+# - Banco: o Postgres da infra (contêiner infra-postgres), papel e banco "mineirao" (instala.sh).
+# - Proxy: o Caddy da infra fala com este contêiner pelo NOME (mineirao-web:8788). Nenhuma porta
+#   publicada no servidor.
+# - Imagem: construída fora e trocada por etiqueta: mineirao-web:atual (no ar) e :anterior (para
+#   voltar com publica.sh --voltar). O commit no ar fica em /opt/mineirao/VERSAO.
+# - Segredos: /opt/mineirao/.env (600), gerado no próprio servidor por instala.sh.
+name: mineirao
+
+services:
+  mineirao-web:
+    image: mineirao-web:atual
+    container_name: mineirao-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8788"
+      # sempre atrás do Caddy: IP real pelo X-Forwarded-For e https pelo X-Forwarded-Proto
+      CONFIAR_PROXY: "1"
+    networks: [infra]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8788/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+
+networks:
+  infra:
+    external: true
+    name: infra
