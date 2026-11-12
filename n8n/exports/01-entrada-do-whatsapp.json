@@ -1,0 +1,267 @@
+{
+  "name": "mineirao - 01 - entrada do whatsapp",
+  "id": "mineiraoIAwf0001",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Entrada do WhatsApp\nA Evolution manda cada mensagem (MESSAGES_UPSERT) para o webhook com o token no caminho.\nA API decide tudo (cliente, eco da IA, equipe respondendo pelo celular, IA desligada, modo de teste) e devolve\nas conversas que a IA deve responder. **Execuções não são salvas**: o corpo da Evolution traz a apikey da instância.",
+        "width": 640,
+        "height": 200
+      },
+      "id": "9a09ca74-95a9-0170-a172-26bd72db7bc4",
+      "name": "Nota 41748e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mineirao-whatsapp/MINEIRAO_WEBHOOK_TOKEN",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "4ca8d71d-f1d2-807d-335d-6aeae69faedd",
+      "name": "Webhook WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "933a7810-6968-723f-bbe0-08d82897cebb"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/entrada",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || {}) }}"
+      },
+      "id": "ba71cc5f-f3b0-b473-0e65-6ef8ef90b343",
+      "name": "Registrar na API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {};\nreturn (Array.isArray(r.processar) ? r.processar : []).map((id) => ({ json: { conversa_id: String(id) } }));"
+      },
+      "id": "ef15578b-6101-8ec7-de1d-a221737b24b8",
+      "name": "Conversas a responder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mineiraoIAwf0010",
+          "mode": "list",
+          "cachedResultName": "mineirao - 10 - pipeline IA"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversa_id": "={{ $json.conversa_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversa_id",
+              "displayName": "conversa_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "mode": "each"
+      },
+      "id": "f73721da-c4c5-3b7d-752c-4fdc4f390392",
+      "name": "Pipeline (WF-10)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mineirao-teste/MINEIRAO_WEBHOOK_TOKEN",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "78bd689a-56b8-e606-75be-ea997217c49c",
+      "name": "Webhook Testar IA",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        260
+      ],
+      "webhookId": "cb34aeeb-475d-43e2-369b-38fb3d6edd02"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {};\nconst id = String(b.conversa_id || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40);\nreturn id ? [{ json: { conversa_id: id } }] : [];"
+      },
+      "id": "e76f3ba1-b9d3-2d26-9a96-3f1fe955c1e6",
+      "name": "Conversa de teste",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mineiraoIAwf0010",
+          "mode": "list",
+          "cachedResultName": "mineirao - 10 - pipeline IA"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversa_id": "={{ $json.conversa_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversa_id",
+              "displayName": "conversa_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "mode": "each"
+      },
+      "id": "c7921376-40e2-2998-a175-47ea633afa0e",
+      "name": "Pipeline teste (WF-10)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Registrar na API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar na API": {
+      "main": [
+        [
+          {
+            "node": "Conversas a responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversas a responder": {
+      "main": [
+        [
+          {
+            "node": "Pipeline (WF-10)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Testar IA": {
+      "main": [
+        [
+          {
+            "node": "Conversa de teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversa de teste": {
+      "main": [
+        [
+          {
+            "node": "Pipeline teste (WF-10)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo",
+    "errorWorkflow": "mineiraoIAwfERR0"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

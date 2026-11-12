@@ -309,6 +309,10 @@ test('ciclo: contexto recusa conversa pausada e solta a trava; envio para se a e
   await v1('/ia/travar', { conversa_id: conv.id, execucao: 'p1' });
   await v1('/ia/lote', { conversa_id: conv.id, execucao: 'p1' });
   await entrada(upsert(tel, 'Deixa que eu respondo', { fromMe: true }));
+  // a conferência antes do envio também recusa e solta a trava
+  assert.deepEqual((await v1('/ia/pre-envio', { conversa_id: conv.id, execucao: 'p1' })).body, { acao: 'abortar', motivo: 'pausada' });
+  assert.equal((await conversaDe(tel)).trava, null);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'p1' });
   let r = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'p1' });
   assert.deepEqual(r.body, { ok: false, motivo: 'pausada' });
   assert.equal((await conversaDe(tel)).trava, null);

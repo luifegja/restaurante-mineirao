@@ -291,7 +291,7 @@ export async function preEnvio(db, cfg, conv, execucao) {
   conv = await conferirPausa(db, conv);
   const dec = decidir(cfg, conv);
   if (!dec.processar && conv.estado !== 'humano') {
-    await db.run("UPDATE ia_mensagens SET estado = 'ignorada' WHERE conversa_id = ? AND lote = ? AND estado = 'lote'", [conv.id, execucao]);
+    await concluir(db, conv, execucao, 'ignorada'); // a resposta pronta não sai; a trava solta aqui mesmo
     return { acao: 'abortar', motivo: dec.motivo };
   }
   const novas = await pendentesDe(db, conv);

@@ -1,0 +1,265 @@
+{
+  "name": "mineirao - 11 - envio picotado",
+  "id": "mineiraoIAwf0011",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Envio picotado\nUma mensagem por vez, com pausa proporcional ao tamanho (ritmo 0,2 no Testar IA) e o 'digitando…'\nda Evolution. A API grava antes de enviar (o eco não pausa a IA) e recusa se a equipe assumiu no meio:\naí o laço para.",
+        "width": 700,
+        "height": 180
+      },
+      "id": "8715e137-1195-e9c6-d7cc-7fbaa0dfd661",
+      "name": "Nota 7ed465",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"conversa_id\": \"abc123\",\n  \"execucao\": \"1\",\n  \"mensagens\": [\n    \"primeira\",\n    \"segunda\"\n  ],\n  \"ritmo\": 1\n}"
+      },
+      "id": "be89b5af-dc67-f878-308b-09cb9155c251",
+      "name": "Quando chamado pelo WF-10",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $input.first().json || {};\nconst r = Number(t.ritmo); const ritmo = r > 0 && r <= 1 ? r : 1;\nconst msgs = (Array.isArray(t.mensagens) ? t.mensagens : []).map((s) => String(s || '').trim()).filter(Boolean).slice(0, 6);\nreturn msgs.map((texto, i) => {\n  const ms = Math.min(6000, Math.max(i === 0 ? 1500 : 2500, texto.length * 45)) * ritmo;\n  return { json: { conversa_id: t.conversa_id, execucao: String(t.execucao), texto, indice: i,\n    espera_s: Math.max(0.2, Math.round(ms / 2 / 100) / 10), digitando_ms: Math.round(ms / 2) } };\n});"
+      },
+      "id": "5a0c898a-78da-adf8-d4e4-465470981d4c",
+      "name": "Bolhas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "f7c9788c-eea2-0200-cbf0-147f52276a8f",
+      "name": "Uma por vez",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.espera_s }}",
+        "unit": "seconds"
+      },
+      "id": "fa13b96c-1e87-a163-3dd5-05d091128738",
+      "name": "Pausa entre mensagens",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        120
+      ],
+      "webhookId": "a0ca3f07-b873-ebca-c758-3a8b418699bd"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/enviar",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $json.conversa_id, execucao: $json.execucao, texto: $json.texto, indice: $json.indice, digitando_ms: $json.digitando_ms }) }}"
+      },
+      "id": "d3aa7b7e-79cd-7776-1ad2-534a54b5eb64",
+      "name": "Enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        880,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok === false && ['pausada', 'desligada', 'trava_perdida'].includes($json.motivo) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7262ffbf-2ee5-0735-5db0-442d08ee02ce",
+      "name": "Parar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f200dc72-5dd2-cf69-ed44-883e2322961d",
+      "name": "Interrompido",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let enviadas = 0, falhas = 0;\nfor (let r = 0; r < 10; r++) {\n  let itens; try { itens = $('Enviar').all(0, r); } catch (e) { break; }\n  if (!itens || !itens.length) break;\n  for (const i of itens) (i.json && i.json.ok ? enviadas++ : falhas++);\n}\nreturn [{ json: { enviadas, falhas } }];"
+      },
+      "id": "b783608a-ba3e-d137-861a-a9391d08c60c",
+      "name": "Resultado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -120
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Quando chamado pelo WF-10": {
+      "main": [
+        [
+          {
+            "node": "Bolhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bolhas": {
+      "main": [
+        [
+          {
+            "node": "Uma por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uma por vez": {
+      "main": [
+        [
+          {
+            "node": "Resultado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pausa entre mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pausa entre mensagens": {
+      "main": [
+        [
+          {
+            "node": "Enviar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar": {
+      "main": [
+        [
+          {
+            "node": "Parar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parar?": {
+      "main": [
+        [
+          {
+            "node": "Interrompido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Uma por vez",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo",
+    "errorWorkflow": "mineiraoIAwfERR0",
+    "callerPolicy": "workflowsFromAList",
+    "callerIds": "mineiraoIAwf0010"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
