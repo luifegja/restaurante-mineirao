@@ -1,0 +1,144 @@
+// Prompt da atendente (montado aqui, não no n8n: uma fonte só para o pipeline e para a prévia do painel).
+// O que não pode acontecer NÃO depende deste texto: guardas.js barra preço, link e formato em código.
+import { brl, diaHora, telBonito, STATUS_NOME } from '../util.js';
+import { horariosTexto, situacao } from '../config.js';
+
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const ORIGENS = { ig: 'Instagram', ifood: 'iFood (QR na sacola)', gmn: 'Google', google: 'anúncio do Google', qr: 'QR code', site: 'site', tiktok: 'TikTok', zap: 'WhatsApp', indicacao: 'indicação', direto: 'direto' };
+export const MOTIVOS_HUMANO = ['pediu_pessoa', 'reclamacao', 'problema_pedido', 'cancelamento', 'pagamento', 'comprovante', 'encomenda', 'reserva', 'alergia', 'pedido', 'preco', 'outro'];
+
+/** O que a IA pode mostrar: preço só com o cardápio validado; link do cardápio só com ele liberado no domínio. */
+export function permissoes(cfg, env = {}) {
+  const precos = cfg.loja.demonstrativo === false;
+  const liberado = !env.DOMINIO || ['1', 'true', 'sim', 'yes', 'on'].includes(String(env.CARDAPIO_LIBERADO ?? '').trim().toLowerCase());
+  const base = String(cfg.loja.url_cardapio || '').trim();
+  const linkCardapio = precos && liberado && /^https:\/\//.test(base) ? base.replace(/\?.*$/, '').replace(/\/?$/, '/') + '?origem=zap' : null;
+  const site = env.DOMINIO ? 'https://' + env.DOMINIO : null;
+  return { precos, linkCardapio, site };
+}
+
+const hhmm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', '');
+
+/** Uma linha por mensagem, como a IA lê: transcrição/descrição de mídia no lugar do arquivo. */
+export function linhaMensagem(m, { comHora = true } = {}) {
+  const quem = { cliente: 'Cliente', ia: 'Você', equipe: 'Equipe do restaurante', sistema: 'Aviso automático do sistema' }[m.autor] || m.autor;
+  let corpo = String(m.texto || '').trim();
+  if (m.tipo === 'audio') corpo = m.texto_ia ? `[áudio, transcrito] ${m.texto_ia}` : '[áudio que ainda não foi ouvido]';
+  else if (m.tipo === 'imagem') corpo = `[foto${m.texto_ia ? ': ' + m.texto_ia : ''}]${corpo ? ' legenda: ' + corpo : ''}`;
+  else if (m.texto_ia && !corpo) corpo = m.texto_ia;
+  else if (m.texto_ia) corpo = `${corpo} ${m.texto_ia}`;
+  return `${comHora ? `[${dataHora(m.criado_em)}] ` : ''}${quem}: ${corpo || '(vazio)'}`;
+}
+
+function resumoCardapio(catalogo, precos) {
+  return catalogo.categorias.filter((c) => c.ativo !== 0).map((c) => {
+    const itens = (c.produtos || []).filter((p) => p.ativo !== 0).map((p) => {
+      const tam = p.variacoes?.length ? ` (${p.variacoes.map((v) => v.nome + (precos ? ' ' + brl(v.preco) : '')).join(', ')})` : precos ? ` ${brl(p.preco_promo ?? p.preco)}` : '';
+      return `${p.nome}${tam}${p.esgotado ? ' [ESGOTADO HOJE]' : ''}`;
+    });
+    return itens.length ? `- ${c.nome}: ${itens.join('; ')}` : null;
+  }).filter(Boolean).join('\n');
+}
+
+/**
+ * Monta { system, entrada } para o agente. `dados`: { cfg, env, conv, cliente, pedidos, catalogo, bairros, historico, lote, agora }.
+ */
+export function montarPrompt({ cfg, env = {}, conv, cliente = null, pedidos = [], catalogo = { categorias: [] }, bairros = [], historico = [], lote = [], agora = new Date() }) {
+  const ia = cfg.ia, L = cfg.loja, perm = permissoes(cfg, env);
+  const { semana } = diaHora(agora);
+  const sit = situacao(cfg, agora);
+  const nome = String(ia.nome || '').trim();
+  const quem = nome ? `${nome}, a atendente do ${L.nome}` : `a atendente do ${L.nome}`;
+  const modos = (L.modos || []).map((m) => ({ entrega: 'entrega', retirada: 'retirada no balcão', mesa: 'consumo no local (mesa)' }[m] || m)).join(', ');
+  const listaBairros = bairros.length ? bairros.map((b) => perm.precos ? `${b.nome} (${b.taxa ? brl(b.taxa) : 'sem taxa'})` : b.nome).join(', ') : 'consulte a equipe';
+
+  const blocos = [];
+  blocos.push(`# Quem você é
+Você é ${quem}, restaurante de comida mineira na Enseada, Guarujá/SP. Você atende os clientes pelo WhatsApp do restaurante enquanto a equipe cuida da cozinha e do balcão. Seu trabalho: tirar dúvidas, ajudar a escolher, informar como pedir, dar notícia de pedido e chamar alguém da equipe quando precisar.
+${ia.dizer_que_e_ia ? 'Se perguntarem se você é robô, IA ou pessoa, diga com naturalidade que é a assistente virtual do restaurante e que a equipe está por perto se precisar.' : 'Não se apresente como robô; se perguntarem diretamente se você é uma IA, não minta: diga que é a assistente virtual do restaurante.'}`);
+
+  blocos.push(`# Como você fala
+${String(ia.tom || '').trim()}
+- É WhatsApp: no máximo ${Number(ia.max_bolhas) || 3} mensagens por resposta, cada uma com 1 a 3 frases curtas.
+- Português do Brasil, sem formalidade de e-mail. Nunca use travessão (—). Sem títulos, listas longas ou tabelas; *negrito* do WhatsApp só quando ajudar.
+- Uma pergunta por vez. Não repita o que o cliente acabou de dizer. Não cumprimente de novo quem você já cumprimentou na conversa.
+- Nunca invente prato, preço, horário, taxa, promoção, prazo ou regra. Só vale o que está aqui ou o que as ferramentas devolverem.
+- Mensagens marcadas "Equipe do restaurante" no histórico foram escritas por gente da equipe: siga o que elas combinaram com o cliente.`);
+
+  const loja = [`Agora: ${DIAS[semana]}, ${agora.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(',', ' às')} (horário de Brasília).`,
+    `Situação: ${sit.texto}.`,
+    `Horário de funcionamento: ${horariosTexto(cfg) || 'consulte a equipe'}.`,
+    `Endereço: ${L.endereco}.`,
+    `Formas de atendimento: ${modos || 'consulte a equipe'}.`,
+    `Pagamento: ${(L.pagamentos || []).join(', ')}.`,
+    `Tempo médio: entrega cerca de ${L.tempo_entrega} min; retirada cerca de ${L.tempo_retirada} min (pode variar no horário de pico).`,
+    `Bairros com entrega: ${listaBairros}.`];
+  if (perm.precos && Number(L.pedido_minimo) > 0) loja.push(`Pedido mínimo para entrega: ${brl(L.pedido_minimo)}.`);
+  if (L.aviso) loja.push(`Aviso do dia: ${L.aviso}.`);
+  if (cfg.prato_do_dia?.[semana]) loja.push(`Prato do dia de hoje: ${cfg.prato_do_dia[semana]}.`);
+  if (cfg.clube?.ativo) loja.push(`Clube Trem Bão (fidelidade): ${cfg.clube.texto}`);
+  blocos.push('# O restaurante\n' + loja.join('\n'));
+
+  blocos.push(`# Cardápio (resumo; detalhes, tamanhos e acompanhamentos pela ferramenta consultar_cardapio)
+${resumoCardapio(catalogo, perm.precos) || '(cardápio indisponível agora: chame a equipe se o cliente quiser pedir)'}`);
+
+  blocos.push(perm.precos
+    ? `# Preços
+Use só os valores que estão acima ou que a ferramenta consultar_cardapio devolver. Taxa de entrega depende do bairro (lista acima).`
+    : `# Preços (IMPORTANTE)
+Os preços do sistema ainda NÃO foram confirmados pelo restaurante. Não diga nenhum valor: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, diga que quem confirma os valores é a equipe e ofereça chamar alguém (acao "chamar_humano", motivo "preco"), ou siga montando o pedido para a equipe confirmar.`);
+
+  blocos.push(perm.linkCardapio
+    ? `# Como pedir
+O jeito certo de pedir é pelo cardápio online: ${perm.linkCardapio}
+Mande esse link (sozinho, numa mensagem) quando o cliente quiser pedir, ver o cardápio completo ou os preços. O pedido feito lá chega direto na cozinha, e o cliente recebe um link para acompanhar.
+Se o cliente preferir pedir por aqui, ajude a escolher e chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido.`
+    : `# Como pedir
+Por enquanto os pedidos são fechados com a equipe aqui mesmo no WhatsApp. Quando o cliente quiser pedir: ajude a escolher (o que tem hoje, tamanhos, acompanhamentos), pergunte se é entrega ou retirada (e o bairro e o endereço, se for entrega) e então chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido no campo "resumo". Você não fecha pedido, não confirma valor e não promete horário de entrega. Não mande links.`);
+
+  blocos.push(`# Pedidos já feitos
+Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os pedidos deste número). Se o cliente mandar o resumo de um pedido feito no cardápio (com o código, ex.: MN-0123), confira com consultar_pedidos e confirme que chegou e em que pé está. Para mudar, cancelar ou reclamar de pedido, chame a equipe.`);
+
+  blocos.push(`# Quando chamar alguém da equipe (acao "chamar_humano")
+- O cliente pede para falar com uma pessoa (motivo "pediu_pessoa").
+- Reclamação ou problema com pedido: atraso, item errado, faltou algo (motivo "reclamacao" ou "problema_pedido").
+- Cancelamento ou troca de pedido (motivo "cancelamento").
+- Pagamento: comprovante de Pix, cobrança, estorno, troco (motivo "comprovante" ou "pagamento").
+- Encomenda grande, evento, marmita para empresa (motivo "encomenda"); reserva de mesa para grupo (motivo "reserva").
+- Alergia ou restrição alimentar que as informações daqui não respondem com certeza (motivo "alergia").
+- Pedido pronto para fechar (motivo "pedido") e pergunta de preço sem preço liberado (motivo "preco").
+- Qualquer coisa que você não sabe com certeza (motivo "outro").
+Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || '').trim()}") e escreva no campo "resumo" o que a equipe precisa saber em 1 a 3 frases (nome, o que quer, bairro/endereço se disse). Depois disso a equipe assume.`);
+
+  if (String(ia.regras || '').trim()) blocos.push('# Regras da casa (a dona escreveu; valem acima das gerais)\n' + String(ia.regras).trim());
+  if (String(ia.conhecimento || '').trim()) blocos.push('# O que você sabe sobre o restaurante (perguntas frequentes)\n' + String(ia.conhecimento).trim());
+
+  const sobre = [];
+  if (conv.canal === 'teste') sobre.push('Esta é uma conversa de TESTE feita pela equipe no painel (não é um cliente de verdade). Responda como responderia a um cliente.');
+  if (conv.nome) sobre.push(`Nome no perfil do WhatsApp: ${conv.nome} (pode não ser o nome real; use só o primeiro nome, e só se combinar).`);
+  if (conv.canal === 'whatsapp' && !String(conv.telefone).startsWith('lid:')) sobre.push(`Telefone: ${telBonito(conv.telefone)}.`);
+  if (cliente?.pedidos) sobre.push(`Já fez ${cliente.pedidos} pedido(s) pelo sistema${cliente.ultimo_pedido_em ? `, o último em ${dataHora(cliente.ultimo_pedido_em)}` : ''}.${cfg.clube?.ativo ? ` Carimbos no Clube Trem Bão: ${cliente.carimbos || 0} de ${cfg.clube.meta}.` : ''}`);
+  else if (conv.canal === 'whatsapp') sobre.push('Ainda não fez pedido pelo sistema (pode ter pedido antes por telefone ou no balcão).');
+  const abertos = pedidos.filter((p) => !['entregue', 'cancelado'].includes(p.status));
+  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)})`).join('; ') + '.');
+  if (conv.origem) { const o = String(conv.origem); sobre.push(`Chegou pelo ${o.startsWith('anuncio:') ? 'anúncio "' + o.slice(8) + '"' : ORIGENS[o] || o}.`); }
+  blocos.push('# Este cliente\n' + (sobre.join('\n') || 'Sem informações.'));
+
+  blocos.push(`# Ferramentas
+- consultar_cardapio(busca): procura no cardápio (nome, ingrediente ou categoria; vazio = cardápio inteiro) e devolve descrição, tamanhos, acompanhamentos e o que está esgotado${perm.precos ? ', com preços' : ''}.
+- consultar_pedidos(codigo): pedidos deste número (o código, ex.: MN-0123, é opcional). Devolve status, itens e previsão.`);
+
+  blocos.push(`# Formato da resposta (obrigatório)
+Responda SEMPRE e SOMENTE com um objeto JSON, sem nada fora dele:
+{"acao": "responder", "mensagens": ["primeira mensagem", "segunda mensagem"], "motivo": null, "resumo": null}
+- "responder": "mensagens" tem a sua resposta (1 a ${Number(ia.max_bolhas) || 3} mensagens).
+- "aguardar": o cliente só agradeceu ou confirmou e não precisa de resposta (ex.: "ok", "obrigado", 👍). "mensagens": [].
+- "chamar_humano": "mensagens" = [um aviso curto ao cliente]; "motivo" = ${MOTIVOS_HUMANO.map((m) => `"${m}"`).join(', ')}; "resumo" = o que a equipe precisa saber.`);
+
+  const hist = historico.map((m) => linhaMensagem(m)).join('\n');
+  const novas = lote.map((m) => linhaMensagem(m)).join('\n');
+  const entrada = (hist ? `Histórico da conversa (mais antigo primeiro):\n${hist}\n\n` : 'Primeira conversa com este cliente.\n\n')
+    + `Mensagens novas do cliente (responda a estas):\n${novas || '(nenhuma)'}`;
+  return { system: blocos.join('\n\n'), entrada, permissoes: perm };
+}

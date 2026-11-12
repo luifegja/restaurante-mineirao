@@ -44,6 +44,11 @@ test('painel.: a raiz abre o painel; API e arquivos passam', () => {
 
 test('cardapio.: vai para o site até liberar; depois a raiz abre o cardápio com a origem e a mesa', () => {
   assert.deepEqual(rota(`https://cardapio.${D}/?origem=qr&mesa=3`, node), { redirecionar: `https://${D}/`, status: 302 });
+  // o acompanhamento do pedido (link do WhatsApp) já funciona antes de liberar; o cardápio não
+  assert.deepEqual(rota(`https://cardapio.${D}/pedido/?c=MN-0001&k=x`, node), { livre: true });
+  assert.deepEqual(rota(`https://cardapio.${D}/api/pedidos/MN-0001?k=x`, node), { livre: true });
+  assert.deepEqual(rota(`https://cardapio.${D}/cardapio/`, node), { redirecionar: `https://${D}/`, status: 302 });
+  assert.deepEqual(rota(`https://cardapio.${D}/api/cardapio`, node), { redirecionar: `https://${D}/`, status: 302 });
   const lib = { ...node, liberado: true };
   assert.deepEqual(rota(`https://cardapio.${D}/?origem=qr&mesa=3`, lib), { redirecionar: '/cardapio/?origem=qr&mesa=3', status: 302 });
   assert.deepEqual(rota(`https://cardapio.${D}/pedido/?c=MN-0001&k=x`, lib), { livre: true });

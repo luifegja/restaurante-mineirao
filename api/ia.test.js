@@ -1,0 +1,517 @@
+// node --test api/ia.test.js   (atendente de IA do WhatsApp: núcleo, guardas, proxy, rotas do n8n e do painel)
+// Sem rede: Evolution, OpenAI e n8n são um fetch de mentira. TESTE_PG=1 roda em Postgres embutido (PGlite).
+import { test, before, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { criarApp } from './app.js';
+import { sqlite } from './db.js';
+import { normalizarEvolution, origemDe, decidir, espera } from './ia/nucleo.js';
+import { validarTurno, lerSaida } from './ia/guardas.js';
+import { montarPrompt, permissoes } from './ia/prompt.js';
+import { prepararCorpo, custo } from './ia/modelo.js';
+import { PADRAO, lerConfig } from './config.js';
+
+const ENV = { ADMIN_KEY: 'chave', API_TOKEN: 'tok', EVOLUTION_URL: 'http://evo:8080', EVOLUTION_KEY: 'k-inst', EVOLUTION_INSTANCE: 'mineirao', WHATSAPP_AUTOMATICO: '0', OPENAI_API_KEY: 'sk-teste', IA_WEBHOOK_TOKEN: 'segredo-webhook', N8N_URL: 'http://n8n:5678' };
+const db = process.env.TESTE_PG ? await (await import('./pglite.js')).pgliteDb() : sqlite(new DatabaseSync(':memory:'));
+const app = criarApp(() => db);
+let cookie = '';
+let ip = 50;
+
+const req = (path, init = {}, env = ENV) => { ip += 1; return app.request('http://x' + path, { ...init, headers: { 'content-type': 'application/json', cookie, 'cf-connecting-ip': '10.1.0.' + (ip % 250), ...(init.headers || {}) } }, env); };
+const json = async (path, init, env) => { const r = await req(path, init, env); const t = await r.text(); let body; try { body = JSON.parse(t); } catch { body = t; } return { status: r.status, body }; };
+const BEARER = { authorization: 'Bearer tok' };
+const v1 = (path, body, env) => json('/api/v1' + path, { method: 'POST', body: JSON.stringify(body), headers: BEARER }, env);
+const v1get = (path, env) => json('/api/v1' + path, { headers: BEARER }, env);
+const adm = (path, method = 'GET', body) => json('/api/admin' + path, { method, body: body ? JSON.stringify(body) : undefined });
+
+/* ---------- fetch de mentira: Evolution, OpenAI e n8n ---------- */
+const fetchReal = globalThis.fetch;
+let chamadas = [];
+let roteiro = {};
+function fetchFalso(url, init = {}) {
+  const u = String(url);
+  let corpo = init.body;
+  if (typeof corpo === 'string') { try { corpo = JSON.parse(corpo); } catch {} }
+  chamadas.push({ url: u, metodo: init.method || 'GET', corpo, headers: init.headers || {} });
+  const resp = (obj, status = 200) => Promise.resolve(new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } }));
+  if (u.includes('/message/sendText/')) return resp(roteiro.envio ? roteiro.envio(corpo) : { key: { id: 'EVO' + chamadas.length, fromMe: true } }, 201);
+  if (u.includes('/instance/connectionState/')) return resp({ instance: { state: roteiro.estado || 'open' } });
+  if (u.includes('/chat/getBase64FromMediaMessage/')) return resp({ base64: 'T2dnUw==', mimetype: 'audio/ogg; codecs=opus' });
+  if (u.endsWith('/audio/transcriptions')) return resp({ text: 'quero uma marmita grande' });
+  if (u.endsWith('/chat/completions')) return roteiro.llm ? roteiro.llm(corpo) : resp({ id: 'c1', model: corpo.model, choices: [{ message: { content: '{"acao":"responder","mensagens":["oi"]}' } }], usage: { prompt_tokens: 1000, completion_tokens: 100 } });
+  if (u.includes('/webhook/mineirao-teste/')) return resp({ ok: true }, roteiro.n8n || 200);
+  return Promise.resolve(new Response('nao mapeado: ' + u, { status: 599 }));
+}
+afterEach(() => { globalThis.fetch = fetchReal; chamadas = []; roteiro = {}; });
+const simular = () => { globalThis.fetch = fetchFalso; };
+
+/* ---------- payloads da Evolution ---------- */
+let seq = 0;
+const upsert = (tel, msg, { fromMe = false, id, nome = 'Cliente Teste', jid } = {}) => ({
+  event: 'messages.upsert', instance: 'mineirao', apikey: 'TOKEN-DA-INSTANCIA',
+  data: { key: { remoteJid: jid || `${tel}@s.whatsapp.net`, fromMe, id: id || 'MSG' + (++seq) }, pushName: nome, message: typeof msg === 'string' ? { conversation: msg } : msg, messageTimestamp: 1 },
+});
+const entrada = (corpo, env) => v1('/ia/entrada', corpo, env);
+const ligarIa = (extra = {}) => db.run("DELETE FROM config WHERE chave = 'ia'").then(() => db.run('INSERT INTO config (chave, valor) VALUES (?, ?)', ['ia', JSON.stringify({ ligada: true, modo_teste: false, ...extra })]));
+const desligarIa = () => db.run("DELETE FROM config WHERE chave = 'ia'");
+const conversaDe = (tel) => db.get("SELECT * FROM ia_conversas WHERE canal = 'whatsapp' AND telefone = ?", [tel]);
+const msgsDe = async (tel) => db.all('SELECT * FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em', [(await conversaDe(tel)).id]);
+const envelhecer = (conversaId, segundos) => db.run('UPDATE ia_mensagens SET criado_em = ? WHERE conversa_id = ?', [new Date(Date.now() - segundos * 1000).toISOString(), conversaId]);
+
+before(async () => {
+  const r = await json('/api/setup', { method: 'POST', body: JSON.stringify({ email: 'dona@ia.com', senha: 'segredo1', nome: 'Dona' }), headers: { 'x-key': 'chave' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const abrir = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [['00:00', '23:59']]]));
+  await db.run('INSERT INTO config (chave, valor) VALUES (?, ?)', ['horarios', JSON.stringify(abrir)]);
+  const l = await req('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'dona@ia.com', senha: 'segredo1' }) });
+  cookie = (l.headers.get('set-cookie') || '').split(';')[0];
+});
+
+/* ================= unidades ================= */
+
+test('normalização da Evolution: texto, áudio, foto, localização, grupo, status, reação e LID com o número ao lado', () => {
+  const [t] = normalizarEvolution(upsert('5513991110000', 'oi'));
+  assert.equal(t.telefone, '5513991110000'); assert.equal(t.tipo, 'texto'); assert.equal(t.texto, 'oi'); assert.equal(t.de_mim, false);
+  const [a] = normalizarEvolution(upsert('5513991110000', { audioMessage: { seconds: 7, mimetype: 'audio/ogg' } }));
+  assert.equal(a.tipo, 'audio'); assert.equal(a.midia.segundos, 7); assert.equal(a.midia.chave.id, a.externo_id);
+  const [f] = normalizarEvolution(upsert('5513991110000', { imageMessage: { caption: 'olha', mimetype: 'image/jpeg' } }));
+  assert.equal(f.tipo, 'imagem'); assert.equal(f.texto, 'olha');
+  const [loc] = normalizarEvolution(upsert('5513991110000', { locationMessage: { degreesLatitude: -23.9, degreesLongitude: -46.2, address: 'Rua Bolívia' } }));
+  assert.match(loc.texto, /localização: Rua Bolívia/);
+  assert.equal(normalizarEvolution(upsert('120363@g.us', 'oi', { jid: '120363@g.us' }))[0].ignorar, 'grupo');
+  assert.equal(normalizarEvolution(upsert('x', 'oi', { jid: 'status@broadcast' }))[0].ignorar, 'status_ou_canal');
+  assert.equal(normalizarEvolution(upsert('5513991110000', { reactionMessage: { text: '👍' } }))[0].ignorar, 'reacao');
+  const lid = upsert('x', 'oi', { jid: '12345678901234@lid' });
+  lid.data.key.senderPn = '5513991112222@s.whatsapp.net';
+  assert.equal(normalizarEvolution(lid)[0].telefone, '5513991112222');
+  assert.equal(normalizarEvolution({ ...upsert('5513991110000', 'oi'), instance: 'outra' }, { EVOLUTION_INSTANCE: 'mineirao' })[0].ignorar, 'outra_instancia');
+  assert.equal(normalizarEvolution({ event: 'connection.update', data: {} })[0].ignorar, 'evento_connection.update');
+  const eph = normalizarEvolution(upsert('5513991110000', { ephemeralMessage: { message: { extendedTextMessage: { text: 'sumindo' } } } }))[0];
+  assert.equal(eph.texto, 'sumindo');
+});
+
+test('origem: etiqueta do site/cardápio no fim da mensagem e anúncio (CTWA)', () => {
+  assert.deepEqual(origemDe('Olá! Vim pelo site 🙂\n\n[SITE]', null), { origem: 'site', texto: 'Olá! Vim pelo site 🙂' });
+  assert.equal(origemDe('oi [IG]', null).origem, 'ig');
+  assert.equal(origemDe('oi [XPTO]', null).origem, null);
+  assert.equal(origemDe('oi', { externalAdReply: { sourceType: 'ad', title: 'Marmitex R$ 25' } }).origem, 'anuncio');
+});
+
+test('guardas: preço barrado com cardápio demonstrativo, link só o permitido, travessão, teto de bolhas, silêncio e erro', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO));
+  const perm = { precos: false, linkCardapio: null, site: 'https://restaurantemineirao.com.br' };
+  let v = validarTurno({ acao: 'responder', mensagens: ['O marmitex P sai por R$ 25,90 — e o G por 32 reais.', 'Veja em https://evil.com/x e https://restaurantemineirao.com.br'] }, { cfg, perm });
+  assert.equal(v.acao, 'enviar');
+  assert.ok(!/R\$|reais|—|evil/.test(v.mensagens.join(' ')), v.mensagens.join(' | '));
+  assert.match(v.mensagens[0], /valor a confirmar/);
+  assert.match(v.mensagens[1], /https:\/\/restaurantemineirao\.com\.br/);
+  assert.ok(v.avisos.includes('preco_removido') && v.avisos.includes('link_removido') && v.avisos.includes('travessao'));
+  // com preço liberado o valor passa; "15 min" e "2 marmitex" nunca são preço
+  v = validarTurno({ acao: 'responder', mensagens: ['R$ 25,90 e chega em 15 min, 2 marmitex'] }, { cfg, perm: { ...perm, precos: true } });
+  assert.equal(v.mensagens[0], 'R$ 25,90 e chega em 15 min, 2 marmitex');
+  v = validarTurno({ acao: 'responder', mensagens: ['a', 'b', 'c', 'd', 'e'] }, { cfg, perm });
+  assert.equal(v.mensagens.length, 3); assert.equal(v.mensagens[2], 'c\n\nd\n\ne');
+  assert.equal(validarTurno({ acao: 'aguardar', mensagens: [] }, { cfg, perm, lote: ['obrigado!'] }).acao, 'silencio');
+  assert.equal(validarTurno({ acao: 'aguardar', mensagens: [] }, { cfg, perm, lote: ['tem feijoada?'] }).motivo, 'ia_ficou_em_silencio');
+  const h = validarTurno({ acao: 'chamar_humano', mensagens: [], motivo: 'reclamacao', resumo: 'Marmita fria' }, { cfg, perm });
+  assert.equal(h.acao, 'humano'); assert.equal(h.motivo, 'reclamacao'); assert.equal(h.mensagens[0], cfg.ia.msg_humano);
+  assert.equal(validarTurno({ acao: 'chamar_humano', motivo: 'xpto' }, { cfg, perm }).motivo, 'outro');
+  assert.equal(validarTurno(null, { cfg, perm }).motivo, 'ia_resposta_ilegivel');
+  assert.equal(validarTurno({ acao: 'dançar' }, { cfg, perm }).motivo, 'ia_acao_invalida');
+  assert.equal(validarTurno(null, { cfg, perm, erro: '429 limite_diario' }).motivo, 'limite_de_gasto');
+  assert.deepEqual(lerSaida('```json\n{"acao":"responder","mensagens":["x"]}\n```'), { acao: 'responder', mensagens: ['x'] });
+  assert.deepEqual(lerSaida({ output: '{"acao":"aguardar","mensagens":[]}' }), { acao: 'aguardar', mensagens: [] });
+  assert.equal(lerSaida('texto solto sem json').solto, true);
+});
+
+test('prompt: sem preço e sem link enquanto demonstrativo; com cardápio liberado, link com origem=zap', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO));
+  const conv = { canal: 'whatsapp', telefone: '5513991110000', nome: 'Ana', origem: 'ig' };
+  const catalogo = { categorias: [{ nome: 'Marmitex', ativo: 1, produtos: [{ nome: 'Marmitex', ativo: 1, preco: 25, variacoes: [{ nome: 'P', preco: 22 }, { nome: 'G', preco: 30 }], esgotado: 1 }] }] };
+  let p = montarPrompt({ cfg, conv, catalogo, bairros: [{ nome: 'Enseada', taxa: 5 }], lote: [{ autor: 'cliente', tipo: 'texto', texto: 'oi', criado_em: new Date().toISOString() }] });
+  assert.match(p.system, /Preços \(IMPORTANTE\)/); assert.doesNotMatch(p.system, /R\$/);
+  assert.match(p.system, /Marmitex \(P, G\) \[ESGOTADO HOJE\]/); assert.match(p.system, /Chegou pelo Instagram/);
+  assert.match(p.system, /Não mande links/); assert.match(p.entrada, /Mensagens novas do cliente/);
+  cfg.loja.demonstrativo = false; cfg.loja.url_cardapio = 'https://cardapio.restaurantemineirao.com.br/cardapio/';
+  assert.equal(permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '0' }).linkCardapio, null);
+  const perm = permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '1' });
+  assert.equal(perm.linkCardapio, 'https://cardapio.restaurantemineirao.com.br/cardapio/?origem=zap');
+  p = montarPrompt({ cfg, env: { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '1' }, conv, catalogo, bairros: [{ nome: 'Enseada', taxa: 5 }] });
+  assert.match(p.system, /P R\$ 22,00/); assert.match(p.system, /Enseada \(R\$ 5,00\)/); assert.match(p.system, /\?origem=zap/);
+});
+
+test('proxy: modelo de raciocínio sem temperature e com max_completion_tokens; clássico ao contrário; custo nunca zero', () => {
+  const r = prepararCorpo({ model: 'x', temperature: 0.3, max_tokens: 900, stream: true, stream_options: {} }, 'gpt-6-sol', 'low');
+  assert.equal(r.temperature, undefined); assert.equal(r.max_completion_tokens, 900); assert.equal(r.max_tokens, undefined);
+  assert.equal(r.reasoning_effort, 'low'); assert.equal(r.stream, false); assert.equal(r.stream_options, undefined);
+  const c = prepararCorpo({ temperature: 0.3, max_completion_tokens: 300 }, 'gpt-4o-mini', 'low');
+  assert.equal(c.temperature, 0.3); assert.equal(c.max_tokens, 300); assert.equal(c.reasoning_effort, undefined);
+  assert.equal(custo('gpt-6-sol', 1e6, 1e6), 12);
+  assert.ok(custo('modelo-desconhecido', 1e6, 0) > 0);
+});
+
+/* ================= entrada: quem responde ================= */
+
+test('entrada: IA desligada só registra; modo de teste só atende a lista; ligada responde; repetida é ignorada', async () => {
+  await desligarIa();
+  const tel = '5513991230001';
+  let r = await entrada(upsert(tel, 'Olá! Vim pelo site 🙂\n\n[SITE]'));
+  assert.equal(r.status, 200); assert.deepEqual(r.body.processar, []); assert.equal(r.body.itens[0].motivo, 'desligada');
+  let conv = await conversaDe(tel);
+  assert.equal(conv.origem, 'site'); assert.equal(conv.nome, 'Cliente Teste');
+  assert.equal((await msgsDe(tel))[0].texto, 'Olá! Vim pelo site 🙂');
+  assert.equal((await msgsDe(tel))[0].estado, 'ignorada');
+  assert.equal(JSON.stringify(r.body).includes('TOKEN-DA-INSTANCIA'), false);
+
+  await ligarIa({ modo_teste: true, telefones_teste: ['5513999990000'] });
+  r = await entrada(upsert(tel, 'oi de novo'));
+  assert.equal(r.body.itens[0].motivo, 'fora_do_teste');
+  await ligarIa({ modo_teste: true, telefones_teste: [tel] });
+  const corpo = upsert(tel, 'tem feijoada hoje?');
+  r = await entrada(corpo);
+  assert.deepEqual(r.body.processar, [conv.id]);
+  r = await entrada(corpo);
+  assert.equal(r.body.itens[0].motivo, 'repetida');
+  assert.equal((await entrada(upsert('5513', 'oi'))).body.itens[0].motivo, 'sem_telefone');
+  assert.equal((await json('/api/v1/ia/entrada', { method: 'POST', body: '{}' })).status, 401);
+});
+
+test('humano: resposta pelo celular pausa a IA; eco da IA (pelo id ou pelo texto) não pausa; pausa vence sozinha', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230002';
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  // a IA manda uma bolha (ciclo de verdade: trava, enviar)
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'e1' });
+  roteiro.envio = () => ({ key: { id: 'IAOUT1' } });
+  let r = await v1('/ia/enviar', { conversa_id: conv.id, execucao: 'e1', texto: 'Oi! Tem feijoada sim 😋' });
+  assert.equal(r.body.ok, true);
+  const envio = chamadas.find((c) => c.url.includes('/message/sendText/'));
+  assert.equal(envio.corpo.linkPreview, false); assert.equal(envio.corpo.number, tel); assert.equal(envio.headers.apikey, 'k-inst');
+  // eco pelo id
+  r = await entrada(upsert(tel, 'Oi! Tem feijoada sim 😋', { fromMe: true, id: 'IAOUT1' }));
+  assert.equal(r.body.itens[0].motivo, 'eco');
+  // eco pelo texto (webhook antes da resposta do envio): mensagem da IA ainda sem id
+  await db.run("INSERT INTO ia_mensagens (id, conversa_id, autor, tipo, texto, estado, criado_em) VALUES ('m-eco', ?, 'ia', 'texto', 'Chega em 40 min', 'enviando', ?)", [conv.id, new Date().toISOString()]);
+  r = await entrada(upsert(tel, 'Chega em 40 min', { fromMe: true, id: 'IAOUT2' }));
+  assert.equal(r.body.itens[0].motivo, 'eco');
+  assert.equal((await db.get("SELECT externo_id FROM ia_mensagens WHERE id = 'm-eco'")).externo_id, 'IAOUT2');
+  assert.equal((await conversaDe(tel)).estado, 'ativa');
+  // equipe respondeu pelo celular
+  r = await entrada(upsert(tel, 'Aqui é a Leticia, já te atendo', { fromMe: true }));
+  assert.equal(r.body.itens[0].acao, 'pausou');
+  let c2 = await conversaDe(tel);
+  assert.equal(c2.estado, 'pausada'); assert.equal(c2.pausa_motivo, 'equipe'); assert.ok(c2.pausada_ate > new Date().toISOString());
+  assert.equal((await msgsDe(tel)).at(-1).autor, 'equipe');
+  r = await entrada(upsert(tel, 'blz'));
+  assert.equal(r.body.itens[0].motivo, 'pausada');
+  // pausa vencida: volta para a IA na próxima mensagem
+  await db.run('UPDATE ia_conversas SET pausada_ate = ? WHERE id = ?', [new Date(Date.now() - 1000).toISOString(), conv.id]);
+  r = await entrada(upsert(tel, 'e agora?'));
+  assert.deepEqual(r.body.processar, [conv.id]);
+  assert.equal((await conversaDe(tel)).estado, 'ativa');
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'e1' });
+});
+
+test('aviso de pedido (envio automático) fica na conversa como sistema e o eco dele não pausa a IA', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230003';
+  roteiro.envio = () => ({ key: { id: 'AVISO1' } });
+  const { notificar } = await import('./notificar.js');
+  const cfg = await lerConfig(db);
+  const pedido = { id: 'p-aviso', codigo: 'MN-0999', token: 't', nome: 'Rui', cliente_tel: tel, modo: 'retirada', total: 30, taxa: 0, desconto: 0, pagamento: 'Pix', status: 'preparando', criado_em: new Date().toISOString() };
+  const st = await notificar({ ...ENV, WHATSAPP_AUTOMATICO: '1' }, db, cfg, pedido, [{ qtd: 1, nome: 'Marmita', total: 30 }], 'confirmacao', {});
+  assert.equal(st, 'enviado');
+  const m = (await msgsDe(tel)).at(-1);
+  assert.equal(m.autor, 'sistema'); assert.equal(m.externo_id, 'AVISO1'); assert.equal(m.estado, 'enviada');
+  const r = await entrada(upsert(tel, m.texto, { fromMe: true, id: 'AVISO1' }));
+  assert.equal(r.body.itens[0].motivo, 'eco');
+  assert.equal((await conversaDe(tel)).estado, 'ativa');
+});
+
+/* ================= o ciclo do n8n 10, passo a passo ================= */
+
+test('ciclo: trava única, espera o cliente terminar, lote, contexto, turno com guardas, conferência e envio', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230004';
+  await entrada(upsert(tel, 'oi, quanto custa o marmitex?'));
+  await entrada(upsert(tel, 'e entrega na Enseada?'));
+  const conv = await conversaDe(tel);
+  assert.equal((await v1('/ia/travar', { conversa_id: conv.id, execucao: 'x1' })).body.conseguiu, true);
+  assert.equal((await v1('/ia/travar', { conversa_id: conv.id, execucao: 'x2' })).body.conseguiu, false);
+  let e = await v1('/ia/espera', { conversa_id: conv.id, execucao: 'x1', iteracao: 0 });
+  assert.ok(e.body.esperar >= 1 && e.body.esperar <= 12, JSON.stringify(e.body));
+  assert.equal((await v1('/ia/espera', { conversa_id: conv.id, execucao: 'x2' })).body.motivo, 'trava_perdida');
+  await envelhecer(conv.id, 20);
+  e = await v1('/ia/espera', { conversa_id: conv.id, execucao: 'x1', iteracao: 1 });
+  assert.deepEqual(e.body, { esperar: 0, pendentes: 2 });
+  const l = await v1('/ia/lote', { conversa_id: conv.id, execucao: 'x1' });
+  assert.equal(l.body.mensagens, 2); assert.deepEqual(l.body.midias, []);
+  const ctx = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'x1' });
+  assert.equal(ctx.body.ok, true);
+  assert.equal(ctx.body.modelo, `mineirao:atendente:${conv.id}`);
+  assert.match(ctx.body.entrada, /quanto custa o marmitex\?/); assert.match(ctx.body.entrada, /entrega na Enseada/);
+  assert.match(ctx.body.system, /Preços \(IMPORTANTE\)/);
+  const t = await v1('/ia/turno', { conversa_id: conv.id, execucao: 'x1', saida: { output: '{"acao":"responder","mensagens":["O marmitex sai a R$ 25 — entregamos na Enseada sim!"]}' }, ferramentas: [{ nome: 'consultar_cardapio', entrada: { busca: 'marmitex' } }] });
+  assert.equal(t.body.acao, 'enviar');
+  assert.equal(t.body.mensagens[0], 'O marmitex sai a valor a confirmar, entregamos na Enseada sim!');
+  assert.deepEqual((await v1('/ia/pre-envio', { conversa_id: conv.id, execucao: 'x1' })).body, { acao: 'enviar' });
+  const env = await v1('/ia/enviar', { conversa_id: conv.id, execucao: 'x1', texto: t.body.mensagens[0] });
+  assert.equal(env.body.ok, true);
+  assert.deepEqual((await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'x1' })).body, { pendentes: 0 });
+  const msgs = await msgsDe(tel);
+  assert.deepEqual(msgs.map((m) => [m.autor, m.estado]), [['cliente', 'respondida'], ['cliente', 'respondida'], ['ia', 'enviada']]);
+  assert.equal((await conversaDe(tel)).trava, null);
+  const ev = await db.get("SELECT dados FROM ia_eventos WHERE conversa_id = ? AND tipo = 'ia.respondeu'", [conv.id]);
+  assert.match(ev.dados, /preco_removido/); assert.match(ev.dados, /consultar_cardapio/);
+});
+
+test('ciclo: mensagem nova antes do envio reprocessa tudo junto; humano chamado ainda manda o aviso', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230005';
+  await entrada(upsert(tel, 'quero pedir'));
+  const conv = await conversaDe(tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'r1' });
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 'r1' });
+  await entrada(upsert(tel, 'uma marmita G'));
+  assert.deepEqual((await v1('/ia/pre-envio', { conversa_id: conv.id, execucao: 'r1' })).body, { acao: 'reprocessar', novas: 1 });
+  await v1('/ia/devolver', { conversa_id: conv.id, execucao: 'r1' });
+  assert.equal((await v1('/ia/lote', { conversa_id: conv.id, execucao: 'r1' })).body.mensagens, 2);
+  // a IA decide chamar a equipe com o resumo do pedido
+  const t = await v1('/ia/turno', { conversa_id: conv.id, execucao: 'r1', saida: '{"acao":"chamar_humano","mensagens":["Já chamo a equipe pra fechar!"],"motivo":"pedido","resumo":"Quer 1 marmita G para entrega."}' });
+  assert.equal(t.body.acao, 'humano');
+  let c = await conversaDe(tel);
+  assert.equal(c.estado, 'humano'); assert.equal(c.humano_motivo, 'pedido'); assert.equal(c.humano_resumo, 'Quer 1 marmita G para entrega.');
+  await entrada(upsert(tel, 'oi?'));
+  assert.deepEqual((await v1('/ia/pre-envio', { conversa_id: conv.id, execucao: 'r1' })).body, { acao: 'enviar' });
+  assert.equal((await v1('/ia/enviar', { conversa_id: conv.id, execucao: 'r1', texto: t.body.mensagens[0] })).body.ok, true);
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'r1' });
+  // a fila aparece no polling do painel
+  const pol = await adm('/pedidos');
+  assert.ok(pol.body.ia.humano.some((x) => x.id === conv.id && x.humano_motivo === 'pedido'));
+  // equipe devolve à IA pelo painel
+  const ret = await adm(`/ia/conversas/${conv.id}/retomar`, 'POST', {});
+  assert.equal(ret.body.estado, 'ativa');
+  c = await conversaDe(tel);
+  assert.equal(c.estado, 'ativa');
+});
+
+test('ciclo: contexto recusa conversa pausada e solta a trava; envio para se a equipe assumir no meio', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230006';
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'p1' });
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 'p1' });
+  await entrada(upsert(tel, 'Deixa que eu respondo', { fromMe: true }));
+  let r = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'p1' });
+  assert.deepEqual(r.body, { ok: false, motivo: 'pausada' });
+  assert.equal((await conversaDe(tel)).trava, null);
+  // enviar com a conversa pausada não manda nada
+  await db.run('UPDATE ia_conversas SET trava = ? WHERE id = ?', ['p2', conv.id]);
+  r = await v1('/ia/enviar', { conversa_id: conv.id, execucao: 'p2', texto: 'oi' });
+  assert.deepEqual(r.body, { ok: false, motivo: 'pausada' });
+  assert.equal(chamadas.filter((c) => c.url.includes('sendText')).length, 0);
+  await db.run('UPDATE ia_conversas SET trava = NULL WHERE id = ?', [conv.id]);
+});
+
+test('mídia: áudio baixado da Evolution e transcrito; leitura desligada vira aviso; uso registrado', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230007';
+  await entrada(upsert(tel, { audioMessage: { seconds: 12, mimetype: 'audio/ogg' } }));
+  const conv = await conversaDe(tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'a1' });
+  const l = await v1('/ia/lote', { conversa_id: conv.id, execucao: 'a1' });
+  assert.equal(l.body.midias.length, 1);
+  const m = await v1('/ia/midia', { mensagem_id: l.body.midias[0] });
+  assert.deepEqual(m.body, { ok: true, texto_ia: 'quero uma marmita grande' });
+  const base = chamadas.find((c) => c.url.includes('getBase64FromMediaMessage'));
+  assert.equal(base.corpo.message.key.id, (await msgsDe(tel))[0].externo_id);
+  const uso = await db.get("SELECT * FROM ia_uso WHERE conversa_id = ? AND tipo = 'audio'", [conv.id]);
+  assert.equal(Number(uso.segundos), 12); assert.ok(Number(uso.custo) > 0);
+  const ctx = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'a1' });
+  assert.match(ctx.body.entrada, /\[áudio, transcrito\] quero uma marmita grande/);
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'a1' });
+  await ligarIa({ ler_imagem: false });
+  await entrada(upsert(tel, { imageMessage: { mimetype: 'image/jpeg' } }));
+  const foto = (await msgsDe(tel)).at(-1);
+  assert.match((await v1('/ia/midia', { mensagem_id: foto.id })).body.texto_ia, /não vê fotos/);
+});
+
+test('erro no n8n: solta a trava, guarda o erro e passa a conversa para a equipe', async () => {
+  await ligarIa();
+  const tel = '5513991230008';
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: '777' });
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: '777' });
+  const r = await v1('/ia/erro', { execucao: '777', workflow: 'mineirao - 10 - pipeline IA', no: 'Contexto', mensagem: 'boom' });
+  assert.equal(r.body.conversa_id, conv.id);
+  const c = await conversaDe(tel);
+  assert.equal(c.trava, null); assert.equal(c.estado, 'humano'); assert.equal(c.humano_motivo, 'falha_tecnica');
+  assert.equal((await msgsDe(tel))[0].estado, 'erro');
+  assert.ok(await db.get("SELECT id FROM ia_eventos WHERE tipo = 'n8n.erro' AND nivel = 'erro' AND conversa_id = ?", [conv.id]));
+  assert.equal((await v1('/ia/erro', { execucao: 'sem-trava', mensagem: 'x' })).body.conversa_id, null);
+});
+
+test('vigia: pausa vencida volta, trava esquecida solta, mensagem parada volta ao n8n, queda do WhatsApp só na 2ª leitura', async () => {
+  await ligarIa();
+  simular();
+  const t1 = '5513991230009', t2 = '5513991230010', t3 = '5513991230011';
+  await entrada(upsert(t1, 'oi')); await entrada(upsert(t2, 'oi')); await entrada(upsert(t3, 'oi'));
+  const [c1, c2, c3] = [await conversaDe(t1), await conversaDe(t2), await conversaDe(t3)];
+  await db.run("UPDATE ia_conversas SET estado = 'pausada', pausada_ate = ? WHERE id = ?", [new Date(Date.now() - 5000).toISOString(), c1.id]);
+  await db.run('UPDATE ia_conversas SET trava = ?, trava_em = ? WHERE id = ?', ['velha', new Date(Date.now() - 11 * 60000).toISOString(), c2.id]);
+  await envelhecer(c3.id, 200);
+  roteiro.estado = 'open';
+  let r = await v1('/ia/vigia', {});
+  assert.ok(r.body.presas.includes(c3.id)); assert.ok(r.body.retomadas >= 1); assert.ok(r.body.travas_soltas >= 1);
+  assert.equal((await conversaDe(t1)).estado, 'ativa'); assert.equal((await conversaDe(t2)).trava, null);
+  assert.equal(r.body.whatsapp, 'open');
+  roteiro.estado = 'close';
+  assert.equal((await v1('/ia/vigia', {})).body.whatsapp, 'open'); // 1ª leitura de queda: ainda não
+  roteiro.estado = 'close';
+  assert.equal((await v1('/ia/vigia', {})).body.whatsapp, 'close');
+  assert.ok(await db.get("SELECT id FROM ia_eventos WHERE tipo = 'whatsapp.desconectado'"));
+  assert.equal((await adm('/pedidos')).body.ia.whatsapp, 'close');
+  roteiro.estado = 'open';
+  assert.equal((await v1('/ia/vigia', {})).body.whatsapp, 'open');
+  // limpa para os próximos testes
+  await db.run("UPDATE ia_mensagens SET estado = 'ignorada' WHERE estado = 'pendente'");
+});
+
+/* ================= proxy de LLM e ferramentas ================= */
+
+test('proxy de LLM: troca o modelo pelo da tela, registra o gasto da conversa, recusa sem chave, sem prefixo e acima do teto', async () => {
+  await ligarIa({ modelo: 'gpt-6-sol', limite_dia_usd: 1 });
+  simular();
+  const tel = '5513991230012';
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  const corpo = { model: `mineirao:atendente:${conv.id}`, messages: [{ role: 'user', content: 'oi' }], temperature: 0.4, max_tokens: 500 };
+  let r = await v1('/llm/chat/completions', corpo);
+  assert.equal(r.status, 200);
+  const enviado = chamadas.find((c) => c.url.endsWith('/chat/completions'));
+  assert.equal(enviado.corpo.model, 'gpt-6-sol'); assert.equal(enviado.corpo.temperature, undefined); assert.equal(enviado.corpo.max_completion_tokens, 500);
+  assert.equal(enviado.headers.authorization, 'Bearer sk-teste');
+  const uso = await db.get("SELECT * FROM ia_uso WHERE conversa_id = ? AND tipo = 'atendente'", [conv.id]);
+  assert.equal(Number(uso.entrada), 1000); assert.equal(Number(uso.saida), 100); assert.equal(Number(uso.custo), 0.003);
+  assert.equal((await v1('/llm/chat/completions', { ...corpo, model: 'gpt-4o' })).status, 400);
+  assert.equal((await v1('/llm/chat/completions', corpo, { ...ENV, OPENAI_API_KEY: '' })).status, 424);
+  // recusa por nome do teto de tokens: tenta de novo uma vez
+  let n = 0;
+  roteiro.llm = (b) => (++n === 1 ? new Response(JSON.stringify({ error: { message: "Unsupported parameter: 'max_completion_tokens'. Use 'max_tokens' instead." } }), { status: 400 }) : new Response(JSON.stringify({ model: 'gpt-6-sol', choices: [], usage: { prompt_tokens: 1, completion_tokens: 1 } }), { status: 200 }));
+  assert.equal((await v1('/llm/chat/completions', corpo)).status, 200);
+  assert.equal(n, 2);
+  await db.run('INSERT INTO ia_uso (id, tipo, modelo, custo, dia, criado_em) VALUES (?, ?, ?, ?, ?, ?)', ['caro', 'atendente', 'gpt-6-sol', 5, (await import('./util.js')).diaHora().dia, new Date().toISOString()]);
+  r = await v1('/llm/chat/completions', corpo);
+  assert.equal(r.status, 429); assert.equal(r.body.error.code, 'limite_diario');
+  await db.run("DELETE FROM ia_uso WHERE id = 'caro'");
+});
+
+test('ferramentas: cardápio sem preço enquanto demonstrativo e com preço depois; pedidos só deste número', async () => {
+  await ligarIa();
+  const tel = '5513991230013';
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  let r = await v1get(`/ia/ferramentas/cardapio?conversa_id=${conv.id}&busca=suco`);
+  assert.equal(r.body.precos_liberados, false); assert.match(r.body.aviso, /NÃO informe valores/);
+  const suco = r.body.itens.find((i) => i.nome === 'Suco natural');
+  assert.ok(suco); assert.equal(suco.tamanhos[0].preco, undefined);
+  assert.ok(r.body.categorias || r.body.itens);
+  await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [JSON.stringify({ demonstrativo: false })]);
+  r = await v1get(`/ia/ferramentas/cardapio?conversa_id=${conv.id}&busca=suco`);
+  assert.equal(r.body.precos_liberados, true); assert.ok(r.body.itens[0].tamanhos[0].preco > 0);
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  // pedido de outro número não aparece, nem pelo código
+  const agoraIso = new Date().toISOString();
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pa', 901, 'MN-0901', 'tk', 'preparando', 'retirada', ?, 'Eu', 30, 30, 'Pix', ?, '2026-11-12', 12)", [tel, agoraIso]);
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pb', 902, 'MN-0902', 'tk', 'novo', 'retirada', '5511900000000', 'Outro', 30, 30, 'Pix', ?, '2026-11-12', 12)", [agoraIso]);
+  r = await v1get(`/ia/ferramentas/pedidos?conversa_id=${conv.id}`);
+  assert.deepEqual(r.body.pedidos.map((p) => p.codigo), ['MN-0901']); assert.equal(r.body.pedidos[0].status, 'Em preparo'); assert.equal(r.body.pedidos[0].total, undefined);
+  r = await v1get(`/ia/ferramentas/pedidos?conversa_id=${conv.id}&codigo=mn-0902`);
+  assert.deepEqual(r.body.pedidos, []); assert.match(r.body.nota, /MN-0902/);
+});
+
+/* ================= painel ================= */
+
+test('painel: equipe vê conversas e pausa, mas não mexe na configuração; dona ajusta com versão e restaura', async () => {
+  await adm('/usuarios', 'POST', { nome: 'Caixa', email: 'caixa@ia.com', senha: 'segredo2', papel: 'equipe' });
+  const donaCookie = cookie;
+  const l = await req('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'caixa@ia.com', senha: 'segredo2' }) });
+  cookie = (l.headers.get('set-cookie') || '').split(';')[0];
+  try {
+    const lista = await adm('/ia/conversas?filtro=todas');
+    assert.equal(lista.status, 200); assert.ok(lista.body.conversas.length > 0);
+    assert.ok(lista.body.conversas.every((c) => c.canal === 'whatsapp'));
+    const alvo = lista.body.conversas[0];
+    const det = await adm('/ia/conversas/' + alvo.id);
+    assert.ok(Array.isArray(det.body.mensagens));
+    const p = await adm(`/ia/conversas/${alvo.id}/pausar`, 'POST', { horas: 2 });
+    assert.equal(p.body.estado, 'pausada');
+    assert.equal((await adm('/ia/config')).status, 403);
+    assert.equal((await adm('/ia/config', 'PUT', { ligada: true })).status, 403);
+    assert.equal((await adm('/ia/teste', 'POST', { texto: 'oi' })).status, 403);
+  } finally { cookie = donaCookie; }
+
+  await desligarIa();
+  let r = await adm('/ia/config', 'PUT', { janela_s: 50, teto_s: 20 });
+  assert.equal(r.status, 400); assert.match(r.body.erro, /espera máxima/);
+  r = await adm('/ia/config', 'PUT', { nome: 'Rosa', regras: 'Feijoada só no sábado.', telefones_teste: ['(13) 99999-0000', 'lixo'], ligada: true, _nota: 'primeira versão' });
+  assert.equal(r.status, 200); assert.equal(r.body.ia.nome, 'Rosa'); assert.deepEqual(r.body.ia.telefones_teste, ['5513999990000']);
+  assert.ok(await db.get("SELECT id FROM ia_eventos WHERE tipo = 'ia.ligada_em_teste'"));
+  r = await adm('/ia/config', 'PUT', { nome: 'Dita', ligada: false });
+  const versoes = (await adm('/ia/versoes')).body;
+  assert.ok(versoes.length >= 2);
+  const primeira = versoes.find((v) => v.nota === 'primeira versão');
+  r = await adm(`/ia/versoes/${primeira.id}/restaurar`, 'POST', {});
+  assert.equal(r.body.ia.nome, 'Rosa'); assert.equal(r.body.ia.ligada, false); // a chave geral não volta com a versão
+  // o PUT genérico de configuração não mexe na IA
+  await adm('/config', 'PUT', { ia: { ligada: true } });
+  assert.equal((await lerConfig(db)).ia.ligada, false);
+  const st = await adm('/ia/status');
+  assert.equal(st.body.chave_ia, true); assert.equal(st.body.n8n_configurado, true); assert.equal(st.body.ia.nome, 'Rosa');
+  const pr = await adm('/ia/prompt');
+  assert.match(pr.body.system, /Você é Rosa, a atendente/); assert.match(pr.body.system, /Feijoada só no sábado/);
+  const u = await adm('/ia/uso?dias=7');
+  assert.equal(u.status, 200); assert.ok(u.body.por_tipo.some((x) => x.tipo === 'atendente'));
+  const ev = await adm('/ia/eventos?nivel=erro');
+  assert.ok(ev.body.every((x) => x.nivel === 'erro'));
+});
+
+test('Testar IA: grava na conversa de teste e chama o n8n; sem fluxos ativos avisa; limpar recomeça', async () => {
+  simular();
+  let r = await adm('/ia/teste', 'POST', { texto: 'tem feijoada?' });
+  assert.deepEqual(r.body, { ok: true, n8n: true, erro: null });
+  const chamada = chamadas.find((c) => c.url.includes('/webhook/mineirao-teste/'));
+  assert.equal(chamada.url, 'http://n8n:5678/webhook/mineirao-teste/segredo-webhook');
+  const conv = await db.get("SELECT * FROM ia_conversas WHERE canal = 'teste'");
+  assert.equal(chamada.corpo.conversa_id, conv.id);
+  roteiro.n8n = 404;
+  r = await adm('/ia/teste', 'POST', { texto: 'oi?' });
+  assert.equal(r.body.n8n, false); assert.match(r.body.erro, /desligados/);
+  // o canal de teste responde mesmo com a IA desligada, e o envio não chama a Evolution
+  await desligarIa();
+  assert.equal(decidir(await lerConfig(db), conv).processar, true);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 't1' });
+  assert.equal((await espera(db, await lerConfig(db), { ...conv, ciclo_em: null }, 0, Date.now() + 60000)).esperar, 0);
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 't1' });
+  const ctx = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 't1' });
+  assert.equal(ctx.body.ritmo, 0.2); assert.match(ctx.body.system, /conversa de TESTE/);
+  chamadas = [];
+  assert.equal((await v1('/ia/enviar', { conversa_id: conv.id, execucao: 't1', texto: 'Tem sim!' })).body.ok, true);
+  assert.equal(chamadas.length, 0);
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 't1' });
+  const g = await adm('/ia/teste');
+  assert.deepEqual(g.body.mensagens.map((m) => m.autor), ['cliente', 'cliente', 'ia']);
+  await adm('/ia/teste', 'DELETE');
+  assert.equal((await adm('/ia/teste')).body.mensagens.length, 0);
+  const sem = await json('/api/admin/ia/teste', { method: 'POST', body: JSON.stringify({ texto: 'x' }) }, { ...ENV, IA_WEBHOOK_TOKEN: '' });
+  assert.match(sem.body.erro, /IA_WEBHOOK_TOKEN/);
+});

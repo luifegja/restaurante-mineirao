@@ -2,11 +2,17 @@
 // configurado, o pedido fica 'indisponivel' e o cardápio oferece o botão wa.me com a mensagem pronta.
 // No ato do pedido vai só o "recebido" (sem texto livre do cliente); a confirmação completa vai ao aceitar.
 import { agora, brl, hmac, template, uid, STATUS_NOME } from './util.js';
+import { registrarAvisoSistema, marcarAvisoSistema } from './ia/nucleo.js';
 
 const TIMEOUT = 5000;
 
+/** Link de acompanhamento. Prefere o endereço público do cardápio (url_cardapio) ao da requisição: aceito no
+ * painel, o link saía com o endereço do painel. O subdomínio cardapio. serve /pedido/ mesmo antes de o cardápio
+ * ser liberado (api/dominio.js). */
 export function linkAcompanhar(cfg, pedido, base = '') {
-  return `${base || cfg.loja.url_cardapio?.replace(/\/cardapio\/?$/, '') || ''}/pedido/?c=${pedido.codigo}&k=${pedido.token || ''}`;
+  let publico = '';
+  try { publico = cfg.loja.url_cardapio ? new URL(cfg.loja.url_cardapio).origin : ''; } catch {}
+  return `${publico || base || ''}/pedido/?c=${pedido.codigo}&k=${pedido.token || ''}`;
 }
 
 export function montarMensagem(cfg, pedido, itens, tipo, extra = {}) {
@@ -86,14 +92,17 @@ export async function notificar(env, db, cfg, pedido, itens, tipo, extra = {}) {
   const log = [];
 
   if (envioEvolution(env)) {
+    // fica na conversa da IA ANTES de sair: o eco do WhatsApp (fromMe) não pode parecer "a equipe respondeu"
+    const aviso = await registrarAvisoSistema(db, pedido.cliente_tel, texto);
     try {
       const r = await fetch(`${env.EVOLUTION_URL.replace(/\/$/, '')}/message/sendText/${env.EVOLUTION_INSTANCE}`, {
         method: 'POST', headers: { 'content-type': 'application/json', apikey: env.EVOLUTION_KEY },
-        body: JSON.stringify({ number: pedido.cliente_tel, text: texto }), signal: AbortSignal.timeout(TIMEOUT),
+        body: JSON.stringify({ number: pedido.cliente_tel, text: texto, linkPreview: false }), signal: AbortSignal.timeout(TIMEOUT),
       });
       status = r.ok ? 'enviado' : 'erro';
       log.push({ canal: 'evolution', http: r.status });
-    } catch (e) { status = 'erro'; log.push({ canal: 'evolution', erro: String(e).slice(0, 200) }); }
+      await marcarAvisoSistema(db, aviso, r.ok, r.ok ? (await r.json().catch(() => null))?.key?.id : null);
+    } catch (e) { status = 'erro'; log.push({ canal: 'evolution', erro: String(e).slice(0, 200) }); await marcarAvisoSistema(db, aviso, false, null); }
   }
   if (env?.WEBHOOK_URL) {
     try {

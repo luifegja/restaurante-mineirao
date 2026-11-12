@@ -34,6 +34,42 @@ export const PADRAO = {
     enviar: { recebido: true, confirmacao: true, saiu_entrega: true, pronto_retirada: true, servido: false, cancelado: true },
   },
   clube: { ativo: true, meta: 10, premio: 'Marmitex M por nossa conta', texto: 'A cada 10 pedidos diretos, o 11º marmitex é por nossa conta. A contagem é pelo seu telefone.' },
+  // Atendente de IA do WhatsApp (docs/IA.md). Nasce DESLIGADA e em modo de teste: só responde cliente com a
+  // chave geral ligada, e no modo de teste só os telefones da lista. Mudar só pela tela "Atendimento IA"
+  // (PUT /api/admin/ia/config grava versão e auditoria); o PUT /api/admin/config ignora esta chave.
+  ia: {
+    ligada: false,
+    modo_teste: true,
+    telefones_teste: [],
+    nome: '',                         // nome da atendente (vazio = "a atendente do Mineirão")
+    dizer_que_e_ia: true,             // se perguntarem, diz que é a assistente virtual
+    tom: 'Simpática, acolhedora e direta, como no balcão. Frases curtas. Um toque mineiro ("uai", "trem bão", "cê") no máximo uma vez por conversa. No máximo um emoji por mensagem.',
+    regras: '',                       // regras da casa, uma por linha (a dona escreve)
+    conhecimento: '',                 // base de conhecimento: o que a IA pode responder (perguntas frequentes)
+    msg_humano: 'Vou chamar alguém da equipe pra te atender, só um instante! 🙏',
+    modelo: 'gpt-6-sol',
+    esforco: 'low',                   // modelos de raciocínio: none | low | medium
+    modelo_imagem: 'gpt-4o-mini',
+    modelo_audio: 'whisper-1',
+    ler_audio: true,
+    ler_imagem: true,
+    max_bolhas: 3,
+    janela_s: 12,                     // espera o cliente parar de digitar (s)
+    teto_s: 40,                       // ...mas nunca mais que isso (s)
+    pausa_equipe_h: 6,                // alguém da equipe respondeu pelo celular: a IA cala nessa conversa por N horas
+    limite_dia_usd: 3,                // teto de gasto por dia (US$); passou, a IA para e chama a equipe
+    fora_do_horario: true,            // responde fora do horário (dizendo quando abre)
+  },
+};
+
+/** Modelos que a tela oferece (US$ por milhão de tokens: entrada/saída). Outro nome também vale (campo livre). */
+export const MODELOS_IA = {
+  'gpt-6-sol': { entrada: 2, saida: 10, nota: 'padrão: bom com ferramentas' },
+  'gpt-6-luna': { entrada: 0.1, saida: 0.5, nota: 'barato, mais simples' },
+  'gpt-5.6-terra': { entrada: 2, saida: 12, nota: 'o das contas oficiais do imobtrack' },
+  'gpt-5.6-luna': { entrada: 0.2, saida: 1.2, nota: 'barato' },
+  'gpt-4.1-mini': { entrada: 0.4, saida: 1.6, nota: 'clássico, barato' },
+  'gpt-4o-mini': { entrada: 0.15, saida: 0.6, nota: 'clássico; padrão para ler imagem' },
 };
 
 export async function lerConfig(db) {
@@ -63,6 +99,26 @@ export function validarConfig(parcial) {
     if (L.modos && (!Array.isArray(L.modos) || !L.modos.some((m) => ['entrega', 'retirada'].includes(m)))) erros.push('escolha entrega ou retirada');
   }
   if (parcial.clube && parcial.clube.meta != null && !(Number(parcial.clube.meta) >= 2 && Number(parcial.clube.meta) <= 50)) erros.push('meta do clube entre 2 e 50');
+  if (parcial.ia) erros.push(...validarIa(parcial.ia));
+  return erros;
+}
+
+/** Faixas dos números da IA; texto livre tem teto de tamanho (vai inteiro no prompt). */
+export function validarIa(ia) {
+  const erros = [];
+  const faixa = (k, a, b, nome) => { if (ia[k] != null && !(Number(ia[k]) >= a && Number(ia[k]) <= b)) erros.push(`${nome}: entre ${a} e ${b}`); };
+  faixa('max_bolhas', 1, 6, 'mensagens por resposta');
+  faixa('janela_s', 2, 60, 'espera do cliente terminar (s)');
+  faixa('teto_s', 5, 180, 'espera máxima (s)');
+  faixa('pausa_equipe_h', 0, 72, 'pausa quando a equipe responde (h)');
+  faixa('limite_dia_usd', 0, 100, 'teto de gasto por dia (US$)');
+  if (ia.janela_s != null && ia.teto_s != null && Number(ia.teto_s) < Number(ia.janela_s)) erros.push('a espera máxima não pode ser menor que a espera do cliente terminar');
+  for (const [k, max] of [['tom', 1500], ['regras', 6000], ['conhecimento', 20000], ['msg_humano', 300], ['nome', 40]]) {
+    if (ia[k] != null && String(ia[k]).length > max) erros.push(`${k}: no máximo ${max} caracteres`);
+  }
+  for (const k of ['modelo', 'modelo_imagem', 'modelo_audio']) if (ia[k] != null && !/^[a-z0-9][a-z0-9._:-]{1,60}$/i.test(String(ia[k]))) erros.push(`${k}: nome de modelo inválido`);
+  if (ia.esforco != null && !['none', 'low', 'medium', 'high'].includes(ia.esforco)) erros.push('esforço: none, low, medium ou high');
+  if (ia.telefones_teste != null && (!Array.isArray(ia.telefones_teste) || ia.telefones_teste.length > 30)) erros.push('telefones de teste: lista de até 30');
   return erros;
 }
 

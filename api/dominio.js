@@ -8,7 +8,7 @@
 // Subdomínios (só no Node, opção `subdominios`):
 //   painel.<domínio>    "/" abre o painel (/admin/); o resto funciona como no pages.dev
 //   cardapio.<domínio>  "/" abre o cardápio (/cardapio/, mantendo ?origem= e &mesa=). Enquanto o
-//                       cardápio não for liberado, manda para o site
+//                       cardápio não for liberado, manda para o site (menos /pedido/, o acompanhamento)
 //   www e qualquer outro  301 para o domínio sem www
 //
 // Se mudar textos do public/index.html, conferir as listas MSG e TEXTOS abaixo.
@@ -70,6 +70,8 @@ export function rotaDoDominio(url, { dominio = DOMINIO, liberado = false, subdom
     const sub = host.slice(0, -dominio.length - 1);
     if (subdominios && sub === 'painel') return url.pathname === '/' ? { redirecionar: '/admin/' + url.search, status: 302 } : { livre: true };
     if (subdominios && sub === 'cardapio') {
+      // o acompanhamento do pedido (link que vai no WhatsApp) funciona aqui mesmo antes de o cardápio ser liberado
+      if (!liberado && /^\/(pedido\/|api\/pedidos\/|assets\/)/.test(url.pathname)) return { livre: true };
       if (!liberado) return { redirecionar: raiz + '/', status: 302 };
       return url.pathname === '/' ? { redirecionar: '/cardapio/' + url.search, status: 302 } : { livre: true };
     }

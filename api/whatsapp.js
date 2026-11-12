@@ -59,6 +59,16 @@ async function estadoAtual(cfg) {
   catch { return { estado, numero: null, perfil: null }; } // número é só informativo
 }
 
+/** Só o estado, para o vigia da IA (n8n 13): 'open' | 'connecting' | 'close'; null sem Evolution ou sem leitura. */
+export async function estadoWhatsapp(env) {
+  const cfg = configEvolution(env);
+  if (!cfg) return null;
+  try {
+    const j = await chamar(cfg, `/instance/connectionState/${encodeURIComponent(cfg.inst)}`);
+    return estadoDe(obj(j?.instance) ? j.instance.state : j?.state);
+  } catch { return null; }
+}
+
 export function rotasWhatsapp() {
   const w = new Hono();
   const falha = (c, e) => c.json({ configurado: true, estado: 'erro', erro: `Não consegui falar com o WhatsApp do servidor: ${e.message}` }, 502);
