@@ -111,12 +111,20 @@ Liberar o cardápio: `CARDAPIO_LIBERADO=1` no `/opt/mineirao/.env` e `cd /opt/mi
   ligar o WhatsApp automático.
 - **Desligar o Cloudflare Pages** (um ou dois dias depois de 10/11).
 
-## WhatsApp automático (Evolution)
+## WhatsApp (Evolution)
 
-Instância própria do Mineirão na Evolution da infra, com o chip do restaurante. No `.env`:
-`EVOLUTION_URL=http://infra-evolution:8080`, `EVOLUTION_INSTANCE=<nome>` e `EVOLUTION_KEY=<apikey da instância>`
-(nunca a global, que abre todas as instâncias). Antes de parear, ler as armadilhas da Evolution em
-`infra-prod-2/STATUS.md`.
+Duas coisas separadas de propósito:
+- **Conectar o número** (para a atendente de IA): `deploy/prod-2/evolution.sh`, uma vez, rodado por uma pessoa
+  (usa a chave global da Evolution). Ele cria a instância `mineirao` (ignora grupos, sem histórico, sem ponte
+  com o Chatwoot), grava a chave DA INSTÂNCIA no `.env` e recria o contêiner. Depois o gerente entra no painel
+  → *Mais → Conectar WhatsApp*, segue os passos e lê o QR com o celular do restaurante. A tela confere o estado
+  real antes de pedir QR, para sozinha em 2 min e não tem "desconectar" (logout deixa a instância frágil nesta
+  versão da Evolution; trocar de número é com a agência). Regras em `api/whatsapp.js`.
+- **Mensagens automáticas aos clientes** (pedido recebido/aceito/saiu): continuam DESLIGADAS com
+  `WHATSAPP_AUTOMATICO=0`, mesmo com o número conectado. Ligar (`1` + recriar o contêiner) só depois de
+  resolver a pendência do link de acompanhamento e com o OK da dona.
+
+Antes de mexer na sessão, ler as armadilhas da Evolution em `infra-prod-2/STATUS.md`.
 
 ## Operação
 

@@ -85,7 +85,7 @@ export async function notificar(env, db, cfg, pedido, itens, tipo, extra = {}) {
   let status = 'indisponivel';
   const log = [];
 
-  if (env?.EVOLUTION_URL && env.EVOLUTION_KEY && env.EVOLUTION_INSTANCE) {
+  if (envioEvolution(env)) {
     try {
       const r = await fetch(`${env.EVOLUTION_URL.replace(/\/$/, '')}/message/sendText/${env.EVOLUTION_INSTANCE}`, {
         method: 'POST', headers: { 'content-type': 'application/json', apikey: env.EVOLUTION_KEY },
@@ -113,9 +113,17 @@ export async function notificar(env, db, cfg, pedido, itens, tipo, extra = {}) {
   return status;
 }
 
+/** Envio automático pela Evolution: as três variáveis E WHATSAPP_AUTOMATICO diferente de 0 (ausente = ligado, como
+ * sempre foi). No prod-2 fica 0 até a dona liberar: conectar o número na tela WhatsApp (api/whatsapp.js) usa as
+ * mesmas variáveis e não pode, por si só, sair mandando mensagem a cliente. */
+export function envioEvolution(env) {
+  if (!(env?.EVOLUTION_URL && env.EVOLUTION_KEY && env.EVOLUTION_INSTANCE)) return false;
+  return !['0', 'false', 'nao', 'não', 'off'].includes(String(env.WHATSAPP_AUTOMATICO ?? '').trim().toLowerCase());
+}
+
 export function integracoes(env) {
   return {
-    evolution: Boolean(env?.EVOLUTION_URL && env.EVOLUTION_KEY && env.EVOLUTION_INSTANCE),
+    evolution: envioEvolution(env),
     webhook: Boolean(env?.WEBHOOK_URL),
     api_token: Boolean(env?.API_TOKEN),
   };

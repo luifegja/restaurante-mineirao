@@ -174,7 +174,7 @@ function pausarLoja() {
 
 /* ---------- navegação ---------- */
 const ROTAS = [['pedidos', '🧾', 'Pedidos'], ['produtos', '🍲', 'Cardápio'], ['novo', '➕', 'Novo pedido'], ['relatorios', '📈', 'Relatórios', 1], ['mais', '☰', 'Mais']];
-const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
+const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
 function montarNav() {
   $('#nav').innerHTML = ROTAS.filter((r) => !r[3] || dono()).map(([r, i, n]) => `<a href="#/${r}" data-r="${r}"><b>${i}</b>${n}<span class="cnt" hidden></span></a>`).join('');
 }
@@ -687,9 +687,51 @@ VIEWS.alertas = { fn: async () => {
 } };
 
 /* ---------- integrações ---------- */
+/* Conectar o WhatsApp do restaurante (Evolution no servidor; regras em api/whatsapp.js). Sem desconectar
+   daqui: trocar de número é com a agência. O QR para sozinho em 2 min sem leitura (cada QR conta no WhatsApp). */
+VIEWS.whatsapp = { dono: 1, fn: async (_, tok) => {
+  const LIMITE = 120000;
+  let inicio = 0, timer = null;
+  const parar = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  const passos = `<ol class="zap-passos"><li>Pegue o <b>celular do restaurante</b> e abra o WhatsApp.</li>
+      <li><b>Android:</b> toque nos <b>⋮</b> (três pontinhos, em cima) → <b>Aparelhos conectados</b>.<br><b>iPhone:</b> toque em <b>Configurações</b> (embaixo) → <b>Aparelhos conectados</b>.</li>
+      <li>Toque em <b>Conectar um aparelho</b> e aponte a câmera para o QR code que vai aparecer aqui.</li></ol>`;
+  const tel = (n) => (n ? '+' + String(n).replace(/^(\d{2})(\d{2})(\d{4,5})(\d{4})$/, '$1 ($2) $3-$4') : '');
+  function desenhar(r, extra = '') {
+    if (!vivo(tok)) { parar(); return; }
+    let h = '<h2>WhatsApp do restaurante</h2>';
+    if (!r.configurado) h += '<div class="graf"><p>⏳ A conexão ainda não foi preparada no servidor. Fale com a agência.</p></div>';
+    else if (r.estado === 'open') h += `<div class="graf"><p style="font-size:1.15rem">✅ <b>Conectado</b>${r.numero ? ' · ' + esc(tel(r.numero)) : ''}${r.perfil ? ' · ' + esc(r.perfil) : ''}</p><p style="font-size:.9rem;opacity:.8">Pronto, não precisa fazer mais nada. O celular continua funcionando normal. Se trocar o número ou reinstalar o WhatsApp, fale com a agência.</p></div>`;
+    else if (r.estado === 'erro') h += `<div class="graf"><p>⚠️ ${esc(r.erro || 'Não consegui conferir agora.')}</p><button class="b s m" id="zap-de-novo">Tentar de novo</button></div>`;
+    else if (r.qr) h += `<div class="graf">${passos}<div style="text-align:center;margin:14px 0"><img src="${esc(r.qr)}" alt="QR code para conectar o WhatsApp" style="width:280px;max-width:100%;background:#fff;padding:10px;border-radius:12px"></div><p style="font-size:.9rem;text-align:center;opacity:.8">Aguardando a leitura… O código muda sozinho a cada ~40 segundos.</p></div>`;
+    else if (inicio) h += `<div class="graf"><p>⏳ Conectando… se você já leu o QR, aguarde alguns segundos.</p></div>`;
+    else h += `<div class="graf"><p>⚪ <b>Desconectado.</b> Conecte o número do restaurante para a atendente de IA poder responder.</p>${passos}${extra}<button class="b m" id="zap-qr" style="margin-top:10px">Gerar QR code</button></div>`;
+    $('#app').innerHTML = h;
+    const b = $('#zap-qr') || $('#zap-de-novo'); if (b) b.onclick = () => comecar();
+  }
+  async function passo() {
+    timer = null;
+    if (!vivo(tok)) return;
+    if (Date.now() - inicio > LIMITE) { inicio = 0; desenhar({ configurado: true, estado: 'close' }, '<p class="msg">O QR code expirou sem leitura. Gere outro quando estiver com o celular em mãos.</p>'); return; }
+    let r; try { r = await api('/admin/whatsapp/conectar', { method: 'POST', body: { continuar: true } }); } catch (e) { r = { configurado: true, estado: 'erro', erro: e.message }; }
+    if (r.estado === 'open') { inicio = 0; desenhar(r); toast('WhatsApp conectado ✅'); return; }
+    if (r.estado === 'erro') { inicio = 0; desenhar(r); return; }
+    desenhar(r); timer = setTimeout(passo, 3000);
+  }
+  async function comecar() {
+    parar(); inicio = Date.now();
+    desenhar({ configurado: true, estado: 'connecting' });
+    let r; try { r = await api('/admin/whatsapp/conectar', { method: 'POST', body: { continuar: false } }); } catch (e) { r = { configurado: true, estado: 'erro', erro: e.message }; }
+    if (r.estado === 'open' || r.estado === 'erro' || !r.configurado) { inicio = 0; desenhar(r); return; }
+    desenhar(r); timer = setTimeout(passo, 3000);
+  }
+  let r; try { r = await api('/admin/whatsapp'); } catch (e) { r = { configurado: true, estado: 'erro', erro: e.message }; }
+  desenhar(r);
+} };
+
 VIEWS.integracoes = { dono: 1, fn: async (_, tok) => {
   const i = await api('/admin/integracoes'); if (!vivo(tok)) return;
-  $('#app').innerHTML = `<h2>Integrações</h2><div class="kpis"><div class="kpi"><small>WhatsApp automático</small><b>${i.evolution ? '✅' : '⏳'}</b><span>${i.evolution ? 'ligado (' + esc(i.evolution_host) + ')' : 'ainda não ligado'}</span></div><div class="kpi"><small>Automações (n8n)</small><b>${i.webhook ? '✅' : '⏳'}</b><span>${i.webhook ? (i.webhook_assinado ? 'ligado e assinado' : 'ligado') : 'não configurado'}</span></div><div class="kpi"><small>Atendente de IA</small><b>${i.api_token ? '✅' : '⏳'}</b><span>${i.api_token ? 'chave da API configurada' : 'sem chave'}</span></div></div>
+  $('#app').innerHTML = `<h2>Integrações</h2><div class="kpis"><div class="kpi"><small>WhatsApp automático</small><b>${i.evolution ? '✅' : '⏳'}</b><span>${i.evolution ? 'ligado (' + esc(i.evolution_host) + ')' : 'ainda não ligado'}</span></div><div class="kpi"><small>Automações (n8n)</small><b>${i.webhook ? '✅' : '⏳'}</b><span>${i.webhook ? (i.webhook_assinado ? 'ligado e assinado' : 'ligado') : 'não configurado'}</span></div><a class="kpi" href="#/whatsapp" style="text-decoration:none"><small>Número do WhatsApp</small><b>📱</b><span>conectar / ver status →</span></a><div class="kpi"><small>Atendente de IA</small><b>${i.api_token ? '✅' : '⏳'}</b><span>${i.api_token ? 'chave da API configurada' : 'sem chave'}</span></div></div>
     <div class="graf"><h3>Como funciona hoje</h3><p style="font-size:.9rem">${i.evolution || i.webhook ? 'As confirmações vão sozinhas pelo WhatsApp do restaurante quando você aceita o pedido.' : 'Enquanto o WhatsApp automático não está ligado, o cliente recebe o botão "Confirmar no WhatsApp" com a mensagem pronta, e o pedido aparece aqui como "zap manual". Para ligar, fale com a agência: é configuração no servidor, sem mexer no painel.'}</p>
       <form class="periodo" id="tf" style="margin-top:10px"><input name="telefone" type="tel" inputmode="tel" placeholder="Telefone pra teste de envio"><button class="b s m">Testar envio</button></form><p class="msg" id="tm"></p></div>`;
   $('#tf').onsubmit = (e) => { e.preventDefault(); acao(async () => { const r = await api('/admin/integracoes/teste', { method: 'POST', body: campo(e.target) }); $('#tm').textContent = r.whatsapp === 'enviado' ? 'Mensagem de teste enviada ✅' : r.whatsapp === 'indisponivel' ? 'Envio automático desligado. A mensagem seria: ' + r.mensagem.slice(0, 90) + '…' : 'Falhou: ' + r.whatsapp; }); };
