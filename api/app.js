@@ -11,6 +11,7 @@ import { ErroPedido, abertosDe, carregarCatalogo, criarPedido, itensDe, resetarE
 import { cupomTexto, integracoes, linkAcompanhar, mensagemCliente, montarMensagem, notificar, whatsappAutomatico } from './notificar.js';
 import { fechamento, relatorio } from './relatorios.js';
 import { ipDe, limitar } from './limites.js';
+import { rotasWhatsapp } from './whatsapp.js';
 import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 
 export function criarApp(obterDb = (env) => d1(env.DB)) {
@@ -629,6 +630,9 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     await auditar(c, 'editou', 'usuario', id, { campos: Object.keys(b) });
     return c.json({ ok: true });
   });
+
+  // conexão do número do restaurante na Evolution (tela WhatsApp): api/whatsapp.js
+  dono.route('/whatsapp', rotasWhatsapp());
 
   dono.get('/integracoes', async (c) => {
     let host = null; try { host = c.env?.EVOLUTION_URL ? new URL(c.env.EVOLUTION_URL).host : null; } catch {}

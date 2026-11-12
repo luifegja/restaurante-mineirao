@@ -420,3 +420,51 @@ teste('rate limit: só confia no X-Forwarded-For com CONFIAR_PROXY ligado ("0" d
   assert.equal(ipDe(ctx('0')), '10.0.0.1');
   assert.equal(ipDe(ctx(undefined)), '10.0.0.1');
 });
+
+teste('tela WhatsApp: conectar o número não liga o envio automático, e com a sessão aberta nunca pede QR', async () => {
+  const { integracoes } = await import('./notificar.js');
+  const EVO = { ...ENV, EVOLUTION_URL: 'http://evo:8080/', EVOLUTION_KEY: 'chave-da-instancia', EVOLUTION_INSTANCE: 'mineirao', WHATSAPP_AUTOMATICO: '0' };
+  assert.equal(integracoes(EVO).evolution, false, 'WHATSAPP_AUTOMATICO=0 desliga o envio');
+  assert.equal(integracoes({ ...EVO, WHATSAPP_AUTOMATICO: undefined }).evolution, true, 'sem a variável, como sempre foi');
+  const login = await app.request('http://x/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'dona@x.com', senha: 'segredo1' }) }, ENV);
+  const ck = login.headers.get('set-cookie').split(';')[0];
+  const zap = (path, env, body) => app.request('http://x/api/admin/whatsapp' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', cookie: ck }, body: JSON.stringify(body) } : { headers: { cookie: ck } }, env).then(async (r) => ({ status: r.status, body: await r.json() }));
+
+  assert.deepEqual((await zap('', ENV)).body, { configurado: false, estado: 'close' });
+
+  const original = globalThis.fetch;
+  let estado = 'close'; const chamadas = [];
+  globalThis.fetch = async (url, init) => {
+    const u = String(url); chamadas.push(u.replace('http://evo:8080', ''));
+    assert.equal(init.headers.apikey, 'chave-da-instancia');
+    const json = (o) => new Response(JSON.stringify(o), { status: 200 });
+    if (u.includes('/instance/connectionState/mineirao')) return json({ instance: { instanceName: 'mineirao', state: estado } });
+    if (u.includes('/instance/connect/mineirao')) { estado = 'connecting'; return json({ pairingCode: null, code: '2@abc', base64: 'iVBORw0KGgo=', count: 1 }); }
+    if (u.includes('/instance/fetchInstances')) return json([{ name: 'mineirao', ownerJid: '5513981919888@s.whatsapp.net', profileName: 'Mineirão', token: 'NAO-PODE-SAIR' }]);
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const q = await zap('/conectar', EVO, { continuar: false });
+    assert.equal(q.body.estado, 'connecting');
+    assert.equal(q.body.qr, 'data:image/png;base64,iVBORw0KGgo=');
+    assert.deepEqual(chamadas, ['/instance/connectionState/mineirao', '/instance/connect/mineirao'], 'estado real ANTES do QR');
+
+    estado = 'close'; chamadas.length = 0; // reinício 515 logo depois da leitura: acompanhar não pede QR novo
+    assert.equal((await zap('/conectar', EVO, { continuar: true })).body.qr, null);
+    assert.ok(!chamadas.some((u) => u.includes('/instance/connect/')));
+
+    estado = 'open'; chamadas.length = 0;
+    const ab = await zap('/conectar', EVO, { continuar: false });
+    assert.equal(ab.body.estado, 'open');
+    assert.equal(ab.body.numero, '5513981919888');
+    assert.equal(ab.body.perfil, 'Mineirão');
+    assert.ok(!chamadas.some((u) => u.includes('/instance/connect/')), 'sessão aberta: NUNCA pede QR (derrubaria a sessão)');
+    assert.ok(!JSON.stringify(ab.body).includes('NAO-PODE-SAIR'), 'token da instância não sai para o navegador');
+    assert.equal((await zap('', EVO)).body.estado, 'open');
+
+    globalThis.fetch = async () => new Response('erro com dados', { status: 500 });
+    const e = await zap('', EVO);
+    assert.equal(e.status, 502);
+    assert.ok(!e.body.erro.includes('dados'));
+  } finally { globalThis.fetch = original; }
+});
