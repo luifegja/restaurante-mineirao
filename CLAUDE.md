@@ -35,6 +35,12 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 - Painel (`public/admin/`): `admin.js` + `admin.css` + `sw.js` (casca offline, nunca a API nem CDNs). Polling global a cada 8 s com alerta em loop (`<audio>` WAV gerado) até tocar na tela; Chart.js e qrcodejs carregados sob demanda do cdnjs. Subir o `?v=` em `index.html` e `sw.js` quando mudar o JS/CSS.
 - Papéis: `dono` vê tudo; `equipe` opera pedidos, lança pedido manual e marca esgotado. Sessão por cookie `mn_sess` (renovada quando faltam < 7 dias).
 
+## Atendente de IA do WhatsApp (`api/ia/`, `n8n/`; tudo em `docs/IA.md`)
+- A regra de negócio fica na API: `api/ia/nucleo.js` (quem responde, eco da IA, equipe pelo celular pausa a IA, trava, espera, lote, vigia), `prompt.js` (o prompt, fonte única), `guardas.js` (preço barrado enquanto o cardápio for demonstrativo, links, formato), `modelo.js` (proxy OpenAI `/api/v1/llm`, uso e custo, teto diário, áudio e foto) e `rotas.js` (`/api/v1/ia/*` para o n8n; `/api/admin/ia/*` para o painel). Tabelas `ia_*`; configuração em `config.ia` (nasce desligada e em modo de teste; só muda pela tela, que guarda versão).
+- O n8n do prod-2 orquestra: 6 fluxos `mineirao - *` gerados por `python3 n8n/build/gera_exports.py` (nunca editar o JSON; spec em `n8n/specs/`). O n8n só guarda o `API_TOKEN`: a chave da OpenAI e a da Evolution ficam na API.
+- Mudou fluxo ou regra da IA: `npm test`, `npm run test:pg` e o ensaio `bash testes/n8n/roda.sh` (n8n 2.45.3 descartável, 13 cenários) verdes antes de subir.
+- Prod-2: `deploy/prod-2/ia-n8n.sh` (importar/atualizar; `--ativar`), `ia-webhook.sh` (WhatsApp → n8n), `ia-chave.sh` (OPENAI_API_KEY). Ordem para ligar em `docs/IA.md`. Nunca avisar a equipe pelo número do restaurante: a fila "pede atendente" é no painel.
+
 ## Fonte única
 - Tokens/componentes: `public/assets/ds.css` (o render das peças e dos vídeos também usa).
 - Brasão: logo padrão do cliente (`midia/logo/padrao-cliente.jpg`, arte 3D) → `python pecas/vetorizar_logo.py` gera `public/assets/logo/brasao.svg` → `python pecas/marca.py` gera brasao.js, PNGs, avatar, favicon (coroa + RM) e og.jpg. Depois re-renderizar peças e vídeos.

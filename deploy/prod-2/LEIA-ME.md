@@ -105,10 +105,12 @@ Liberar o cardápio: `CARDAPIO_LIBERADO=1` no `/opt/mineirao/.env` e `cd /opt/mi
 - **Contas reais:** criar a dona e o Luiz em *Equipe* e depois apagar o login de teste (e o `ACESSOS.txt`).
 - **Liberar o cardápio** quando a dona validar itens e preços: desmarcar a faixa "demonstrativo"
   (*Configurações → Loja*), `CARDAPIO_LIBERADO=1` no `.env` e recriar o contêiner (pedido do Vítor).
-- **Link de acompanhamento pelo endereço do cliente:** hoje o `linkAcompanhar` usa o endereço de onde veio a
-  ação. Quando a dona aceita no `painel.`, o cliente receberia `painel.restaurantemineirao.com.br/pedido/...`.
-  Funciona, mas expõe o endereço do painel. Resolver (preferir o `url_cardapio` da configuração) antes de
-  ligar o WhatsApp automático.
+- **Link de acompanhamento pelo endereço do cliente:** resolvido na branch `ia-whatsapp` (12/11). O
+  `linkAcompanhar` prefere o `url_cardapio` (o `cardapio.`, que serve `/pedido/` mesmo antes de liberar o
+  cardápio). Vale quando for publicada.
+- **Atendente de IA do WhatsApp:** pronta na branch `ia-whatsapp`, sem publicar. Ligar na ordem de
+  [`docs/IA.md`](../../docs/IA.md#como-ligar-passo-a-passo): publicar, `ia-n8n.sh`, `ia-chave.sh`, ativar os
+  fluxos, Testar IA, `ia-webhook.sh`, modo de teste, todos.
 - **Desligar o Cloudflare Pages** (um ou dois dias depois de 10/11).
 
 ## WhatsApp (Evolution)
@@ -125,6 +127,19 @@ Duas coisas separadas de propósito:
   resolver a pendência do link de acompanhamento e com o OK da dona.
 
 Antes de mexer na sessão, ler as armadilhas da Evolution em `infra-prod-2/STATUS.md`.
+
+## Atendente de IA (n8n)
+
+Tudo em [`docs/IA.md`](../../docs/IA.md). Resumo dos scripts desta pasta:
+
+| Script | O que faz |
+|---|---|
+| `ia-n8n.sh` | importa no n8n do prod-2 as credenciais `mineirao-api` e `mineirao-llm` (só o `API_TOKEN`) e os 6 fluxos `mineirao - *`, **desativados**; gera `IA_WEBHOOK_TOKEN` e `N8N_URL` no `.env` sem nunca sobrescrever. `--listar`, `--ativar`, `--desativar` (estes dois precisam de `N8N_API_KEY` no `.env`; sem ela, pela tela do n8n). Com fluxo ativo, recusa a CLI (ela desativaria) e atualiza pela API do n8n |
+| `ia-chave.sh` | grava a `OPENAI_API_KEY` (digitada sem aparecer) e pergunta antes de recriar o contêiner |
+| `ia-webhook.sh` | liga a entrega das mensagens da Evolution para o fluxo 01 (chave da instância; recusa se o 01 estiver inativo). `--ver`, `--desligar` |
+
+Ligar o webhook não faz a IA responder ninguém: isso é a chave geral na tela *Mais → Atendente de IA*, que nasce
+desligada e em modo de teste.
 
 ## Operação
 
