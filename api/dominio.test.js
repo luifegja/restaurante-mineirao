@@ -20,7 +20,8 @@ test('domínio principal: só o site enquanto o cardápio não for liberado', ()
   assert.deepEqual(rota(`https://${D}/`), { soSite: true });
   assert.deepEqual(rota(`https://${D}/assets/site.js`), { soSite: true });
   assert.deepEqual(rota(`https://${D}/cardapio/?origem=ig`), { redirecionar: `https://${D}/`, status: 302 });
-  assert.deepEqual(rota(`https://${D}/admin/`, node), { redirecionar: `https://${D}/`, status: 302 });
+  assert.deepEqual(rota(`https://${D}/admin/`, node), { redirecionar: `https://painel.${D}/admin/`, status: 302 });
+  assert.deepEqual(rota(`https://${D}/admin/`), { redirecionar: `https://${D}/`, status: 302 });
   assert.match(rota(`https://${D}/robots.txt`).texto, /Sitemap: https:\/\/restaurantemineirao\.com\.br\/sitemap\.xml/);
   assert.equal(rota(`https://${D}/sitemap.xml`).tipo, 'application/xml; charset=utf-8');
   assert.deepEqual(rota(`https://${D}/cardapio/`, { ...node, liberado: true }), { livre: true });
@@ -52,6 +53,23 @@ test('cardapio.: vai para o site até liberar; depois a raiz abre o cardápio co
   const lib = { ...node, liberado: true };
   assert.deepEqual(rota(`https://cardapio.${D}/?origem=qr&mesa=3`, lib), { redirecionar: '/cardapio/?origem=qr&mesa=3', status: 302 });
   assert.deepEqual(rota(`https://cardapio.${D}/pedido/?c=MN-0001&k=x`, lib), { livre: true });
+});
+
+test('cardápio liberado: o público vê site, cardápio e pedido; as páginas internas só no painel.', () => {
+  const lib = { ...node, liberado: true };
+  for (const c of ['/', '/index.html', '/assets/site.js', '/cardapio/?origem=site', '/cardapio', '/pedido/?c=MN-0001&k=x', '/api/cardapio', '/api/pedidos', '/favicon.ico'])
+    assert.deepEqual(rota(`https://${D}${c}`, lib), { livre: true }, c);
+  for (const c of ['/apresentacao/', '/contrato/', '/checklist/', '/checklist/fotos/', '/social-media/', '/design-system/', '/qualquer-coisa'])
+    assert.deepEqual(rota(`https://${D}${c}`, lib), { redirecionar: `https://${D}/`, status: 302 }, c);
+  assert.deepEqual(rota(`https://${D}/admin/`, lib), { redirecionar: `https://painel.${D}/admin/`, status: 302 });
+  // cardapio.: só o cardápio e o que ele usa
+  for (const c of ['/cardapio/', '/pedido/?c=MN-0001&k=x', '/api/cupom/validar', '/api/clube/x', '/assets/ds.css'])
+    assert.deepEqual(rota(`https://cardapio.${D}${c}`, lib), { livre: true }, c);
+  for (const c of ['/apresentacao/', '/contrato/', '/checklist/', '/admin/', '/social-media/', '/index.html'])
+    assert.deepEqual(rota(`https://cardapio.${D}${c}`, lib), { redirecionar: `https://${D}/`, status: 302 }, c);
+  // painel.: é onde a equipe e a agência trabalham
+  for (const c of ['/admin/', '/checklist/', '/social-media/', '/apresentacao/', '/cardapio/'])
+    assert.deepEqual(rota(`https://painel.${D}${c}`, lib), { livre: true }, c);
 });
 
 test('siteSemCardapio no index.html de verdade: links do cardápio viram WhatsApp, pages.dev vira o domínio', () => {
