@@ -258,7 +258,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const URLQ = new URLSearchParams(location.search);
-const MESA = (URLQ.get('mesa') || sessionStorage.getItem('mn_mesa') || '').replace(/\D/g, '');
+// em cardapio.<domínio> a raiz abre o próprio cardápio: "Voltar ao site" aponta para o domínio sem o subdomínio
+if (location.hostname.startsWith('cardapio.')) $$('a[href="../"]').forEach((a) => { a.href = location.protocol + '//' + location.hostname.slice(9) + '/'; });
+const MESA =(URLQ.get('mesa') || sessionStorage.getItem('mn_mesa') || '').replace(/\D/g, '');
 const MESA_K = URLQ.get('k') || sessionStorage.getItem('mn_mesa_k') || '';
 if (URLQ.get('mesa')) { try { sessionStorage.setItem('mn_mesa', MESA); sessionStorage.setItem('mn_mesa_k', MESA_K); } catch {} }
 const lerLs = (k, def) => { try { return JSON.parse(MN.ls.get(k)) ?? def; } catch { return def; } };
