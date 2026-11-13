@@ -93,18 +93,18 @@ O que cada endereço mostra (regras em `api/dominio.js`, ligadas pelo `DOMINIO` 
 
 | Endereço | Enquanto o cardápio é demonstrativo | Com `CARDAPIO_LIBERADO=1` |
 |---|---|---|
-| `restaurantemineirao.com.br` | só o site; botões do cardápio viram WhatsApp | site completo |
+| `restaurantemineirao.com.br` | só o site; botões do cardápio viram WhatsApp | site, cardápio e acompanhamento do pedido; `/admin` leva ao `painel.` |
 | `www.` | redireciona para o domínio sem www | igual |
-| `painel.` | abre o painel (`/admin/`); dá para ver o cardápio em `painel.…/cardapio/` | igual |
-| `cardapio.` | redireciona para o site | abre o cardápio, mantendo `?origem=` e `&mesa=` |
+| `painel.` | abre o painel (`/admin/`); dá para ver o cardápio em `painel.…/cardapio/`. Única casa das páginas internas (checklist, social-media, apresentação, contrato, design-system) | igual |
+| `cardapio.` | redireciona para o site (menos `/pedido/`) | abre o cardápio, mantendo `?origem=` e `&mesa=`; só cardápio e pedido |
 | endereço provisório (sslip.io) | tudo, como o pages.dev | igual |
 
 Liberar o cardápio: `CARDAPIO_LIBERADO=1` no `/opt/mineirao/.env` e `cd /opt/mineirao && docker compose up -d`
 (com pedido explícito do Vítor: recria o contêiner). **Feito em 13/11/2026.** Bloquear de novo: o mesmo com `0`.
 
-Com o cardápio liberado, o domínio serve **tudo**, como o pages.dev: além do cardápio, abrem também
-`/admin/`, `/apresentacao/`, `/contrato/`, `/checklist/`, `/social-media/` e `/design-system/` (noindex e sem
-link no site, mas acessíveis a quem digitar o endereço). Ver "Pendências".
+O público nunca vê as páginas internas: no domínio e no `cardapio.`, `/apresentacao/`, `/contrato/`, `/checklist/`,
+`/social-media/` e `/design-system/` voltam para a home, e `/admin` leva ao `painel.`. Elas abrem só no `painel.` e
+no endereço provisório. Até 13/11/2026 (cardápio liberado, antes desta regra) o domínio servia tudo, como o pages.dev.
 
 ## Pendências
 
@@ -112,9 +112,6 @@ link no site, mas acessíveis a quem digitar o endereço). Ver "Pendências".
 - **Cardápio validado:** liberado no domínio em 13/11 para testes, mas os itens e preços ainda são de exemplo.
   Quando a dona validar, desmarcar a faixa "demonstrativo" (*Configurações → Loja*). Pedido feito agora entra no
   painel como pedido de verdade. A IA só fala preço depois que a faixa sair.
-- **Páginas internas no domínio do cliente:** com o cardápio liberado, `/apresentacao/`, `/contrato/`,
-  `/checklist/`, `/social-media/` e `/design-system/` (material da agência) abrem em restaurantemineirao.com.br.
-  Proposta: em `api/dominio.js`, mandar essas rotas (e `/admin/`) para o `painel.` mesmo com o cardápio liberado.
 - **Link de acompanhamento pelo endereço do cliente:** hoje o `linkAcompanhar` usa o endereço de onde veio a
   ação. Quando a dona aceita no `painel.`, o cliente receberia `painel.restaurantemineirao.com.br/pedido/...`.
   Funciona, mas expõe o endereço do painel. Resolver (preferir o `url_cardapio` da configuração) antes de

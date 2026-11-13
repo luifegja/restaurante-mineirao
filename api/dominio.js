@@ -1,14 +1,19 @@
 // Regras do domínio próprio (restaurantemineirao.com.br). Fonte única: usadas pelo middleware do
 // Cloudflare (functions/_middleware.js) e pelo servidor Node do prod-2 (api/server.js).
 //
-// Enquanto o cardápio for demonstrativo, o domínio mostra só o site institucional: as outras páginas
-// voltam para a home e os botões "ver cardápio" viram WhatsApp (siteSemCardapio). Quando a dona
-// validar os preços: CARDAPIO_LIBERADO=1 no .env do servidor.
+// O público (domínio e cardapio.) só vê o site, o cardápio e o acompanhamento do pedido. As páginas internas
+// (painel, apresentação, contrato, checklist, social-media, design-system) ficam no painel. (13/11/2026: com o
+// cardápio liberado, o domínio servia tudo, como o pages.dev, e a proposta e o contrato abriam para qualquer um).
+//
+// Bloqueado (CARDAPIO_LIBERADO vazio ou 0): o domínio mostra só o site institucional, as outras páginas voltam
+// para a home e os botões "ver cardápio" viram WhatsApp (siteSemCardapio). Liberado (CARDAPIO_LIBERADO=1, desde
+// 13/11/2026): o domínio também abre /cardapio/ e /pedido/.
 //
 // Subdomínios (só no Node, opção `subdominios`):
-//   painel.<domínio>    "/" abre o painel (/admin/); o resto funciona como no pages.dev
-//   cardapio.<domínio>  "/" abre o cardápio (/cardapio/, mantendo ?origem= e &mesa=). Enquanto o
-//                       cardápio não for liberado, manda para o site
+//   painel.<domínio>    "/" abre o painel (/admin/); o resto funciona como no pages.dev (é onde a equipe e a
+//                       agência trabalham: checklist, social-media, apresentação...)
+//   cardapio.<domínio>  "/" abre o cardápio (/cardapio/, mantendo ?origem= e &mesa=); só cardápio e pedido.
+//                       Bloqueado, manda para o site (menos /pedido/, o acompanhamento que vai no WhatsApp)
 //   www e qualquer outro  301 para o domínio sem www
 //
 // Se mudar textos do public/index.html, conferir as listas MSG e TEXTOS abaixo.
@@ -16,6 +21,8 @@
 export const DOMINIO = 'restaurantemineirao.com.br';
 export const PAGES = 'https://restaurante-mineirao.pages.dev';
 const LIVRES = [/^\/$/, /^\/index\.html$/, /^\/assets\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/favicon\.ico$/];
+// o que o público vê além do site quando o cardápio está liberado: o cardápio, o acompanhamento e a API deles
+const DO_CARDAPIO = [/^\/cardapio(\/|$)/, /^\/pedido(\/|$)/, /^\/api\//];
 
 const MSG = {
   nav_cardapio: ['Pedir <span>no WhatsApp</span>', 'Olá! Vim pelo site e queria fazer um pedido 😋'],
@@ -65,22 +72,31 @@ export function rotaDoDominio(url, { dominio = DOMINIO, liberado = false, subdom
   const host = url.hostname;
   if (host !== dominio && !host.endsWith('.' + dominio)) return null;
   const raiz = 'https://' + dominio;
+  const caminho = url.pathname;
+  const doCardapio = DO_CARDAPIO.some((r) => r.test(caminho));
 
   if (host !== dominio) {
     const sub = host.slice(0, -dominio.length - 1);
-    if (subdominios && sub === 'painel') return url.pathname === '/' ? { redirecionar: '/admin/' + url.search, status: 302 } : { livre: true };
+    if (subdominios && sub === 'painel') return caminho === '/' ? { redirecionar: '/admin/' + url.search, status: 302 } : { livre: true };
     if (subdominios && sub === 'cardapio') {
-      if (!liberado) return { redirecionar: raiz + '/', status: 302 };
-      return url.pathname === '/' ? { redirecionar: '/cardapio/' + url.search, status: 302 } : { livre: true };
+      if (!liberado) {
+        // o acompanhamento do pedido (link que vai no WhatsApp) funciona aqui mesmo antes de o cardápio ser liberado
+        if (/^\/(pedido\/|api\/pedidos\/|assets\/)/.test(caminho)) return { livre: true };
+        return { redirecionar: raiz + '/', status: 302 };
+      }
+      if (caminho === '/') return { redirecionar: '/cardapio/' + url.search, status: 302 };
+      return doCardapio || /^\/assets\//.test(caminho) || caminho === '/favicon.ico' ? { livre: true } : { redirecionar: raiz + '/', status: 302 };
     }
-    return { redirecionar: raiz + url.pathname + url.search, status: 301 };
+    return { redirecionar: raiz + caminho + url.search, status: 301 };
   }
 
-  if (url.pathname === '/robots.txt') return { texto: robotsTxt(dominio), tipo: 'text/plain; charset=utf-8' };
-  if (url.pathname === '/sitemap.xml') return { texto: sitemapXml(dominio), tipo: 'application/xml; charset=utf-8' };
-  if (liberado) return { livre: true };
-  if (!LIVRES.some((r) => r.test(url.pathname))) return { redirecionar: raiz + '/', status: 302 };
-  return { soSite: true };
+  if (caminho === '/robots.txt') return { texto: robotsTxt(dominio), tipo: 'text/plain; charset=utf-8' };
+  if (caminho === '/sitemap.xml') return { texto: sitemapXml(dominio), tipo: 'application/xml; charset=utf-8' };
+  if (liberado && doCardapio) return { livre: true };
+  // quem digitar /admin no domínio cai no painel. (no Cloudflare, sem subdomínios, volta para a home)
+  if (subdominios && /^\/admin(\/|$)/.test(caminho)) return { redirecionar: `https://painel.${dominio}/admin/`, status: 302 };
+  if (!LIVRES.some((r) => r.test(caminho))) return { redirecionar: raiz + '/', status: 302 };
+  return liberado ? { livre: true } : { soSite: true };
 }
 
 /** Middleware Hono do servidor Node (api/server.js): estas regras, com os subdomínios. */
