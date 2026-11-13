@@ -8,7 +8,9 @@ Um contêiner só, `mineirao-web`, na rede Docker `infra`.
 exemplo do código (é ele que a dona vai validar e editar: não há dados a migrar do Cloudflare) e um
 login de teste (papel dona) em `/opt/mineirao/ACESSOS.txt` no prod-2
 (`ssh prod-2 cat /opt/mineirao/ACESSOS.txt`, no seu terminal). Checklist copiado do Cloudflare.
-**Domínio no ar no prod-2 desde 10/11/2026** (ver "Domínio"). O dia a dia da dona é em
+**Domínio no ar no prod-2 desde 10/11/2026** (ver "Domínio"). **Cardápio liberado no domínio em 13/11/2026**
+(`CARDAPIO_LIBERADO=1`, pedido do Vítor: o site ainda não tem tráfego e a equipe quer testar), ainda com a faixa
+"demonstrativo" ligada. O dia a dia da dona é em
 https://painel.restaurantemineirao.com.br, e o checklist em https://painel.restaurantemineirao.com.br/checklist/.
 
 | O quê | Onde |
@@ -98,13 +100,21 @@ O que cada endereço mostra (regras em `api/dominio.js`, ligadas pelo `DOMINIO` 
 | endereço provisório (sslip.io) | tudo, como o pages.dev | igual |
 
 Liberar o cardápio: `CARDAPIO_LIBERADO=1` no `/opt/mineirao/.env` e `cd /opt/mineirao && docker compose up -d`
-(com pedido explícito do Vítor: recria o contêiner).
+(com pedido explícito do Vítor: recria o contêiner). **Feito em 13/11/2026.** Bloquear de novo: o mesmo com `0`.
+
+Com o cardápio liberado, o domínio serve **tudo**, como o pages.dev: além do cardápio, abrem também
+`/admin/`, `/apresentacao/`, `/contrato/`, `/checklist/`, `/social-media/` e `/design-system/` (noindex e sem
+link no site, mas acessíveis a quem digitar o endereço). Ver "Pendências".
 
 ## Pendências
 
 - **Contas reais:** criar a dona e o Luiz em *Equipe* e depois apagar o login de teste (e o `ACESSOS.txt`).
-- **Liberar o cardápio** quando a dona validar itens e preços: desmarcar a faixa "demonstrativo"
-  (*Configurações → Loja*), `CARDAPIO_LIBERADO=1` no `.env` e recriar o contêiner (pedido do Vítor).
+- **Cardápio validado:** liberado no domínio em 13/11 para testes, mas os itens e preços ainda são de exemplo.
+  Quando a dona validar, desmarcar a faixa "demonstrativo" (*Configurações → Loja*). Pedido feito agora entra no
+  painel como pedido de verdade. A IA só fala preço depois que a faixa sair.
+- **Páginas internas no domínio do cliente:** com o cardápio liberado, `/apresentacao/`, `/contrato/`,
+  `/checklist/`, `/social-media/` e `/design-system/` (material da agência) abrem em restaurantemineirao.com.br.
+  Proposta: em `api/dominio.js`, mandar essas rotas (e `/admin/`) para o `painel.` mesmo com o cardápio liberado.
 - **Link de acompanhamento pelo endereço do cliente:** resolvido na branch `ia-whatsapp` (12/11). O
   `linkAcompanhar` prefere o `url_cardapio` (o `cardapio.`, que serve `/pedido/` mesmo antes de liberar o
   cardápio). Vale quando for publicada.

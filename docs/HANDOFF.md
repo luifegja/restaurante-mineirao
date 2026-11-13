@@ -49,7 +49,7 @@ O domínio próprio mostra só o site: `functions/_middleware.js` bloqueia card�
 
 ## Pendências do projeto (do lado do cliente/negócio)
 
-- Dona validar itens e preços do cardápio; depois desmarcar a faixa "demonstrativo" (*Configurações → Loja*) e liberar `/cardapio/`, `/pedido/` e `/api/` no domínio.
+- Dona validar itens e preços do cardápio e depois desmarcar a faixa "demonstrativo" (*Configurações → Loja*). O cardápio já está liberado no domínio desde 13/11/2026, para a equipe testar (`CARDAPIO_LIBERADO=1` no prod-2).
 - Ligar a Evolution (chip exclusivo do atendimento) e definir as mensagens.
 - GA4/GTM e Meta Pixel (os eventos já vão para o `dataLayer`; o painel tem CSP, então liberar os domínios em `public/_headers`).
 - Atendente de IA: construída aqui em 12/11/2026 (branch `ia-whatsapp`): fluxos do n8n, telas no painel e regras na API. Como funciona, como ligar e o que falta: [docs/IA.md](IA.md).

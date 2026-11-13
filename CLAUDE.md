@@ -4,14 +4,14 @@ Restaurante de comida mineira na Enseada, Guarujá/SP (Rua Bolívia, 833 · What
 Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 
 ## Ambientes
-- **Em produção desde 10/11/2026:** o **prod-2** (Hetzner, `2.31.55.9`; infra em `/root/projetos/infra-prod-2`), Node 22 + o Postgres da infra, ao lado de n8n, Evolution e Chatwoot. Site, cardápio e painel estão todos lá: `restaurantemineirao.com.br` (só o site até o cardápio ser validado), `painel.` e `cardapio.` (DNS na Cloudflare, nuvem cinza). Publicar: `deploy/prod-2/publica.sh`; instalação, DNS, operação e pendências: `deploy/prod-2/LEIA-ME.md`.
+- **Em produção desde 10/11/2026:** o **prod-2** (Hetzner, `2.31.55.9`; infra em `/root/projetos/infra-prod-2`), Node 22 + o Postgres da infra, ao lado de n8n, Evolution e Chatwoot. Site, cardápio e painel estão todos lá: `restaurantemineirao.com.br` (site e cardápio: o cardápio foi liberado no domínio em 13/11 para a equipe testar, ainda com a faixa "demonstrativo"), `painel.` e `cardapio.` (DNS na Cloudflare, nuvem cinza). Publicar: `deploy/prod-2/publica.sh`; instalação, DNS, operação e pendências: `deploy/prod-2/LEIA-ME.md`.
 - **Antes (saindo):** Cloudflare Pages, projeto `restaurante-mineirao` → https://restaurante-mineirao.pages.dev, banco D1 `mineirao`, sem o domínio desde 10/11. Fica no ar só até ser desligado; não publicar mais lá (`npm run deploy:cf`). O código ainda roda nos dois.
 - Segredos só no `.env` (VPS/local; modelo em `.env.example`) e nos secrets do Pages. Nunca no git.
 
 ## Páginas (`public/`)
 | Rota | O que é |
 |---|---|
-| `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br só ele fica no ar até o cardápio ser validado (regras e subdomínios `painel.`/`cardapio.` em `api/dominio.js`, usado pelo `functions/_middleware.js` e pelo `api/server.js`) |
+| `/` | site institucional animado (GSAP + ScrollTrigger via cdnjs, CSS 3D; lógica em `public/assets/site.js`). No domínio restaurantemineirao.com.br os botões levam ao cardápio desde 13/11 (`CARDAPIO_LIBERADO=1`); com o cardápio bloqueado, viram WhatsApp (regras e subdomínios `painel.`/`cardapio.` em `api/dominio.js`, usado pelo `functions/_middleware.js` e pelo `api/server.js`) |
 | `/cardapio/` | cardápio online lendo a API (`/api/cardapio`), pedido gravado no sistema + confirmação no WhatsApp, etiqueta de origem (`?origem=ifood|ig|gmn|qr|site|tiktok`, `&mesa=N`) |
 | `/pedido/` | acompanhamento do pedido (`?c=MN-0123&k=<token>`) — noindex |
 | `/admin/` | painel da dona/equipe: pedidos, cardápio, cupons, clientes, relatórios, configurações, equipe, integrações, QR, backup — noindex |
