@@ -149,6 +149,12 @@ test('prompt: sem preço e sem link com o cardápio bloqueado; no ar, link com o
   assert.equal(validarTurno({ acao: 'responder', mensagens: ['É pelo cardápio, como te mandei.'] }, { cfg, perm: pd, linkRecente: true }).mensagens.length, 1);
   assert.equal(validarTurno({ acao: 'responder', mensagens: ['Entregamos na Enseada, sim!'] }, { cfg, perm: pd }).mensagens.length, 1);
   assert.equal(validarTurno({ acao: 'responder', mensagens: ['a', 'b', 'veja o cardápio'] }, { cfg, perm: pd }).mensagens[2], 'veja o cardápio\n' + pd.linkCardapio);
+  // prometeu consultar a equipe numa resposta comum: vira chamar a equipe, com o que o cliente escreveu no resumo
+  const prom = validarTurno({ acao: 'responder', mensagens: ['Entregamos no Jardim Las Palmas, sim!', 'Sobre vale-refeição, vou confirmar com a equipe pra não te passar informação errada.'] }, { cfg, perm: pd, lote: ['aceita vale refeição?'] });
+  assert.equal(prom.acao, 'humano'); assert.equal(prom.motivo, 'outro'); assert.equal(prom.mensagens.length, 2);
+  assert.match(prom.resumo, /aceita vale refeição/); assert.ok(prom.avisos.includes('promessa_virou_chamada'));
+  assert.equal(validarTurno({ acao: 'responder', mensagens: ['Vou ver aqui no cardápio pra você.'] }, { cfg, perm: pd, linkRecente: true }).acao, 'enviar');
+  assert.equal(validarTurno({ acao: 'responder', mensagens: ['A equipe confirma o total quando aceitar o pedido.'] }, { cfg, perm: pd, linkRecente: true }).acao, 'enviar');
   cfg.loja.demonstrativo = false;
   assert.equal(permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '0' }).linkCardapio, null);
   const perm = permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '1' });

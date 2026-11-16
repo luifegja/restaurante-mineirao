@@ -47,6 +47,10 @@ function limparTexto(t, perm, avisos) {
  * Valida e aplica as guardas. `lote` = textos novos do cliente (para saber se ele perguntou algo).
  * Devolve { acao: 'enviar' | 'silencio' | 'humano', mensagens, motivo, resumo, avisos[] }.
  */
+// "Vou confirmar com a equipe" numa resposta comum deixa o cliente esperando quem nunca foi chamado (teste real de
+// 16/11, vale-refeição): promessa de consultar a equipe vira chamar_humano.
+const PROMETE_EQUIPE = /\b(vou|vamos|deixa eu|deixe-me|já vou)\s+(confirmar|verificar|checar|conferir|perguntar|consultar|ver|chamar|avisar|passar)\b[^.!?\n]{0,40}\b(equipe|pessoal|cozinha|gerente|gerência|dona|atendente|alguém|responsável)/i;
+
 export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null, linkRecente = false } = {}) {
   const avisos = new Set();
   const maxB = Math.min(6, Math.max(1, Number(cfg.ia.max_bolhas) || 3));
@@ -76,6 +80,11 @@ export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null, lin
     return { acao: 'silencio', mensagens: [], motivo: null, resumo: null, avisos: [...avisos] };
   }
   if (!msgs.length) return humano('ia_sem_resposta', 'A IA não escreveu resposta. Responda pelo celular.');
+  if (msgs.some((m) => PROMETE_EQUIPE.test(m))) {
+    avisos.add('promessa_virou_chamada');
+    const pergunta = lote.map((t) => String(t || '').trim()).filter(Boolean).join(' / ').slice(0, 300);
+    return humano('outro', 'A IA disse ao cliente que ia confirmar com a equipe' + (pergunta ? '. O cliente escreveu: ' + pergunta : '.'), msgs);
+  }
   // falou do cardápio e não mandou o link (16/11: "pode fazer seu pedido pelo cardápio online" sem link): o link vai
   // junto, numa mensagem só dele, a não ser que já tenha ido nos últimos 30 min (linkRecente)
   if (perm.linkCardapio && !linkRecente && msgs.some((m) => /card[aá]pio/i.test(m)) && !msgs.some((m) => m.includes(perm.linkCardapio.split('?')[0]))) {
