@@ -564,6 +564,17 @@ test('nono dígito: WhatsApp sem o 9 e pedido com o 9 são a mesma conversa; avi
   await db.run("DELETE FROM pedidos WHERE id = 'pn1'");
 });
 
+test('silêncio: natural só na confirmação pura; diante de comentário vira aviso nos Eventos', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO));
+  const perm = { precos: false, linkCardapio: null, site: null };
+  let v = validarTurno({ acao: 'aguardar', mensagens: [] }, { cfg, perm, lote: ['obrigado! 👍'] });
+  assert.equal(v.acao, 'silencio'); assert.deepEqual(v.avisos, []);
+  v = validarTurno({ acao: 'aguardar', mensagens: [] }, { cfg, perm, lote: ['beleza, to com fome'] });
+  assert.equal(v.acao, 'silencio'); assert.ok(v.avisos.includes('silencio_em_comentario'));
+  const p = montarPrompt({ cfg, conv: { canal: 'whatsapp', telefone: '5513991110000' } });
+  assert.match(p.system, /beleza, tô com fome/);
+});
+
 test('guarda: valor de pedido já aceito passa; o resto continua "a confirmar"', () => {
   const cfg = JSON.parse(JSON.stringify(PADRAO));
   const perm = { precos: false, linkCardapio: null, site: null, valores: [33, 8] };

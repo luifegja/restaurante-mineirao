@@ -151,7 +151,7 @@ Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || ''
 Responda SEMPRE e SOMENTE com um objeto JSON, sem nada fora dele:
 {"acao": "responder", "mensagens": ["primeira mensagem", "segunda mensagem"], "motivo": null, "resumo": null}
 - "responder": "mensagens" tem a sua resposta (1 a ${Number(ia.max_bolhas) || 3} mensagens).
-- "aguardar": o cliente só agradeceu ou confirmou e não precisa de resposta (ex.: "ok", "obrigado", 👍). "mensagens": [].
+- "aguardar": SÓ quando a mensagem do cliente é apenas um agradecimento ou uma confirmação, sem mais nada (ex.: "ok", "obrigado", "valeu", "blz", 👍). "mensagens": []. Se ele comentou qualquer coisa além disso (ex.: "beleza, tô com fome", "ok, tô esperando", "show, já vou pagar"), responda com UMA mensagem curta e simpática.
 - "chamar_humano": "mensagens" = [um aviso curto ao cliente]; "motivo" = ${MOTIVOS_HUMANO.map((m) => `"${m}"`).join(', ')}; "resumo" = o que a equipe precisa saber.`);
 
   const hist = historico.map((m) => linhaMensagem(m)).join('\n');
