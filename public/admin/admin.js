@@ -844,7 +844,7 @@ function rotuloEvento(e) {
       if (d.acao === 'silencio') return 'Leu e não precisou responder';
       if (d.acao === 'humano') return 'Passou para a equipe: ' + motivoTxt(d.motivo);
       const f = (d.ferramentas || []).map((x) => ({ consultar_cardapio: 'o cardápio', consultar_pedidos: 'os pedidos' }[x.nome] || x.nome));
-      const av = (d.avisos || []).map((a) => ({ preco_removido: 'preço barrado', link_removido: 'link barrado', link_acrescentado: 'link do cardápio acrescentado', promessa_virou_chamada: 'prometeu e o sistema chamou a equipe', travessao: 'travessão tirado', bolhas_juntadas: 'mensagens juntadas', resposta_fora_do_json: 'resposta fora do formato' }[a] || a));
+      const av = (d.avisos || []).map((a) => ({ preco_removido: 'preço barrado', link_removido: 'link barrado', link_acrescentado: 'link do cardápio acrescentado', silencio_em_comentario: 'ficou em silêncio num comentário do cliente', promessa_virou_chamada: 'prometeu e o sistema chamou a equipe', travessao: 'travessão tirado', bolhas_juntadas: 'mensagens juntadas', resposta_fora_do_json: 'resposta fora do formato' }[a] || a));
       return 'Respondeu' + (f.length ? ' (consultou ' + [...new Set(f)].join(' e ') + ')' : '') + (av.length ? ' · ' + av.join(', ') : '');
     }
     case 'ia.chamou_humano': return 'Chamou a equipe: ' + motivoTxt(d.motivo) + (d.teste ? ' (teste)' : '');

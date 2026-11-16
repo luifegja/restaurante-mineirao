@@ -59,6 +59,16 @@ function limparTexto(t, perm, avisos) {
 // 16/11, vale-refeição): promessa de consultar a equipe vira chamar_humano.
 const PROMETE_EQUIPE = /\b(vou|vamos|deixa eu|deixe-me|já vou)\s+(confirmar|verificar|checar|conferir|perguntar|consultar|ver|chamar|avisar|passar)\b[^.!?\n]{0,40}\b(equipe|pessoal|cozinha|gerente|gerência|dona|atendente|alguém|responsável)/i;
 
+// Confirmação pura ("ok", "obrigado", 👍): o único caso em que ficar em silêncio é natural. Silêncio diante de um
+// comentário ("beleza, tô com fome", teste de 16/11) é registrado como aviso, para aparecer nos Eventos do painel.
+const CONFIRMACAO = new Set(['ok', 'okay', 'okk', 'blz', 'beleza', 'belezinha', 'obrigado', 'obrigada', 'obg', 'brigado', 'brigada', 'vlw', 'valeu',
+  'certo', 'certinho', 'show', 'top', 'perfeito', 'combinado', 'ta', 'bom', 'otimo', 'joia', 'sim', 'entendi', 'fechado', 'tranquilo', 'massa',
+  'legal', 'opa', 'boa', 'demais', 'agradeco', 'de', 'nada', 'muito', 'mt', 'mto', 'isso', 'entao', 'ai', 'blza', 'tmj']);
+export function soConfirmacao(lote = []) {
+  const palavras = lote.join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  return palavras.length <= 4 && palavras.every((w) => CONFIRMACAO.has(w));
+}
+
 export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null, linkRecente = false } = {}) {
   const avisos = new Set();
   const maxB = Math.min(6, Math.max(1, Number(cfg.ia.max_bolhas) || 3));
@@ -85,6 +95,7 @@ export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null, lin
   if (acao === 'aguardar') {
     // silêncio diante de pergunta não vale: quem perguntou espera resposta
     if (lote.some((t) => String(t || '').includes('?'))) return humano('ia_ficou_em_silencio', 'O cliente perguntou e a IA não soube responder. Responda pelo celular.');
+    if (!soConfirmacao(lote)) avisos.add('silencio_em_comentario');
     return { acao: 'silencio', mensagens: [], motivo: null, resumo: null, avisos: [...avisos] };
   }
   if (!msgs.length) return humano('ia_sem_resposta', 'A IA não escreveu resposta. Responda pelo celular.');
