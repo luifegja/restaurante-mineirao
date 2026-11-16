@@ -59,6 +59,11 @@ export const PADRAO = {
     pausa_equipe_h: 6,                // alguém da equipe respondeu pelo celular: a IA cala nessa conversa por N horas
     limite_dia_usd: 3,                // teto de gasto por dia (US$); passou, a IA para e chama a equipe
     fora_do_horario: true,            // responde fora do horário (dizendo quando abre)
+    // follow-up (ideia do Luiz, 16/11): recebeu o link do cardápio, ficou followup_min em silêncio e não pediu → UMA
+    // mensagem (só com a loja aberta, a conversa com a IA e o número liberado; uma vez por link)
+    followup: false,
+    followup_min: 20,
+    followup_texto: 'Conseguiu fazer seu pedido pelo cardápio? Se precisar de ajuda, é só me chamar aqui 😊',
   },
 };
 
@@ -112,8 +117,9 @@ export function validarIa(ia) {
   faixa('teto_s', 5, 180, 'espera máxima (s)');
   faixa('pausa_equipe_h', 0, 72, 'pausa quando a equipe responde (h)');
   faixa('limite_dia_usd', 0, 100, 'teto de gasto por dia (US$)');
+  faixa('followup_min', 5, 180, 'follow-up depois de (min)');
   if (ia.janela_s != null && ia.teto_s != null && Number(ia.teto_s) < Number(ia.janela_s)) erros.push('a espera máxima não pode ser menor que a espera do cliente terminar');
-  for (const [k, max] of [['tom', 1500], ['regras', 6000], ['conhecimento', 20000], ['msg_humano', 300], ['nome', 40]]) {
+  for (const [k, max] of [['tom', 1500], ['regras', 6000], ['conhecimento', 20000], ['msg_humano', 300], ['nome', 40], ['followup_texto', 300]]) {
     if (ia[k] != null && String(ia[k]).length > max) erros.push(`${k}: no máximo ${max} caracteres`);
   }
   for (const k of ['modelo', 'modelo_imagem', 'modelo_audio']) if (ia[k] != null && !/^[a-z0-9][a-z0-9._:-]{1,60}$/i.test(String(ia[k]))) erros.push(`${k}: nome de modelo inválido`);

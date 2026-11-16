@@ -298,6 +298,9 @@ export const MIGRACOES = [
   ['012_contador_pedido', "INSERT INTO contador (chave, n) SELECT 'pedido', COALESCE(MAX(numero), 0) FROM pedidos WHERE NOT EXISTS (SELECT 1 FROM contador WHERE chave = 'pedido')"],
   // só SQLite (randomblob); no Postgres os tokens já vêm do export, por isso é opcional
   ['013_pedidos_token_preenche', "UPDATE pedidos SET token = substr(lower(hex(randomblob(6))), 1, 12) WHERE token IS NULL", true],
+  // IA: quando o link do cardápio saiu na conversa e quando o follow-up saiu (16/11/2026)
+  ['014_ia_conversas_link_em', 'ALTER TABLE ia_conversas ADD COLUMN link_em TEXT'],
+  ['015_ia_conversas_followup_em', 'ALTER TABLE ia_conversas ADD COLUMN followup_em TEXT'],
 ];
 
 export async function instalar(db) {

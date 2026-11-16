@@ -844,7 +844,7 @@ function rotuloEvento(e) {
       if (d.acao === 'silencio') return 'Leu e não precisou responder';
       if (d.acao === 'humano') return 'Passou para a equipe: ' + motivoTxt(d.motivo);
       const f = (d.ferramentas || []).map((x) => ({ consultar_cardapio: 'o cardápio', consultar_pedidos: 'os pedidos' }[x.nome] || x.nome));
-      const av = (d.avisos || []).map((a) => ({ preco_removido: 'preço barrado', link_removido: 'link barrado', travessao: 'travessão tirado', bolhas_juntadas: 'mensagens juntadas', resposta_fora_do_json: 'resposta fora do formato' }[a] || a));
+      const av = (d.avisos || []).map((a) => ({ preco_removido: 'preço barrado', link_removido: 'link barrado', link_acrescentado: 'link do cardápio acrescentado', promessa_virou_chamada: 'prometeu e o sistema chamou a equipe', travessao: 'travessão tirado', bolhas_juntadas: 'mensagens juntadas', resposta_fora_do_json: 'resposta fora do formato' }[a] || a));
       return 'Respondeu' + (f.length ? ' (consultou ' + [...new Set(f)].join(' e ') + ')' : '') + (av.length ? ' · ' + av.join(', ') : '');
     }
     case 'ia.chamou_humano': return 'Chamou a equipe: ' + motivoTxt(d.motivo) + (d.teste ? ' (teste)' : '');
@@ -861,6 +861,9 @@ function rotuloEvento(e) {
     case 'ia.trava_vencida': return 'Uma resposta travou e o vigia soltou';
     case 'ia.reprocessou': return 'O cliente mandou mais mensagens antes do envio: a IA refez a resposta';
     case 'ia.teste_sem_n8n': return 'Testar IA sem o n8n: ' + (d.erro || '');
+    case 'ia.followup': return `Follow-up: o cliente não pediu ${d.minutos || '?'} min depois do link do cardápio`;
+    case 'ia.reset_teste': return 'Conversa apagada pelo #excluir@ (telefone de teste)';
+    case 'ia.reset_negado': return '#excluir@ de um número fora da lista de teste: nada apagado';
     default: return e.tipo;
   }
 }
@@ -1010,6 +1013,9 @@ async function iaAjustes(tok) {
       <textarea name="conhecimento" rows="10" maxlength="20000" aria-label="Base de conhecimento">${esc(ia.conhecimento)}</textarea></div>
     <div class="graf"><h3>O que a IA faz</h3>${chk('ler_audio', 'Ouve áudios (transcreve e responde)')}${chk('ler_imagem', 'Vê fotos (ex.: comprovante de Pix vira aviso para a equipe)')}${chk('fora_do_horario', 'Responde fora do horário (dizendo quando abre)')}
       <div class="l2"><label>Mensagens por resposta${sel('max_bolhas', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']])}</label><label>Quando a equipe responde, a IA fica quieta por${sel('pausa_equipe_h', [[2, '2 horas'], [6, '6 horas'], [12, '12 horas'], [24, '24 horas'], [0, 'até alguém devolver']])}</label></div></div>
+    <div class="graf"><h3>Follow-up do cardápio</h3><p class="nota">A IA mandou o link do cardápio e o cliente sumiu sem pedir: ela manda <b>uma</b> mensagem depois do tempo escolhido. Só com a loja aberta, com a conversa com a IA (não com a equipe) e uma vez por link.</p>
+      ${chk('followup', 'Mandar o follow-up')}
+      <div class="l2"><label>Depois de${sel('followup_min', [[10, '10 minutos'], [15, '15 minutos'], [20, '20 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora']])}</label><label>Mensagem<input name="followup_texto" value="${esc(ia.followup_texto)}" maxlength="300"></label></div></div>
     <details class="graf"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><b>Avançado</b>&nbsp;<small style="opacity:.7">modelo, esperas, teto de gasto</small></summary>
       <div class="l2" style="margin-top:8px"><label>Modelo<input name="modelo" value="${esc(ia.modelo)}" list="modelos-ia" autocomplete="off"></label><label>Esforço (modelos de raciocínio)${sel('esforco', [['none', 'nenhum (mais rápido)'], ['low', 'baixo'], ['medium', 'médio'], ['high', 'alto (mais lento)']])}</label></div>
       <datalist id="modelos-ia">${Object.entries(modelos).map(([k, v]) => `<option value="${esc(k)}">${esc(v.nota)} · US$ ${v.entrada} / ${v.saida} por milhão</option>`).join('')}</datalist>
@@ -1025,7 +1031,7 @@ async function iaAjustes(tok) {
     e.preventDefault();
     const v = (n) => f.elements[n].value;
     const corpo = { nome: v('nome').trim(), tom: v('tom'), msg_humano: v('msg_humano'), regras: v('regras'), conhecimento: v('conhecimento'),
-      dizer_que_e_ia: f.elements.dizer_que_e_ia.checked, ler_audio: f.elements.ler_audio.checked, ler_imagem: f.elements.ler_imagem.checked, fora_do_horario: f.elements.fora_do_horario.checked,
+      dizer_que_e_ia: f.elements.dizer_que_e_ia.checked, ler_audio: f.elements.ler_audio.checked, ler_imagem: f.elements.ler_imagem.checked, fora_do_horario: f.elements.fora_do_horario.checked, followup: f.elements.followup.checked, followup_min: +v('followup_min'), followup_texto: v('followup_texto').trim(),
       max_bolhas: +v('max_bolhas'), pausa_equipe_h: +v('pausa_equipe_h'), modelo: v('modelo').trim(), esforco: v('esforco'), modelo_imagem: v('modelo_imagem').trim(), modelo_audio: v('modelo_audio').trim(),
       janela_s: +v('janela_s'), teto_s: +v('teto_s'), limite_dia_usd: parseBRL(v('limite_dia_usd')) ?? 0, _nota: v('_nota').trim() };
     acao(async () => {

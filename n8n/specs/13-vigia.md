@@ -18,7 +18,10 @@ WhatsApp".
      vira alarme.
    - Na mudança, grava `whatsapp.conectado` / `whatsapp.desconectado`. O painel mostra a faixa "WhatsApp
      desconectado" quando a IA está ligada.
-5. **Batimento:** grava `n8n_em`. Na Visão geral, "n8n funcionando" usa este sinal (fica ⚠️ se passar de 3 min).
+5. **Follow-up do cardápio** (16/11): conversas que receberam o link do cardápio, ficaram `followup_min` em
+   silêncio e não fizeram pedido recebem **uma** mensagem (`followupsDevidos` em `api/ia/nucleo.js`; envio pela
+   própria API, marcado antes de enviar). Volta em `followups` (quantas saíram).
+6. **Batimento:** grava `n8n_em`. Na Visão geral, "n8n funcionando" usa este sinal (fica ⚠️ se passar de 3 min).
 
 ## Nós
 

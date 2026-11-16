@@ -9,6 +9,10 @@ import { situacao } from '../config.js';
 export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução morta) vence em 10 min
 const ECO_MS = 3 * 60 * 1000;                    // eco do que a IA mandou, reconhecido pelo texto, por até 3 min
 const PRESA_MS = 90 * 1000;                      // mensagem pendente sem ninguém cuidando há 90 s: o disparo se perdeu
+const FOLLOWUP_VELHO_MS = 3 * 3600e3;            // link mandado há mais de 3 h não puxa mais conversa
+// Comando de teste (como o #excluir@ do imobtrack): só telefone da lista de teste. Apaga a conversa e recomeça do zero.
+export const RESET_TESTE = /#excluir@/i;
+export const MSG_RESET = '🧹 *Histórico apagado.*\n\nPode recomeçar o teste do zero.';
 
 /** Etiquetas de origem que o site e o cardápio põem no fim da mensagem do wa.me (public/assets/rastreio.js). */
 const TAGS = { IF: 'ifood', IG: 'ig', GMN: 'gmn', GADS: 'google', QR: 'qr', SITE: 'site', TT: 'tiktok', ZAP: 'zap', IND: 'indicacao', DIR: 'direto' };
@@ -214,6 +218,8 @@ async function registrarUma(db, cfg, m) {
   let conv = await obterConversa(db, 'whatsapp', m.telefone, { jid: m.jid, nome: m.de_mim ? null : m.nome });
 
   if (m.de_mim) {
+    // eco da confirmação do #excluir@ (ela não fica gravada: a conversa recomeça vazia)
+    if (m.texto === MSG_RESET) return { acao: 'ignorar', motivo: 'eco', conversa_id: conv.id };
     // Eco do que a IA (ou o aviso de pedido) mandou: o envio grava ANTES de chamar a Evolution, sem o id; se o
     // webhook chegar antes da resposta do envio, o texto igual nos últimos 3 min prova que a mensagem é nossa.
     const desde = new Date(Date.now() - ECO_MS).toISOString();
@@ -229,6 +235,16 @@ async function registrarUma(db, cfg, m) {
     return { acao: mudou ? 'pausou' : 'registrada', motivo: 'equipe', conversa_id: conv.id };
   }
 
+  if (RESET_TESTE.test(m.texto || '')) {
+    if (!telefonesTeste(cfg).includes(conv.telefone)) {
+      await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'cliente', tipo: m.tipo, texto: m.texto, estado: 'ignorada' });
+      await evento(db, 'ia.reset_negado', { conversa_id: conv.id, nivel: 'aviso', dados: { motivo: 'telefone fora da lista de teste' } });
+      return { acao: 'registrada', motivo: 'reset_negado', conversa_id: conv.id };
+    }
+    await resetarConversa(db, conv.id);
+    return { acao: 'reset', motivo: 'reset', conversa_id: conv.id };
+  }
+
   conv = await conferirPausa(db, conv);
   let txt = m.texto;
   if (!conv.origem && conv.ultima_cliente_em == null) {
@@ -242,6 +258,40 @@ async function registrarUma(db, cfg, m) {
   const dec = decidir(cfg, conv);
   await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'cliente', tipo: m.tipo, texto: txt, texto_ia: m.texto_ia, midia: m.midia, estado: dec.processar ? 'pendente' : 'ignorada' });
   return dec.processar ? { acao: 'processar', conversa_id: conv.id } : { acao: 'registrada', motivo: dec.motivo, conversa_id: conv.id };
+}
+
+/** #excluir@: apaga mensagens e eventos da conversa e volta ao estado de conversa nova (pausa, fila, trava, link). */
+export async function resetarConversa(db, id) {
+  await db.batch([
+    ['DELETE FROM ia_mensagens WHERE conversa_id = ?', [id]],
+    ['DELETE FROM ia_eventos WHERE conversa_id = ?', [id]],
+    ["UPDATE ia_conversas SET estado = 'ativa', origem = NULL, pausa_motivo = NULL, pausada_ate = NULL, humano_motivo = NULL, humano_resumo = NULL, humano_em = NULL, trava = NULL, trava_em = NULL, ciclo_em = NULL, ultima_em = NULL, ultima_cliente_em = NULL, ultima_ia_em = NULL, ultima_equipe_em = NULL, previa = NULL, link_em = NULL, followup_em = NULL WHERE id = ?", [id]],
+  ]);
+  await evento(db, 'ia.reset_teste', { conversa_id: id, nivel: 'aviso', dados: { motivo: '#excluir@' } });
+}
+
+/**
+ * Follow-up (ideia do Luiz, 16/11/2026): a IA mandou o link do cardápio, a conversa ficou `followup_min` em silêncio e
+ * aquele número não fez pedido → UMA mensagem. Só com a loja aberta, a conversa com a IA (não pausada, não na fila, sem
+ * trava), o número liberado (modo de teste) e uma vez por link. Devolve as conversas; quem envia é a rota do vigia.
+ */
+export async function followupsDevidos(db, cfg, d = new Date()) {
+  const ia = cfg.ia;
+  if (!ia.ligada || !ia.followup || !String(ia.followup_texto || '').trim() || !situacao(cfg, d).aberto) return [];
+  const minutos = Math.max(5, Number(ia.followup_min) || 20);
+  const limite = new Date(d.getTime() - minutos * 60e3).toISOString();
+  const velho = new Date(d.getTime() - FOLLOWUP_VELHO_MS).toISOString();
+  const cands = await db.all(`SELECT * FROM ia_conversas WHERE canal = 'whatsapp' AND estado = 'ativa' AND trava IS NULL
+    AND link_em IS NOT NULL AND link_em <= ? AND link_em >= ? AND (followup_em IS NULL OR followup_em < link_em)
+    AND (ultima_em IS NULL OR ultima_em <= ?) ORDER BY link_em LIMIT 10`, [limite, velho, limite]);
+  const devidos = [];
+  for (const c of cands) {
+    if (String(c.telefone).startsWith('lid:')) continue; // sem o telefone de verdade não dá para conferir o pedido
+    if (!decidir(cfg, c, d).processar) continue;
+    if (await db.get('SELECT 1 AS x FROM pedidos WHERE cliente_tel = ? AND criado_em >= ? LIMIT 1', [c.telefone, c.link_em])) continue;
+    devidos.push(c);
+  }
+  return devidos;
 }
 
 /* ---------------- ciclo do n8n 10: trava → espera → lote → contexto → (agente) → turno → envio → fim ---------------- */
