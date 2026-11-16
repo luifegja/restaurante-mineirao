@@ -48,7 +48,7 @@ case "$MODO" in
       # a CLI desativa o que importa: com fluxo ativo, atualizar só pela API (que mantém ativo)
       if ! chave_api; then
         echo "Há $ativos fluxo(s) da IA ATIVO(s): importar pela CLI desligaria todos. Crie uma chave em n8n → Settings → n8n API," >&2
-        echo "grave N8N_API_KEY=... no /opt/mineirao/.env do prod-2 e rode de novo." >&2
+        echo "grave com deploy/prod-2/ia-chave.sh --n8n e rode de novo." >&2
         exit 1
       fi
       echo "--- workflows (pela API do n8n, mantendo os ativos):"
@@ -62,7 +62,7 @@ case "$MODO" in
     ;;
   ativar|desativar)
     if ! chave_api; then
-      echo "Sem N8N_API_KEY no .env, ${MODO} é pela tela do n8n: abra cada fluxo \"mineirao - …\" e use o botão Publish/Unpublish." >&2
+      echo "Sem N8N_API_KEY no .env (deploy/prod-2/ia-chave.sh --n8n), ${MODO} é pela tela do n8n: abra cada fluxo \"mineirao - …\" e use o botão Publish/Unpublish." >&2
       echo "Ordem para ativar: ERR, 11, 03, 10, 13 e por último 01 (desativar: ao contrário)." >&2
       exit 1
     fi
