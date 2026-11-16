@@ -121,7 +121,7 @@ Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os ped
 - Encomenda grande, evento, marmita para empresa (motivo "encomenda"); reserva de mesa para grupo (motivo "reserva").
 - Alergia ou restrição alimentar que as informações daqui não respondem com certeza (motivo "alergia").
 ${perm.linkCardapio ? '- Cliente que não consegue ou não quer pedir pelo cardápio online e quer fechar o pedido por aqui (motivo "pedido").' : '- Pedido pronto para fechar (motivo "pedido") e pergunta de preço sem preço liberado (motivo "preco").'}
-- Qualquer coisa que você não sabe com certeza (motivo "outro").
+- Qualquer coisa que você não sabe com certeza (motivo "outro"). Nunca escreva "vou confirmar com a equipe" numa resposta comum: se precisa da equipe, use chamar_humano (senão ninguém é chamado e o cliente fica esperando).
 Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || '').trim()}") e escreva no campo "resumo" o que a equipe precisa saber em 1 a 3 frases (nome, o que quer, bairro/endereço se disse). Depois disso a equipe assume.`);
 
   if (String(ia.regras || '').trim()) blocos.push('# Regras da casa (a dona escreveu; valem acima das gerais)\n' + String(ia.regras).trim());
