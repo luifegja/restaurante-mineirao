@@ -31,6 +31,12 @@ export async function gastoHoje(db) {
 const base = (env) => String(env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
 const erroOpenAI = (codigo, mensagem, status) => new Response(JSON.stringify({ error: { message: mensagem, type: codigo, code: codigo } }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
+// Modelos que recusam ferramentas com esforço de raciocínio no /chat/completions (o gpt-6-sol, 16/11/2026: "Function
+// tools with reasoning_effort are not supported ... set reasoning_effort to 'none'"). Aprendido na primeira recusa:
+// dali em diante, chamada com ferramentas vai direto com 'none' (sem pagar uma recusa por resposta).
+const SEM_ESFORCO_COM_FERRAMENTAS = new Set();
+const temFerramentas = (b) => Array.isArray(b.tools) && b.tools.length > 0;
+
 /** Ajusta o corpo para o modelo: raciocínio sem temperature e com max_completion_tokens; sem streaming. */
 export function prepararCorpo(corpo, modelo, esforco) {
   const b = { ...corpo, model: modelo, stream: false };
@@ -40,6 +46,7 @@ export function prepararCorpo(corpo, modelo, esforco) {
     if (b.max_tokens != null && b.max_completion_tokens == null) b.max_completion_tokens = b.max_tokens;
     delete b.max_tokens;
     if (esforco && b.reasoning_effort == null) b.reasoning_effort = esforco;
+    if (temFerramentas(b) && SEM_ESFORCO_COM_FERRAMENTAS.has(modelo) && b.reasoning_effort != null) b.reasoning_effort = 'none';
   } else if (b.max_completion_tokens != null && b.max_tokens == null) { b.max_tokens = b.max_completion_tokens; delete b.max_completion_tokens; }
   return b;
 }
@@ -51,6 +58,12 @@ export function trocarTeto(b, texto) {
   if (recusado === 'max_completion_tokens' && b.max_completion_tokens != null) { b.max_tokens = b.max_completion_tokens; delete b.max_completion_tokens; return true; }
   if (recusado === 'max_tokens' && b.max_tokens != null) { b.max_completion_tokens = b.max_tokens; delete b.max_tokens; return true; }
   if (['reasoning_effort', 'temperature', 'top_p'].includes(recusado) && b[recusado] != null) { delete b[recusado]; return true; }
+  // ferramentas + esforço recusados juntos: a própria OpenAI manda usar 'none'
+  if (/tools with reasoning_effort/i.test(String(texto)) && temFerramentas(b) && b.reasoning_effort != null && b.reasoning_effort !== 'none') {
+    b.reasoning_effort = 'none';
+    if (b.model) SEM_ESFORCO_COM_FERRAMENTAS.add(b.model);
+    return true;
+  }
   return false;
 }
 

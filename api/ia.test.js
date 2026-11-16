@@ -413,6 +413,22 @@ test('proxy de LLM: troca o modelo pelo da tela, registra o gasto da conversa, r
   roteiro.llm = (b) => (++n === 1 ? new Response(JSON.stringify({ error: { message: "Unsupported parameter: 'max_completion_tokens'. Use 'max_tokens' instead." } }), { status: 400 }) : new Response(JSON.stringify({ model: 'gpt-6-sol', choices: [], usage: { prompt_tokens: 1, completion_tokens: 1 } }), { status: 200 }));
   assert.equal((await v1('/llm/chat/completions', corpo)).status, 200);
   assert.equal(n, 2);
+  // ferramentas + esforço (gpt-6-sol no /chat/completions, 16/11): repete com 'none' e, dali em diante, já manda 'none'
+  const comFerramentas = { ...corpo, tools: [{ type: 'function', function: { name: 'consultar_cardapio', parameters: { type: 'object', properties: {} } } }] };
+  const esforcos = [];
+  roteiro.llm = (b) => {
+    esforcos.push(b.reasoning_effort);
+    return b.reasoning_effort === 'none'
+      ? new Response(JSON.stringify({ model: 'gpt-6-sol', choices: [], usage: { prompt_tokens: 1, completion_tokens: 1 } }), { status: 200 })
+      : new Response(JSON.stringify({ error: { message: "Function tools with reasoning_effort are not supported for gpt-6-sol in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'." } }), { status: 400 });
+  };
+  assert.equal((await v1('/llm/chat/completions', comFerramentas)).status, 200);
+  assert.deepEqual(esforcos, ['low', 'none']);
+  assert.equal((await v1('/llm/chat/completions', comFerramentas)).status, 200);
+  assert.deepEqual(esforcos, ['low', 'none', 'none'], 'a segunda chamada já vai com none, sem recusa');
+  roteiro.llm = (b) => { esforcos.push(b.reasoning_effort); return new Response(JSON.stringify({ model: 'gpt-6-sol', choices: [], usage: { prompt_tokens: 1, completion_tokens: 1 } }), { status: 200 }); };
+  assert.equal((await v1('/llm/chat/completions', corpo)).status, 200);
+  assert.equal(esforcos.at(-1), 'low', 'sem ferramentas, o esforço da tela continua valendo');
   await db.run('INSERT INTO ia_uso (id, tipo, modelo, custo, dia, criado_em) VALUES (?, ?, ?, ?, ?, ?)', ['caro', 'atendente', 'gpt-6-sol', 5, (await import('./util.js')).diaHora().dia, new Date().toISOString()]);
   r = await v1('/llm/chat/completions', corpo);
   assert.equal(r.status, 429); assert.equal(r.body.error.code, 'limite_diario');
