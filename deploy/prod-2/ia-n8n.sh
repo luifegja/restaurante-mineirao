@@ -8,7 +8,7 @@
 #
 # Primeira vez: pela CLI do n8n (mantém os ids fixos dos exports; tudo entra DESATIVADO). Depois de ativar,
 # atualizar é pela API pública do n8n (a CLI desativaria): crie a chave em n8n → Settings → n8n API e grave
-# N8N_API_KEY=... no /opt/mineirao/.env. Gera IA_WEBHOOK_TOKEN e N8N_URL no .env se faltarem (nunca troca).
+# N8N_API_KEY com deploy/prod-2/ia-chave.sh --n8n. Gera IA_WEBHOOK_TOKEN e N8N_URL no .env se faltarem (nunca troca).
 # Nada aqui liga a IA para os clientes: isso é o webhook da Evolution (ia-webhook.sh) + a chave geral no painel.
 set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"

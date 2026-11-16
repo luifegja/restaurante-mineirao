@@ -183,7 +183,7 @@ Os comandos rodam no advotrack-prod, na pasta do repositório.
 | 2 | Publicar no prod-2 (as tabelas novas nascem sozinhas no boot) | `deploy/prod-2/publica.sh` | não |
 | 3 | Importar os fluxos no n8n (credenciais + 6 workflows, **desativados**; gera o token dos webhooks no `.env`) | `deploy/prod-2/ia-n8n.sh` | não |
 | 4 | Gravar a chave da OpenAI (digitada sem aparecer) e responder **s** para recriar o contêiner: ele passa a enxergar a chave e o token do passo 3 | `deploy/prod-2/ia-chave.sh` | não |
-| 5 | Ativar os fluxos no n8n | tela do n8n → cada `mineirao - …` → **Publish**, na ordem ERR, 11, 03, 10, 13, 01 (ou `ia-n8n.sh --ativar` com `N8N_API_KEY` no `.env`) | não: o WhatsApp ainda não entrega nada ao n8n |
+| 5 | Ativar os fluxos no n8n | tela do n8n → cada `mineirao - …` → **Publish**, na ordem ERR, 11, 03, 10, 13, 01 (ou `ia-n8n.sh --ativar` depois de gravar a chave de API do n8n com `ia-chave.sh --n8n`) | não: o WhatsApp ainda não entrega nada ao n8n |
 | 6 | **Testar IA** no painel e ajustar regras e perguntas frequentes com a dona | painel → Atendente de IA → Testar / Ajustes | não |
 | 7 | Ligar a entrega das mensagens (WhatsApp → n8n). A partir daqui as conversas aparecem no painel | `deploy/prod-2/ia-webhook.sh` | **não**: a chave geral segue desligada |
 | 8 | Pôr o seu celular nos telefones de teste e **ligar em modo de teste** | painel → Atendente de IA → Visão geral | só para os telefones de teste |
@@ -198,7 +198,7 @@ Os comandos rodam no advotrack-prod, na pasta do repositório.
 | Parar os fluxos | desativar no n8n (`ia-n8n.sh --desativar` ou pela tela) | nada roda no n8n |
 
 **Atualizar os fluxos depois de ativos:** rode `deploy/prod-2/ia-n8n.sh` de novo. Ele recusa a CLI (que desativaria
-tudo) e atualiza pela API do n8n, que precisa da `N8N_API_KEY` (n8n → Settings → n8n API) no `/opt/mineirao/.env`.
+tudo) e atualiza pela API do n8n, que precisa da `N8N_API_KEY`: crie em n8n → Settings → n8n API e grave com `deploy/prod-2/ia-chave.sh --n8n`.
 
 ## Testes
 

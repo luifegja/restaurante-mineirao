@@ -142,7 +142,7 @@ Tudo em [`docs/IA.md`](../../docs/IA.md). Resumo dos scripts desta pasta:
 | Script | O que faz |
 |---|---|
 | `ia-n8n.sh` | importa no n8n do prod-2 as credenciais `mineirao-api` e `mineirao-llm` (só o `API_TOKEN`) e os 6 fluxos `mineirao - *`, **desativados**; gera `IA_WEBHOOK_TOKEN` e `N8N_URL` no `.env` sem nunca sobrescrever. `--listar`, `--ativar`, `--desativar` (estes dois precisam de `N8N_API_KEY` no `.env`; sem ela, pela tela do n8n). Com fluxo ativo, recusa a CLI (ela desativaria) e atualiza pela API do n8n |
-| `ia-chave.sh` | grava a `OPENAI_API_KEY` (digitada sem aparecer) e pergunta antes de recriar o contêiner |
+| `ia-chave.sh` | grava a `OPENAI_API_KEY` (digitada sem aparecer) e pergunta antes de recriar o contêiner; com `--n8n`, grava a `N8N_API_KEY` (ativar e atualizar fluxos pela API do n8n) |
 | `ia-webhook.sh` | liga a entrega das mensagens da Evolution para o fluxo 01 (chave da instância; recusa se o 01 estiver inativo). `--ver`, `--desligar` |
 
 Ligar o webhook não faz a IA responder ninguém: isso é a chave geral na tela *Mais → Atendente de IA*, que nasce
