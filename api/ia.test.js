@@ -10,6 +10,8 @@ import { validarTurno, lerSaida } from './ia/guardas.js';
 import { montarPrompt, permissoes } from './ia/prompt.js';
 import { prepararCorpo, custo } from './ia/modelo.js';
 import { PADRAO, lerConfig } from './config.js';
+import { normalizarTel, variantesTel } from './util.js';
+import { tokenCliente, lerTokenCliente } from './cliente-link.js';
 
 const ENV = { ADMIN_KEY: 'chave', API_TOKEN: 'tok', EVOLUTION_URL: 'http://evo:8080', EVOLUTION_KEY: 'k-inst', EVOLUTION_INSTANCE: 'mineirao', WHATSAPP_AUTOMATICO: '0', OPENAI_API_KEY: 'sk-teste', IA_WEBHOOK_TOKEN: 'segredo-webhook', N8N_URL: 'http://n8n:5678' };
 const db = process.env.TESTE_PG ? await (await import('./pglite.js')).pgliteDb() : sqlite(new DatabaseSync(':memory:'));
@@ -472,7 +474,7 @@ test('#excluir@: telefone de teste apaga a conversa, tira a pausa e recebe a con
   assert.equal(conv.estado, 'ativa'); assert.equal(conv.pausada_ate, null); assert.equal(conv.ultima_em, null);
   assert.equal((await msgsDe(tel)).length, 0);
   const aviso = chamadas.find((x) => x.url.includes('/message/sendText/'));
-  assert.match(aviso.corpo.text, /Histórico apagado/); assert.equal(aviso.corpo.number, tel);
+  assert.match(aviso.corpo.text, /Tudo apagado/); assert.equal(aviso.corpo.number, tel);
   // o eco da confirmação não vira "a equipe respondeu"
   await entrada(upsert(tel, aviso.corpo.text, { fromMe: true }));
   assert.equal((await conversaDe(tel)).estado, 'ativa'); assert.equal((await msgsDe(tel)).length, 0);
@@ -531,6 +533,98 @@ test('ajustes: follow-up valida o tempo e o tamanho do texto', async () => {
   await desligarIa();
 });
 
+test('telefone: celular sempre com o nono dígito (WhatsApp antigo manda sem), fixo como está', () => {
+  assert.equal(normalizarTel('554998222592'), '5549998222592');
+  assert.equal(normalizarTel('4998222592'), '5549998222592');
+  assert.equal(normalizarTel('(49) 99822-2592'), '5549998222592');
+  assert.equal(normalizarTel('5549998222592'), '5549998222592');
+  assert.equal(normalizarTel('551333334444'), '551333334444');
+  assert.deepEqual(variantesTel('554998222592'), ['5549998222592', '554998222592']);
+  assert.deepEqual(variantesTel('551333334444'), ['551333334444']);
+});
+
+test('nono dígito: WhatsApp sem o 9 e pedido com o 9 são a mesma conversa; aviso, eco e total do pedido aceito chegam à IA', async () => {
+  await ligarIa();
+  simular();
+  const semNove = '554998220001', comNove = '5549998220001';
+  await entrada(upsert(semNove, 'quero pedir'));
+  const conv = await conversaDe(comNove);
+  assert.ok(conv, 'a conversa fica gravada com o 9');
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pn1', 9902, 'MN-9902', 'preparando', 'entrega', ?, 'Vitor', 8, 25, 33, 'Dinheiro', ?, '2026-11-16', 14)", [comNove, new Date().toISOString()]);
+  const { registrarAvisoSistema } = await import('./ia/nucleo.js');
+  const texto = 'vitor, seu pedido *MN-9902* foi aceito! Total: R$ 33,00';
+  const aviso = await registrarAvisoSistema(db, comNove, texto);
+  assert.equal((await db.get('SELECT conversa_id FROM ia_mensagens WHERE id = ?', [aviso])).conversa_id, conv.id, 'o aviso entra na mesma conversa');
+  // o eco do aviso chega pelo JID sem o 9 e não vira "a equipe respondeu"
+  const r = await entrada(upsert(semNove, texto, { fromMe: true }));
+  assert.equal(r.body.itens[0].motivo, 'eco'); assert.equal((await conversaDe(comNove)).estado, 'ativa');
+  // a ferramenta acha o pedido e devolve o total do pedido aceito, mesmo com o cardápio demonstrativo
+  const f = await v1get('/ia/ferramentas/pedidos?conversa_id=' + conv.id);
+  assert.equal(f.body.pedidos[0].codigo, 'MN-9902'); assert.equal(f.body.pedidos[0].total, 33); assert.equal(f.body.pedidos[0].taxa_entrega, 8);
+  await db.run("DELETE FROM pedidos WHERE id = 'pn1'");
+});
+
+test('guarda: valor de pedido já aceito passa; o resto continua "a confirmar"', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO));
+  const perm = { precos: false, linkCardapio: null, site: null, valores: [33, 8] };
+  const v = validarTurno({ acao: 'responder', mensagens: ['O total ficou R$ 33,00, com entrega de R$ 8,00. A marmita G sai R$ 40,00.'] }, { cfg, perm });
+  assert.equal(v.mensagens[0], 'O total ficou R$ 33,00, com entrega de R$ 8,00. A marmita G sai valor a confirmar.');
+  assert.ok(v.avisos.includes('preco_removido'));
+});
+
+test('#excluir@ apaga também pedidos, cadastro e a conversa antiga sem o 9', async () => {
+  const comNove = '5549998220002', semNove = '554998220002';
+  await ligarIa({ modo_teste: true, telefones_teste: [semNove] });
+  simular();
+  const t = new Date().toISOString();
+  await db.run("INSERT INTO ia_conversas (id, canal, telefone, estado, criado_em) VALUES ('velha1', 'whatsapp', ?, 'ativa', ?)", [semNove, t]);
+  await db.run("INSERT INTO ia_mensagens (id, conversa_id, autor, tipo, texto, estado, criado_em) VALUES ('mv1', 'velha1', 'cliente', 'texto', 'oi antigo', 'ok', ?)", [t]);
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pr1', 9903, 'MN-9903', 'entregue', 'retirada', ?, 'Vitor', 25, 25, 'Pix', ?, '2026-11-16', 14)", [comNove, t]);
+  await db.run("INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES ('ev-pr1', 'pr1', 'status', '{}', ?)", [t]);
+  await db.run("INSERT INTO clientes (telefone, nome, pedidos, carimbos) VALUES (?, 'Vitor', 1, 1)", [comNove]);
+  // a próxima mensagem (sem o 9) acha a conversa antiga e passa ela para o número com o 9
+  await entrada(upsert(semNove, 'oi'));
+  assert.equal((await db.get("SELECT telefone FROM ia_conversas WHERE id = 'velha1'")).telefone, comNove);
+  const r = await entrada(upsert(semNove, '#excluir@'));
+  assert.equal(r.body.itens[0].acao, 'reset');
+  assert.ok(!(await db.get("SELECT id FROM pedidos WHERE id = 'pr1'")), 'pedido apagado');
+  assert.ok(!(await db.get("SELECT id FROM eventos WHERE id = 'ev-pr1'")), 'histórico do pedido apagado');
+  assert.ok(!(await db.get('SELECT telefone FROM clientes WHERE telefone = ?', [comNove])), 'cadastro apagado');
+  assert.equal((await msgsDe(comNove)).length, 0);
+  assert.match(chamadas.filter((x) => x.url.includes('/message/sendText/')).at(-1).corpo.text, /Tudo apagado\*: conversa, pedidos e cadastro/);
+});
+
+test('link do cliente: token assinado preenche o cardápio; vencido ou adulterado não; a IA manda o link com o token', async () => {
+  const tel = '5549998220003';
+  const tok = await tokenCliente('chave', tel);
+  assert.equal(await lerTokenCliente('chave', tok), tel);
+  assert.equal(await lerTokenCliente('outra', tok), null);
+  assert.equal(await lerTokenCliente('chave', tok.slice(0, -1) + (tok.endsWith('0') ? '1' : '0')), null);
+  assert.equal(await lerTokenCliente('chave', await tokenCliente('chave', tel, Date.now() - 49 * 3600e3)), null);
+  await db.run("INSERT INTO clientes (telefone, nome, bairro, endereco, complemento, pedidos) VALUES (?, 'Vitor', 'Enseada', 'Rua Bolívia, 900', 'apto 2', 1)", [tel]);
+  let r = await json('/api/cliente/link?c=' + encodeURIComponent(tok));
+  assert.equal(r.body.ok, true); assert.equal(r.body.telefone, tel); assert.equal(r.body.nome, 'Vitor');
+  assert.equal(r.body.endereco, 'Rua Bolívia, 900'); assert.equal(r.body.bairro, 'Enseada');
+  assert.equal((await json('/api/cliente/link?c=qualquer')).body.ok, false);
+  // o envio da IA troca o link do cardápio pelo link com o token deste número
+  await adm('/config', 'PUT', { loja: { url_cardapio: 'https://cardapio.restaurantemineirao.com.br/cardapio/' } });
+  await ligarIa();
+  simular();
+  await entrada(upsert(tel, 'quero pedir'));
+  const conv = await conversaDe(tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'lk1' });
+  const link = 'https://cardapio.restaurantemineirao.com.br/cardapio/?origem=zap';
+  r = await v1('/ia/enviar', { conversa_id: conv.id, execucao: 'lk1', texto: link });
+  assert.equal(r.body.ok, true);
+  const enviado = chamadas.filter((x) => x.url.includes('/message/sendText/')).at(-1).corpo.text;
+  assert.ok(enviado.startsWith(link + '&c=' + tel + '.'), enviado);
+  assert.equal(await lerTokenCliente('chave', new URL(enviado).searchParams.get('c')), tel);
+  assert.equal((await msgsDe(tel)).at(-1).texto, enviado, 'o texto gravado é o enviado (o eco é reconhecido)');
+  assert.ok((await conversaDe(tel)).link_em, 'o follow-up sabe que o link saiu');
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  await db.run('DELETE FROM clientes WHERE telefone = ?', [tel]);
+});
+
 test('ferramentas: cardápio sem preço enquanto demonstrativo e com preço depois; pedidos só deste número', async () => {
   await ligarIa();
   const tel = '5513991230013';
@@ -550,7 +644,11 @@ test('ferramentas: cardápio sem preço enquanto demonstrativo e com preço depo
   await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pa', 901, 'MN-0901', 'tk', 'preparando', 'retirada', ?, 'Eu', 30, 30, 'Pix', ?, '2026-11-12', 12)", [tel, agoraIso]);
   await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pb', 902, 'MN-0902', 'tk', 'novo', 'retirada', '5511900000000', 'Outro', 30, 30, 'Pix', ?, '2026-11-12', 12)", [agoraIso]);
   r = await v1get(`/ia/ferramentas/pedidos?conversa_id=${conv.id}`);
-  assert.deepEqual(r.body.pedidos.map((p) => p.codigo), ['MN-0901']); assert.equal(r.body.pedidos[0].status, 'Em preparo'); assert.equal(r.body.pedidos[0].total, undefined);
+  assert.deepEqual(r.body.pedidos.map((p) => p.codigo), ['MN-0901']); assert.equal(r.body.pedidos[0].status, 'Em preparo');
+  // aceito pela equipe: o total foi confirmado por gente e aparece mesmo com o cardápio demonstrativo (16/11); ainda "novo", não
+  assert.equal(r.body.pedidos[0].total, 30);
+  await db.run("UPDATE pedidos SET status = 'novo' WHERE id = 'pa'");
+  assert.equal((await v1get(`/ia/ferramentas/pedidos?conversa_id=${conv.id}`)).body.pedidos[0].total, undefined);
   r = await v1get(`/ia/ferramentas/pedidos?conversa_id=${conv.id}&codigo=mn-0902`);
   assert.deepEqual(r.body.pedidos, []); assert.match(r.body.nota, /MN-0902/);
 });

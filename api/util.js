@@ -22,12 +22,23 @@ export function somarDias(dia, n) {
 export const diaValido = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !Number.isNaN(Date.parse(s + 'T12:00:00Z'));
 
 /** Telefone brasileiro normalizado para 55DDDNNNNNNNN(N); null se inválido. */
+/** Telefone com DDI 55 e, no celular, SEMPRE com o nono dígito. Conta antiga do WhatsApp chega sem o 9 (o JID vem
+ * 55 + DDD + 8 dígitos) e o cliente digita com o 9: sem isto a mesma pessoa virava duas, e a IA não achava o pedido
+ * nem os avisos dele (teste de 16/11/2026). Fixo começa com 2 a 5 e fica como está. */
 export function normalizarTel(s) {
   let d = String(s || '').replace(/\D/g, '');
   if (d.startsWith('0')) d = d.replace(/^0+/, '');
   if (d.length === 10 || d.length === 11) d = '55' + d;
-  if (d.length === 12 || d.length === 13) return d.startsWith('55') ? d : null;
-  return null;
+  if ((d.length !== 12 && d.length !== 13) || !d.startsWith('55')) return null;
+  if (d.length === 12 && /^55\d{2}[6-9]/.test(d)) d = d.slice(0, 4) + '9' + d.slice(4);
+  return d;
+}
+
+/** As formas em que o mesmo celular pode estar gravado em dado antigo (com e sem o nono dígito). */
+export function variantesTel(t) {
+  const c = normalizarTel(t);
+  if (!c) return [];
+  return /^55\d{2}9[6-9]\d{7}$/.test(c) ? [c, c.slice(0, 4) + c.slice(5)] : [c];
 }
 
 export function telBonito(t) {

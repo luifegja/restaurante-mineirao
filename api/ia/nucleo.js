@@ -3,7 +3,7 @@
 // Mapa e porquês: docs/IA.md. Mesmo desenho do imobtrack/advotrack (trava por conversa, espera do cliente
 // terminar de digitar, lote reivindicado, humano pausa a IA, conferência antes de enviar), sem Chatwoot:
 // a equipe responde pelo celular, e o que o celular manda chega aqui como `fromMe` não enviado pela IA.
-import { agora, normalizarTel, texto as cortar, uid } from '../util.js';
+import { agora, normalizarTel, texto as cortar, uid, variantesTel } from '../util.js';
 import { situacao } from '../config.js';
 
 export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução morta) vence em 10 min
@@ -12,7 +12,10 @@ const PRESA_MS = 90 * 1000;                      // mensagem pendente sem ningu�
 const FOLLOWUP_VELHO_MS = 3 * 3600e3;            // link mandado há mais de 3 h não puxa mais conversa
 // Comando de teste (como o #excluir@ do imobtrack): só telefone da lista de teste. Apaga a conversa e recomeça do zero.
 export const RESET_TESTE = /#excluir@/i;
-export const MSG_RESET = '🧹 *Histórico apagado.*\n\nPode recomeçar o teste do zero.';
+export const MSG_RESET_INICIO = '🧹 *Tudo apagado*';
+export const msgReset = (linkEsquecer) => `${MSG_RESET_INICIO}: conversa, pedidos e cadastro deste número.`
+  + (linkEsquecer ? `\n\nPara apagar também o que ficou guardado no seu celular (nome, endereço, carrinho), abra: ${linkEsquecer}` : '')
+  + '\n\nPode recomeçar o teste do zero.';
 
 /** Etiquetas de origem que o site e o cardápio põem no fim da mensagem do wa.me (public/assets/rastreio.js). */
 const TAGS = { IF: 'ifood', IG: 'ig', GMN: 'gmn', GADS: 'google', QR: 'qr', SITE: 'site', TT: 'tiktok', ZAP: 'zap', IND: 'indicacao', DIR: 'direto' };
@@ -117,6 +120,14 @@ export function normalizarEvolution(corpo, env = {}) {
 
 export async function obterConversa(db, canal, telefone, { jid = null, nome = null } = {}) {
   let c = await db.get('SELECT * FROM ia_conversas WHERE canal = ? AND telefone = ?', [canal, telefone]);
+  if (!c && canal === 'whatsapp') {
+    // conversa gravada antes de 16/11 sem o nono dígito: passa para o número com o 9 (normalizarTel)
+    const antigo = variantesTel(telefone).find((t) => t !== telefone);
+    if (antigo && (await db.get('SELECT id FROM ia_conversas WHERE canal = ? AND telefone = ?', [canal, antigo]))) {
+      await db.run('UPDATE ia_conversas SET telefone = ? WHERE canal = ? AND telefone = ?', [telefone, canal, antigo]).catch(() => {});
+      c = await db.get('SELECT * FROM ia_conversas WHERE canal = ? AND telefone = ?', [canal, telefone]);
+    }
+  }
   if (!c) {
     const t = agora();
     try {
@@ -219,7 +230,7 @@ async function registrarUma(db, cfg, m) {
 
   if (m.de_mim) {
     // eco da confirmação do #excluir@ (ela não fica gravada: a conversa recomeça vazia)
-    if (m.texto === MSG_RESET) return { acao: 'ignorar', motivo: 'eco', conversa_id: conv.id };
+    if (String(m.texto || '').startsWith(MSG_RESET_INICIO)) return { acao: 'ignorar', motivo: 'eco', conversa_id: conv.id };
     // Eco do que a IA (ou o aviso de pedido) mandou: o envio grava ANTES de chamar a Evolution, sem o id; se o
     // webhook chegar antes da resposta do envio, o texto igual nos últimos 3 min prova que a mensagem é nossa.
     const desde = new Date(Date.now() - ECO_MS).toISOString();
@@ -241,7 +252,7 @@ async function registrarUma(db, cfg, m) {
       await evento(db, 'ia.reset_negado', { conversa_id: conv.id, nivel: 'aviso', dados: { motivo: 'telefone fora da lista de teste' } });
       return { acao: 'registrada', motivo: 'reset_negado', conversa_id: conv.id };
     }
-    await resetarConversa(db, conv.id);
+    await resetarTeste(db, conv);
     return { acao: 'reset', motivo: 'reset', conversa_id: conv.id };
   }
 
@@ -260,14 +271,31 @@ async function registrarUma(db, cfg, m) {
   return dec.processar ? { acao: 'processar', conversa_id: conv.id } : { acao: 'registrada', motivo: dec.motivo, conversa_id: conv.id };
 }
 
-/** #excluir@: apaga mensagens e eventos da conversa e volta ao estado de conversa nova (pausa, fila, trava, link). */
-export async function resetarConversa(db, id) {
-  await db.batch([
-    ['DELETE FROM ia_mensagens WHERE conversa_id = ?', [id]],
-    ['DELETE FROM ia_eventos WHERE conversa_id = ?', [id]],
-    ["UPDATE ia_conversas SET estado = 'ativa', origem = NULL, pausa_motivo = NULL, pausada_ate = NULL, humano_motivo = NULL, humano_resumo = NULL, humano_em = NULL, trava = NULL, trava_em = NULL, ciclo_em = NULL, ultima_em = NULL, ultima_cliente_em = NULL, ultima_ia_em = NULL, ultima_equipe_em = NULL, previa = NULL, link_em = NULL, followup_em = NULL WHERE id = ?", [id]],
-  ]);
-  await evento(db, 'ia.reset_teste', { conversa_id: id, nivel: 'aviso', dados: { motivo: '#excluir@' } });
+/**
+ * #excluir@ de telefone de teste: apaga TUDO deste número para recomeçar o teste do zero (16/11/2026, pedido do Vítor):
+ * a conversa (mensagens, eventos, pausa, fila, trava, link; duplicatas antigas sem o nono dígito somem), os pedidos
+ * (itens e histórico; o uso de cupom volta) e o cadastro (dados e carimbos do Clube). Só para a lista de teste.
+ */
+export async function resetarTeste(db, conv) {
+  const tels = variantesTel(conv.telefone);
+  const em = (lista) => lista.map(() => '?').join(', ');
+  const convs = tels.length ? await db.all(`SELECT id FROM ia_conversas WHERE canal = 'whatsapp' AND telefone IN (${em(tels)})`, tels) : [];
+  const ids = [...new Set([conv.id, ...convs.map((x) => x.id)])];
+  const pedidos = tels.length ? await db.all(`SELECT id, cupom FROM pedidos WHERE cliente_tel IN (${em(tels)})`, tels) : [];
+  const ops = [];
+  for (const id of ids) {
+    ops.push(['DELETE FROM ia_mensagens WHERE conversa_id = ?', [id]], ['DELETE FROM ia_eventos WHERE conversa_id = ?', [id]]);
+    if (id !== conv.id) ops.push(['DELETE FROM ia_conversas WHERE id = ?', [id]]);
+  }
+  for (const p of pedidos) {
+    ops.push(['DELETE FROM pedido_itens WHERE pedido_id = ?', [p.id]], ['DELETE FROM eventos WHERE pedido_id = ?', [p.id]], ['DELETE FROM pedidos WHERE id = ?', [p.id]]);
+    if (p.cupom) ops.push(['UPDATE cupons SET usos = usos - 1 WHERE codigo = ? AND usos > 0', [p.cupom]]);
+  }
+  if (tels.length) ops.push([`DELETE FROM clientes WHERE telefone IN (${em(tels)})`, tels]);
+  ops.push(["UPDATE ia_conversas SET estado = 'ativa', origem = NULL, pausa_motivo = NULL, pausada_ate = NULL, humano_motivo = NULL, humano_resumo = NULL, humano_em = NULL, trava = NULL, trava_em = NULL, ciclo_em = NULL, ultima_em = NULL, ultima_cliente_em = NULL, ultima_ia_em = NULL, ultima_equipe_em = NULL, previa = NULL, link_em = NULL, followup_em = NULL WHERE id = ?", [conv.id]]);
+  await db.batch(ops);
+  await evento(db, 'ia.reset_teste', { conversa_id: conv.id, nivel: 'aviso', dados: { motivo: '#excluir@', pedidos: pedidos.length, conversas: ids.length } });
+  return { pedidos: pedidos.length, conversas: ids.length };
 }
 
 /**
