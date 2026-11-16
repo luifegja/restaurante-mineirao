@@ -9,19 +9,21 @@ conectado. Ela tira dúvidas, ajuda a escolher, dá notícia de pedido e **chama
 nesse caso o painel toca, como num pedido novo. Quando alguém da equipe responde pelo celular, ela fica quieta
 naquela conversa.
 
-## Estado (12/11/2026)
+## Estado (16/11/2026)
 
 | Parte | Situação |
 |---|---|
-| Código (API, telas, fluxos do n8n) | pronto na branch `ia-whatsapp`, com pull request aberto; **não publicado** no prod-2 |
-| Testes | 18 testes novos da IA (`api/ia.test.js`): as baterias inteiras passam com 45 no SQLite e 37 no Postgres. Ensaio de ponta a ponta num n8n de verdade (13 cenários) e telas num navegador de verdade (16 prints), tudo verde |
-| n8n do prod-2 | vazio. A importação (`deploy/prod-2/ia-n8n.sh`) é um comando para o Vítor rodar, porque cria credenciais com segredo no servidor |
-| Chave da OpenAI | não existe no prod-2: o Vítor grava com `deploy/prod-2/ia-chave.sh` |
-| WhatsApp → n8n (webhook da Evolution) | **desligado** de propósito. Nada chega ao n8n e nada sai para cliente |
-| Chave geral da IA (painel) | nasce **desligada** e em **modo de teste** |
+| Código (API, telas, fluxos do n8n) | na `main` e **publicado** no prod-2 desde 16/11 |
+| Testes | baterias verdes (49 no SQLite, 40 no Postgres) e ensaio de ponta a ponta num n8n de verdade (13 cenários) |
+| n8n do prod-2 | os 6 fluxos `mineirao - *` **ativos** |
+| Chave da OpenAI | gravada (por enquanto a do Vítor e a do Luiz; depois, uma conta do restaurante) |
+| WhatsApp → n8n (webhook da Evolution) | **ligado** |
+| Chave geral da IA (painel) | **ligada em modo de teste**: só os telefones da lista recebem resposta |
+| Mensagens automáticas de pedido (`WHATSAPP_AUTOMATICO`) | **ligadas** em 16/11: "recebemos seu pedido" e, quando a equipe aceita, a confirmação com o total |
+| Follow-up do cardápio | **ligado** em 16/11 (20 min) |
 
-Para ligar, siga a ordem de [Como ligar](#como-ligar-passo-a-passo). Cada passo é reversível e nenhum responde
-cliente sozinho até o último.
+O passo a passo de [Como ligar](#como-ligar-passo-a-passo) foi seguido até o passo 8. Falta o 9 (ligar para
+todos), quando os testes estiverem bons.
 
 ## O que foi feito
 
@@ -88,6 +90,8 @@ envio. Assim a regra fica testada no `npm test`, e a chave da OpenAI e a da Evol
 | **Erro técnico** (n8n, OpenAI fora, teto de gasto do dia) | a conversa vai para a fila com o motivo "falha técnica" (o painel avisa que não foi decisão do atendimento). No erro do modelo, o cliente recebe o aviso de que a equipe vai responder |
 | **Fora do horário** | por padrão a IA responde e diz quando abre (desligável nos Ajustes) |
 | Aviso automático de pedido ("aceito", "saiu") | entra na conversa como "aviso automático"; o eco não é confundido com a equipe |
+| Recebeu o link do cardápio e **sumiu sem pedir** | depois de 20 min de silêncio (ajustável), **uma** mensagem de follow-up ("Conseguiu fazer seu pedido pelo cardápio?…"). Só com a loja aberta, a conversa com a IA (não pausada, não na fila) e uma vez por link. Pedido daquele número feito depois do link cancela o follow-up |
+| Telefone de teste manda **`#excluir@`** | a conversa é apagada (mensagens, pausa, fila, link), o testador recebe "🧹 Histórico apagado" e recomeça do zero. Número fora da lista de teste: nada é apagado (evento "reset negado") |
 | Grupo, status, reação | ignorados |
 
 Quando a IA chama a equipe, os motivos são:
@@ -261,8 +265,11 @@ aba "Uso e custo" mostra o real.
    são só de leitura (cardápio e pedidos deste número); a única ação é "chamar a equipe".
 6. **Sem pedido pela IA enquanto o cardápio for demonstrativo.** Ela monta o pedido e passa para a equipe fechar.
    Com o cardápio liberado, manda o link (o pedido entra no sistema com origem `zap`).
-7. **Sem follow-up automático** (o WF-07 do imobtrack). Mensagem não pedida pelo número principal é o padrão que
-   baniu número no imobtrack, e conversa de restaurante é de momento. Fica como ideia para depois, com dry-run.
+7. **Follow-up só do cardápio** (16/11, ideia do Luiz). Não é o WF-07 do imobtrack, que retoma conversas paradas
+   há dias: aqui é **uma** mensagem, minutos depois do link, para quem acabou de conversar e não pediu. Mensagem
+   não pedida pelo número principal é o padrão que baniu número no imobtrack, por isso o limite: uma vez por link,
+   loja aberta, link de até 3 h. Mora na API (`followupsDevidos` em `nucleo.js`, chamada pelo vigia a cada minuto),
+   sem fluxo novo no n8n.
 8. **Aviso para a equipe só pelo painel**, nunca pelo WhatsApp do restaurante (regra 9 do imobtrack).
 9. **Erro vira atendimento humano na hora** (WF-ERR), em vez de esperar o cliente mandar outra mensagem.
 10. **Fluxos importados desativados.** A primeira importação é pela CLI do n8n, que mantém os ids fixos. As

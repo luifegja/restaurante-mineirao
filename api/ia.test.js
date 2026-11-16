@@ -458,6 +458,79 @@ test('proxy de LLM: troca o modelo pelo da tela, registra o gasto da conversa, r
   await db.run("DELETE FROM ia_uso WHERE id = 'caro'");
 });
 
+test('#excluir@: telefone de teste apaga a conversa, tira a pausa e recebe a confirmação; fora da lista nada é apagado', async () => {
+  const tel = '5513991230031', outro = '5513991230032';
+  await ligarIa({ modo_teste: true, telefones_teste: [tel] });
+  simular();
+  await entrada(upsert(tel, 'oi'));
+  await entrada(upsert(tel, 'Fala, tudo bem?', { fromMe: true })); // a equipe respondeu pelo celular: pausa
+  let conv = await conversaDe(tel);
+  assert.equal(conv.estado, 'pausada');
+  const r = await entrada(upsert(tel, '#excluir@'));
+  assert.deepEqual(r.body.processar, []); assert.equal(r.body.itens[0].acao, 'reset');
+  conv = await conversaDe(tel);
+  assert.equal(conv.estado, 'ativa'); assert.equal(conv.pausada_ate, null); assert.equal(conv.ultima_em, null);
+  assert.equal((await msgsDe(tel)).length, 0);
+  const aviso = chamadas.find((x) => x.url.includes('/message/sendText/'));
+  assert.match(aviso.corpo.text, /Histórico apagado/); assert.equal(aviso.corpo.number, tel);
+  // o eco da confirmação não vira "a equipe respondeu"
+  await entrada(upsert(tel, aviso.corpo.text, { fromMe: true }));
+  assert.equal((await conversaDe(tel)).estado, 'ativa'); assert.equal((await msgsDe(tel)).length, 0);
+  // e a próxima mensagem já vai para a IA
+  assert.deepEqual((await entrada(upsert(tel, 'oi de novo'))).body.processar, [conv.id]);
+  // número fora da lista de teste: o comando fica registrado e nada é apagado
+  await entrada(upsert(outro, 'oi'));
+  const r3 = await entrada(upsert(outro, '#excluir@'));
+  assert.equal(r3.body.itens[0].motivo, 'reset_negado');
+  assert.equal((await msgsDe(outro)).length, 2);
+});
+
+test('follow-up: link do cardápio, silêncio de X min e nenhum pedido → UMA mensagem; com pedido, desligado ou com a equipe, nada', async () => {
+  const tel = '5513991230033', comPedido = '5513991230034', pausado = '5513991230035';
+  await ligarIa({ followup: true, followup_min: 20 });
+  simular();
+  const ha = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  for (const t of [tel, comPedido, pausado]) {
+    await entrada(upsert(t, 'quero fazer um pedido'));
+    const c = await conversaDe(t);
+    await db.run("UPDATE ia_mensagens SET estado = 'respondida' WHERE conversa_id = ?", [c.id]);
+    await db.run('UPDATE ia_conversas SET link_em = ?, ultima_em = ? WHERE id = ?', [ha(25), ha(25), c.id]);
+  }
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pf1', 9901, 'MN-9901', 'novo', 'entrega', ?, 'Cliente', 30, 30, 'Pix', ?, '2026-11-16', 12)", [comPedido, ha(10)]);
+  await db.run("UPDATE ia_conversas SET estado = 'pausada', pausa_motivo = 'equipe', pausada_ate = ? WHERE telefone = ?", [new Date(Date.now() + 3600e3).toISOString(), pausado]);
+  // 20 min ainda não passaram para uma conversa que acabou de falar
+  const recente = '5513991230036';
+  await entrada(upsert(recente, 'quero pedir'));
+  await db.run('UPDATE ia_conversas SET link_em = ? WHERE telefone = ?', [ha(25), recente]);
+
+  let r = await v1('/ia/vigia', {});
+  assert.equal(r.status, 200); assert.equal(r.body.followups, 1);
+  const enviados = chamadas.filter((x) => x.url.includes('/message/sendText/'));
+  assert.equal(enviados.length, 1); assert.equal(enviados[0].corpo.number, tel); assert.match(enviados[0].corpo.text, /Conseguiu fazer seu pedido/);
+  const ultima = (await msgsDe(tel)).at(-1);
+  assert.equal(ultima.autor, 'ia'); assert.equal(ultima.estado, 'enviada');
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM ia_eventos WHERE tipo = 'ia.followup' AND conversa_id = ?", [(await conversaDe(tel)).id])).n * 1, 1);
+  // uma vez por link
+  r = await v1('/ia/vigia', {}); assert.equal(r.body.followups, 0);
+  // o eco do follow-up não pausa a IA
+  assert.ok(ultima.externo_id, 'o id da Evolution fica gravado');
+  await entrada(upsert(tel, enviados[0].corpo.text, { fromMe: true, id: ultima.externo_id }));
+  assert.equal((await conversaDe(tel)).estado, 'ativa');
+  // desligado na tela: nada
+  await db.run('UPDATE ia_conversas SET link_em = ?, ultima_em = ?, followup_em = NULL WHERE telefone = ?', [ha(30), ha(30), tel]);
+  await ligarIa({ followup: false });
+  assert.equal((await v1('/ia/vigia', {})).body.followups, 0);
+  await db.run("DELETE FROM pedidos WHERE id = 'pf1'");
+});
+
+test('ajustes: follow-up valida o tempo e o tamanho do texto', async () => {
+  let r = await adm('/ia/config', 'PUT', { followup: true, followup_min: 2 });
+  assert.equal(r.status, 400); assert.match(r.body.erro, /follow-up/);
+  r = await adm('/ia/config', 'PUT', { followup: 1, followup_min: '30', followup_texto: 'Deu certo o pedido?' });
+  assert.equal(r.status, 200); assert.equal(r.body.ia.followup, true); assert.equal(r.body.ia.followup_min, 30);
+  await desligarIa();
+});
+
 test('ferramentas: cardápio sem preço enquanto demonstrativo e com preço depois; pedidos só deste número', async () => {
   await ligarIa();
   const tel = '5513991230013';

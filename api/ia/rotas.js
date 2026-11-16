@@ -9,8 +9,8 @@ import { linkAcompanhar } from '../notificar.js';
 import { estadoWhatsapp } from '../whatsapp.js';
 import { STATUS_NOME, agora, diaHora, normalizarTel, somarDias, texto, uid, ErroPedido } from '../util.js';
 import {
-  chamarHumano, concluir, conferirPausa, decidir, devolverLote, espera, evento, inserirMensagem, lerConversa, lerEstado,
-  obterConversa, pausar, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
+  chamarHumano, concluir, conferirPausa, decidir, devolverLote, espera, evento, followupsDevidos, inserirMensagem, lerConversa, lerEstado,
+  MSG_RESET, obterConversa, pausar, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
 } from './nucleo.js';
 import { montarPrompt, permissoes } from './prompt.js';
 import { validarTurno } from './guardas.js';
@@ -43,6 +43,25 @@ export async function enviarTextoEvolution(e, conv, txt, delay = 1200) {
   } catch (err) { return { ok: false, status: 0, erro: String(err?.name || err).slice(0, 80) }; }
 }
 
+/** Follow-ups devidos (nucleo.js followupsDevidos): marca ANTES de enviar (dois vigias juntos não mandam duas vezes) e
+ * grava a mensagem como da IA antes da Evolution (o eco não pode parecer a equipe). Devolve quantos saíram. */
+async function enviarFollowups(d, e) {
+  const cfg = await lerConfig(d);
+  let n = 0;
+  for (const conv of await followupsDevidos(d, cfg)) {
+    const marcou = await d.run('UPDATE ia_conversas SET followup_em = ? WHERE id = ? AND trava IS NULL AND (followup_em IS NULL OR followup_em < link_em)', [agora(), conv.id]);
+    if (!marcou) continue;
+    const txt = String(cfg.ia.followup_texto).trim();
+    const id = await inserirMensagem(d, conv, { autor: 'ia', texto: txt, estado: 'enviando' });
+    const r = await enviarTextoEvolution(e, conv, txt, 1500);
+    try { await d.run('UPDATE ia_mensagens SET estado = ?, externo_id = COALESCE(externo_id, ?) WHERE id = ?', [r.ok ? 'enviada' : 'falhou', r.id, id]); }
+    catch { await d.run('UPDATE ia_mensagens SET estado = ? WHERE id = ?', [r.ok ? 'enviada' : 'falhou', id]); }
+    await evento(d, r.ok ? 'ia.followup' : 'ia.envio_falhou', { conversa_id: conv.id, nivel: r.ok ? 'info' : 'erro', dados: { minutos: cfg.ia.followup_min, status: r.ok ? undefined : r.status } });
+    if (r.ok) n++;
+  }
+  return n;
+}
+
 /* =============================== n8n =============================== */
 export function rotasIaV1() {
   const r = new Hono();
@@ -51,6 +70,12 @@ export function rotasIaV1() {
     const b = await c.req.json().catch(() => null);
     const cfg = await lerConfig(db(c));
     const out = await registrarEntrada(db(c), env(c), cfg, b);
+    // #excluir@ de telefone de teste: a conversa já foi apagada; avisa o testador (o eco é reconhecido pelo texto)
+    for (const it of out.itens.filter((i) => i.acao === 'reset')) {
+      const conv = await lerConversa(db(c), it.conversa_id);
+      const r2 = conv ? await enviarTextoEvolution(env(c), conv, MSG_RESET, 800) : { ok: false };
+      if (!r2.ok) await evento(db(c), 'ia.envio_falhou', { conversa_id: it.conversa_id, nivel: 'erro', dados: { status: r2.status, erro: 'confirmação do #excluir@' } });
+    }
     return c.json({ processar: out.processar, itens: out.itens.map(({ acao, motivo, conversa_id }) => ({ acao, motivo, conversa_id })) });
   });
 
@@ -149,6 +174,9 @@ export function rotasIaV1() {
     // grava ANTES de enviar: o eco do webhook pode chegar antes da resposta da Evolution (nucleo.js, registrarUma)
     const id = await inserirMensagem(db(c), conv, { autor: 'ia', texto: txt, estado: conv.canal === 'whatsapp' ? 'enviando' : 'enviada' });
     if (conv.canal !== 'whatsapp') return c.json({ ok: true, id });
+    // o link do cardápio saiu: marca para o follow-up (nucleo.js followupsDevidos)
+    const link = permissoes(await lerConfig(db(c)), env(c)).linkCardapio;
+    if (link && txt.includes(link.split('?')[0])) await db(c).run('UPDATE ia_conversas SET link_em = ? WHERE id = ?', [agora(), conv.id]);
     const r2 = await enviarTextoEvolution(env(c), conv, txt, Number(b.digitando_ms) || 1200);
     try { await db(c).run('UPDATE ia_mensagens SET estado = ?, externo_id = COALESCE(externo_id, ?) WHERE id = ?', [r2.ok ? 'enviada' : 'falhou', r2.id, id]); }
     catch { await db(c).run('UPDATE ia_mensagens SET estado = ? WHERE id = ?', [r2.ok ? 'enviada' : 'falhou', id]); }
@@ -167,7 +195,12 @@ export function rotasIaV1() {
     return c.json(await registrarErroN8n(db(c), { execucao: texto(b.execucao, 40), workflow: b.workflow, no: b.no, mensagem: b.mensagem }));
   });
 
-  r.post('/vigia', async (c) => c.json(await vigia(db(c), () => estadoWhatsapp(env(c)))));
+  r.post('/vigia', async (c) => {
+    const res = await vigia(db(c), () => estadoWhatsapp(env(c)));
+    let followups = 0;
+    try { followups = await enviarFollowups(db(c), env(c)); } catch (e) { console.error('[ia] follow-up', e?.message || e); }
+    return c.json({ ...res, followups });
+  });
 
   /* ferramentas do agente (n8n 03, HTTP Request Tool): só leitura, e só o que é desta conversa */
   r.get('/ferramentas/cardapio', async (c) => {
@@ -331,8 +364,8 @@ export function rotasIaAdmin({ auditar }) {
     const permitidas = Object.keys(PADRAO.ia);
     const parcial = Object.fromEntries(Object.entries(b).filter(([k]) => permitidas.includes(k)));
     if (parcial.telefones_teste) parcial.telefones_teste = [...new Set(parcial.telefones_teste.map((t) => normalizarTel(t)).filter(Boolean))];
-    for (const k of ['ligada', 'modo_teste', 'dizer_que_e_ia', 'ler_audio', 'ler_imagem', 'fora_do_horario']) if (k in parcial) parcial[k] = Boolean(parcial[k]);
-    for (const k of ['max_bolhas', 'janela_s', 'teto_s', 'pausa_equipe_h', 'limite_dia_usd']) if (k in parcial) parcial[k] = Number(parcial[k]);
+    for (const k of ['ligada', 'modo_teste', 'dizer_que_e_ia', 'ler_audio', 'ler_imagem', 'fora_do_horario', 'followup']) if (k in parcial) parcial[k] = Boolean(parcial[k]);
+    for (const k of ['max_bolhas', 'janela_s', 'teto_s', 'pausa_equipe_h', 'limite_dia_usd', 'followup_min']) if (k in parcial) parcial[k] = Number(parcial[k]);
     const atual = (await lerConfig(db(c))).ia;
     const erros = validarIa({ ...atual, ...parcial });
     if (erros.length) return c.json({ erro: erros.join('; ') }, 400);

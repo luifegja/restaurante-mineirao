@@ -38,7 +38,7 @@ o importador, no servidor. Nenhum segredo entra no JSON.
 | 10 | `mineirao - 10 - pipeline IA` | Execute Workflow (chamado pelo 01, pelo 13 e por ele mesmo) | Trava da conversa, espera o cliente terminar de digitar, lote, mídia, contexto, agente, turno com as guardas, conferência antes de enviar (reprocessa até 2 vezes), envio, concluir e recursão |
 | 03 | `mineirao - 03 - atendente` | Execute Workflow (chamado pelo 10) | Agente LangChain com `consultar_cardapio` e `consultar_pedidos` (HTTP para a API); o modelo passa pelo proxy da API |
 | 11 | `mineirao - 11 - envio picotado` | Execute Workflow (chamado pelo 10) | Uma mensagem por vez, com pausa proporcional ao tamanho; para se a equipe assumir no meio |
-| 13 | `mineirao - 13 - vigia` | Schedule, a cada 1 min | API `/v1/ia/vigia`: pausas vencidas, travas esquecidas, estado do WhatsApp; conversas paradas voltam ao 10. Batimento do painel |
+| 13 | `mineirao - 13 - vigia` | Schedule, a cada 1 min | API `/v1/ia/vigia`: pausas vencidas, travas esquecidas, estado do WhatsApp, follow-up do cardápio; conversas paradas voltam ao 10. Batimento do painel |
 | ERR | `mineirao - ERR - erro do n8n` | Error Trigger (o Error Workflow de todos) | API `/v1/ia/erro`: solta a trava da execução que morreu e passa a conversa para a equipe |
 
 Quem chama quem:
