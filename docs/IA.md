@@ -130,9 +130,13 @@ Em cada caso ela escreve um resumo para a equipe, que aparece na conversa.
 - **Gasto:** acima do teto do dia (US$ 3 por padrão), o proxy recusa e a IA passa as conversas para a equipe até
   a meia-noite.
 
-Ela **não fecha pedido nem confirma valor** enquanto o cardápio não estiver liberado: ajuda a escolher, pergunta
-se é entrega ou retirada, e chama a equipe com o resumo do pedido. Com o cardápio liberado, ela manda o link do
-cardápio para o cliente pedir lá.
+**Pedido (16/11/2026, ideia do Luiz):** o objetivo principal dela é levar o cliente ao cardápio online. Com o
+cardápio no ar no domínio (`CARDAPIO_LIBERADO=1`), quem quer pedir recebe o link (`?origem=zap`) já na primeira
+resposta; ela tira dúvidas curtas e sempre volta ao link. O pedido entra no painel, e quando a equipe aceita o cliente
+recebe a confirmação com o total e a entrega (mensagem automática de pedido, que depende de `WHATSAPP_AUTOMATICO`).
+Enquanto a faixa "demonstrativo" estiver marcada, ela manda o link mas não escreve valor nenhum no chat (os valores
+estão no cardápio). Só monta pedido pelo chat e chama a equipe quando o cliente não consegue ou não quer usar o link.
+Com o cardápio bloqueado no domínio, volta ao modo antigo: ajuda a escolher e chama a equipe para fechar.
 
 ## As telas do painel
 
