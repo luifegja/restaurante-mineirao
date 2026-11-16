@@ -124,7 +124,7 @@ test('guardas: preço barrado com cardápio demonstrativo, link só o permitido,
   assert.equal(lerSaida('texto solto sem json').solto, true);
 });
 
-test('prompt: sem preço e sem link enquanto demonstrativo; com cardápio liberado, link com origem=zap', () => {
+test('prompt: sem preço e sem link com o cardápio bloqueado; no ar, link com origem=zap (preço só depois de validar)', () => {
   const cfg = JSON.parse(JSON.stringify(PADRAO));
   const conv = { canal: 'whatsapp', telefone: '5513991110000', nome: 'Ana', origem: 'ig' };
   const catalogo = { categorias: [{ nome: 'Marmitex', ativo: 1, produtos: [{ nome: 'Marmitex', ativo: 1, preco: 25, variacoes: [{ nome: 'P', preco: 22 }, { nome: 'G', preco: 30 }], esgotado: 1 }] }] };
@@ -132,7 +132,18 @@ test('prompt: sem preço e sem link enquanto demonstrativo; com cardápio libera
   assert.match(p.system, /Preços \(IMPORTANTE\)/); assert.doesNotMatch(p.system, /R\$/);
   assert.match(p.system, /Marmitex \(P, G\) \[ESGOTADO HOJE\]/); assert.match(p.system, /Chegou pelo Instagram/);
   assert.match(p.system, /Não mande links/); assert.match(p.entrada, /Mensagens novas do cliente/);
-  cfg.loja.demonstrativo = false; cfg.loja.url_cardapio = 'https://cardapio.restaurantemineirao.com.br/cardapio/';
+  // cardápio no ar e ainda demonstrativo (16/11, ideia do Luiz): manda o link, mas valor nenhum no chat
+  cfg.loja.url_cardapio = 'https://cardapio.restaurantemineirao.com.br/cardapio/';
+  const lib = { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '1' };
+  const pd = permissoes(cfg, lib);
+  assert.equal(pd.precos, false); assert.equal(pd.linkCardapio, 'https://cardapio.restaurantemineirao.com.br/cardapio/?origem=zap');
+  p = montarPrompt({ cfg, env: lib, conv, catalogo, bairros: [{ nome: 'Enseada', taxa: 5 }] });
+  assert.match(p.system, /Como pedir \(o seu objetivo principal\)/); assert.match(p.system, /\?origem=zap/);
+  assert.doesNotMatch(p.system, /R\$/); assert.match(p.system, /mande o link do cardápio \(os valores estão lá\)/);
+  assert.match(p.system, /A equipe confirma o pedido e o total/);
+  assert.match(montarPrompt({ cfg, env: { ...lib, EVOLUTION_URL: 'http://e', EVOLUTION_KEY: 'k', EVOLUTION_INSTANCE: 'i' }, conv, catalogo }).system, /recebe aqui no WhatsApp a confirmação com o valor total/);
+  assert.equal(validarTurno({ acao: 'responder', mensagens: ['Pede por aqui: ' + pd.linkCardapio + ' (R$ 22,00)'] }, { cfg, perm: pd }).mensagens[0], 'Pede por aqui: ' + pd.linkCardapio + ' (valor a confirmar)');
+  cfg.loja.demonstrativo = false;
   assert.equal(permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '0' }).linkCardapio, null);
   const perm = permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '1' });
   assert.equal(perm.linkCardapio, 'https://cardapio.restaurantemineirao.com.br/cardapio/?origem=zap');

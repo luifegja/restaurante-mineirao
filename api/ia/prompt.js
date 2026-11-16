@@ -7,14 +7,21 @@ const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const ORIGENS = { ig: 'Instagram', ifood: 'iFood (QR na sacola)', gmn: 'Google', google: 'anúncio do Google', qr: 'QR code', site: 'site', tiktok: 'TikTok', zap: 'WhatsApp', indicacao: 'indicação', direto: 'direto' };
 export const MOTIVOS_HUMANO = ['pediu_pessoa', 'reclamacao', 'problema_pedido', 'cancelamento', 'pagamento', 'comprovante', 'encomenda', 'reserva', 'alergia', 'pedido', 'preco', 'outro'];
 
-/** O que a IA pode mostrar: preço só com o cardápio validado; link do cardápio só com ele liberado no domínio. */
+/**
+ * O que a IA pode mostrar. Preço escrito no chat: só com o cardápio validado (faixa "demonstrativo" desmarcada).
+ * Link do cardápio: sempre que ele estiver no ar no domínio (16/11/2026, ideia do Luiz: "recepciona e manda o link do
+ * cardápio, ponto"); lá o cliente vê os valores com a faixa, e a equipe confirma o total ao aceitar.
+ * confirmaPeloZap: com o envio automático ligado, o cliente recebe aqui a confirmação com o total quando a equipe aceita.
+ */
 export function permissoes(cfg, env = {}) {
   const precos = cfg.loja.demonstrativo === false;
   const liberado = !env.DOMINIO || ['1', 'true', 'sim', 'yes', 'on'].includes(String(env.CARDAPIO_LIBERADO ?? '').trim().toLowerCase());
   const base = String(cfg.loja.url_cardapio || '').trim();
-  const linkCardapio = precos && liberado && /^https:\/\//.test(base) ? base.replace(/\?.*$/, '').replace(/\/?$/, '/') + '?origem=zap' : null;
+  const linkCardapio = liberado && /^https:\/\//.test(base) ? base.replace(/\?.*$/, '').replace(/\/?$/, '/') + '?origem=zap' : null;
   const site = env.DOMINIO ? 'https://' + env.DOMINIO : null;
-  return { precos, linkCardapio, site };
+  const confirmaPeloZap = Boolean(env.EVOLUTION_URL && env.EVOLUTION_KEY && env.EVOLUTION_INSTANCE)
+    && !['0', 'false', 'nao', 'não', 'off'].includes(String(env.WHATSAPP_AUTOMATICO ?? '').trim().toLowerCase());
+  return { precos, linkCardapio, site, confirmaPeloZap };
 }
 
 const hhmm = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
@@ -86,14 +93,20 @@ ${resumoCardapio(catalogo, perm.precos) || '(cardápio indisponível agora: cham
   blocos.push(perm.precos
     ? `# Preços
 Use só os valores que estão acima ou que a ferramenta consultar_cardapio devolver. Taxa de entrega depende do bairro (lista acima).`
-    : `# Preços (IMPORTANTE)
+    : perm.linkCardapio
+      ? `# Preços (IMPORTANTE)
+Não escreva nenhum valor aqui no chat: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, mande o link do cardápio (os valores estão lá) e diga que a equipe confirma o total com a entrega quando aceitar o pedido.`
+      : `# Preços (IMPORTANTE)
 Os preços do sistema ainda NÃO foram confirmados pelo restaurante. Não diga nenhum valor: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, diga que quem confirma os valores é a equipe e ofereça chamar alguém (acao "chamar_humano", motivo "preco"), ou siga montando o pedido para a equipe confirmar.`);
 
   blocos.push(perm.linkCardapio
-    ? `# Como pedir
-O jeito certo de pedir é pelo cardápio online: ${perm.linkCardapio}
-Mande esse link (sozinho, numa mensagem) quando o cliente quiser pedir, ver o cardápio completo ou os preços. O pedido feito lá chega direto na cozinha, e o cliente recebe um link para acompanhar.
-Se o cliente preferir pedir por aqui, ajude a escolher e chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido.`
+    ? `# Como pedir (o seu objetivo principal)
+O pedido é feito pelo cardápio online: ${perm.linkCardapio}
+- Cliente que quer pedir ("oi, quero fazer um pedido", "o que tem hoje?", "quanto custa?"): receba com simpatia e mande o link, sozinho numa mensagem, já na primeira resposta. Não monte o pedido pelo chat.
+- Pode tirar dúvidas (o que vem no prato, entrega no bairro, horário, pagamento), mas responda curto e sempre volte ao link: o pedido é lá.
+- O pedido feito no cardápio chega direto na cozinha, e o cliente recebe um link para acompanhar.${perm.confirmaPeloZap ? ' Quando a equipe aceitar, ele recebe aqui no WhatsApp a confirmação com o valor total e a entrega.' : ' A equipe confirma o pedido e o total com o cliente.'}
+- Não mande o link de novo em toda mensagem: se ele já foi mandado há pouco, só lembre que é por lá.
+- Se o cliente não conseguir ou não quiser pedir pelo link (sem internet, idoso, problema no site), ajude a escolher e chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido.`
     : `# Como pedir
 Por enquanto os pedidos são fechados com a equipe aqui mesmo no WhatsApp. Quando o cliente quiser pedir: ajude a escolher (o que tem hoje, tamanhos, acompanhamentos), pergunte se é entrega ou retirada (e o bairro e o endereço, se for entrega) e então chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido no campo "resumo". Você não fecha pedido, não confirma valor e não promete horário de entrega. Não mande links.`);
 
@@ -107,7 +120,7 @@ Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os ped
 - Pagamento: comprovante de Pix, cobrança, estorno, troco (motivo "comprovante" ou "pagamento").
 - Encomenda grande, evento, marmita para empresa (motivo "encomenda"); reserva de mesa para grupo (motivo "reserva").
 - Alergia ou restrição alimentar que as informações daqui não respondem com certeza (motivo "alergia").
-- Pedido pronto para fechar (motivo "pedido") e pergunta de preço sem preço liberado (motivo "preco").
+${perm.linkCardapio ? '- Cliente que não consegue ou não quer pedir pelo cardápio online e quer fechar o pedido por aqui (motivo "pedido").' : '- Pedido pronto para fechar (motivo "pedido") e pergunta de preço sem preço liberado (motivo "preco").'}
 - Qualquer coisa que você não sabe com certeza (motivo "outro").
 Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || '').trim()}") e escreva no campo "resumo" o que a equipe precisa saber em 1 a 3 frases (nome, o que quer, bairro/endereço se disse). Depois disso a equipe assume.`);
 
