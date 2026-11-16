@@ -126,6 +126,10 @@ Em cada caso ela escreve um resumo para a equipe, que aparece na conversa.
   - no máximo 3 mensagens por vez (ajustável), sem travessão;
   - silêncio diante de pergunta não vale: vira "chamar a equipe";
   - resposta fora do formato também vira "chamar a equipe".
+- **Link do cardápio garantido:** se a resposta fala do cardápio e não traz o link, o sistema acrescenta o link
+  numa mensagem só dele, a não ser que já tenha ido nos últimos 30 minutos.
+- **Promessa vira chamada:** "vou confirmar com a equipe" numa resposta comum deixaria o cliente esperando sem
+  ninguém ser chamado. O sistema transforma em "chamar a equipe", com o que o cliente escreveu no resumo.
 - **Pedidos de outro número:** a ferramenta só enxerga os pedidos de quem está falando.
 - **Gasto:** acima do teto do dia (US$ 3 por padrão), o proxy recusa e a IA passa as conversas para a equipe até
   a meia-noite.
