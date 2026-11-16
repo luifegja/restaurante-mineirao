@@ -38,7 +38,15 @@ function limparTexto(t, perm, avisos) {
     avisos.add('link_removido');
     return '';
   });
-  if (!perm.precos) s = s.replace(RE_PRECO, () => { avisos.add('preco_removido'); return 'valor a confirmar'; });
+  if (!perm.precos) {
+    // valor de pedido já aceito pela equipe (perm.valores, rotas.js valoresConfirmados) passa; o resto vira "a confirmar"
+    const liberados = (perm.valores || []).map((v) => Math.round(Number(v) * 100));
+    s = s.replace(RE_PRECO, (achado) => {
+      const n = Math.round(Number(achado.replace(/\./g, '').replace(/[^\d,]/g, '').replace(',', '.')) * 100);
+      if (liberados.includes(n)) return achado;
+      avisos.add('preco_removido'); return 'valor a confirmar';
+    });
+  }
   s = s.replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/\(\s*\)/g, '').trim();
   return s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 1).replace(/\s+\S*$/, '') + '…' : s;
 }

@@ -10,9 +10,10 @@ import { estadoWhatsapp } from '../whatsapp.js';
 import { STATUS_NOME, agora, diaHora, normalizarTel, somarDias, texto, uid, ErroPedido } from '../util.js';
 import {
   chamarHumano, concluir, conferirPausa, decidir, devolverLote, espera, evento, followupsDevidos, inserirMensagem, lerConversa, lerEstado,
-  MSG_RESET, obterConversa, pausar, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
+  msgReset, obterConversa, pausar, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
 } from './nucleo.js';
-import { montarPrompt, permissoes } from './prompt.js';
+import { montarPrompt, permissoes, PEDIDO_ACEITO } from './prompt.js';
+import { tokenCliente } from '../cliente-link.js';
 import { validarTurno } from './guardas.js';
 import { gastoHoje, lerMidia, proxyChat } from './modelo.js';
 
@@ -20,6 +21,7 @@ const db = (c) => c.get('db');
 const env = (c) => c.env || {};
 const corpo = async (c) => { const b = await c.req.json().catch(() => null); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; };
 const exec = (b) => texto(b.execucao, 40);
+const segredoCliente = (e) => e.MESA_SECRET || e.ADMIN_KEY || 'dev'; // o mesmo do QR da mesa e de /api/cliente/link
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 async function conversaDoCorpo(c, b) {
@@ -62,6 +64,16 @@ async function enviarFollowups(d, e) {
   return n;
 }
 
+/** Valores que a IA pode escrever mesmo com o cardápio demonstrativo: total, subtotal e taxa dos pedidos deste número
+ * que a equipe já aceitou (os mesmos da confirmação automática), nos últimos 3 dias. */
+async function valoresConfirmados(d, conv) {
+  const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
+  if (!tel) return [];
+  const desde = new Date(Date.now() - 3 * 864e5).toISOString();
+  const lista = await d.all(`SELECT total, subtotal, taxa FROM pedidos WHERE cliente_tel = ? AND criado_em >= ? AND status IN (${PEDIDO_ACEITO.map(() => '?').join(', ')})`, [tel, desde, ...PEDIDO_ACEITO]);
+  return [...new Set(lista.flatMap((p) => [p.total, p.subtotal, p.taxa]).map(Number).filter((v) => v > 0))];
+}
+
 /* =============================== n8n =============================== */
 export function rotasIaV1() {
   const r = new Hono();
@@ -71,9 +83,11 @@ export function rotasIaV1() {
     const cfg = await lerConfig(db(c));
     const out = await registrarEntrada(db(c), env(c), cfg, b);
     // #excluir@ de telefone de teste: a conversa já foi apagada; avisa o testador (o eco é reconhecido pelo texto)
-    for (const it of out.itens.filter((i) => i.acao === 'reset')) {
+    const resets = out.itens.filter((i) => i.acao === 'reset');
+    const link = resets.length ? permissoes(cfg, env(c)).linkCardapio : null;
+    for (const it of resets) {
       const conv = await lerConversa(db(c), it.conversa_id);
-      const r2 = conv ? await enviarTextoEvolution(env(c), conv, MSG_RESET, 800) : { ok: false };
+      const r2 = conv ? await enviarTextoEvolution(env(c), conv, msgReset(link ? link.split('?')[0] + '?esquecer=1' : null), 800) : { ok: false };
       if (!r2.ok) await evento(db(c), 'ia.envio_falhou', { conversa_id: it.conversa_id, nivel: 'erro', dados: { status: r2.status, erro: 'confirmação do #excluir@' } });
     }
     return c.json({ processar: out.processar, itens: out.itens.map(({ acao, motivo, conversa_id }) => ({ acao, motivo, conversa_id })) });
@@ -121,7 +135,7 @@ export function rotasIaV1() {
     const historico = (await db(c).all('SELECT * FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 40', [conv.id])).filter((m) => !ids.has(m.id)).slice(0, 30).reverse();
     const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
     const cliente = tel ? await db(c).get('SELECT pedidos, carimbos, ultimo_pedido_em FROM clientes WHERE telefone = ?', [tel]) : null;
-    const pedidos = tel ? await db(c).all('SELECT codigo, status, criado_em FROM pedidos WHERE cliente_tel = ? ORDER BY criado_em DESC LIMIT 3', [tel]) : [];
+    const pedidos = tel ? await db(c).all('SELECT codigo, status, criado_em, total, taxa, modo FROM pedidos WHERE cliente_tel = ? ORDER BY criado_em DESC LIMIT 3', [tel]) : [];
     await resetarEsgotados(db(c));
     const catalogo = await carregarCatalogo(db(c));
     const bairros = await db(c).all('SELECT nome, taxa FROM bairros WHERE ativo = 1 ORDER BY ordem, nome');
@@ -134,7 +148,7 @@ export function rotasIaV1() {
     if (conv.trava !== e) return c.json({ acao: 'abortar', mensagens: [], motivo: 'trava_perdida' });
     const cfg = await lerConfig(db(c));
     const lote = await db(c).all("SELECT texto, texto_ia FROM ia_mensagens WHERE conversa_id = ? AND lote = ? AND estado = 'lote'", [conv.id, e]);
-    const perm = permissoes(cfg, env(c));
+    const perm = { ...permissoes(cfg, env(c)), valores: await valoresConfirmados(db(c), conv) };
     const desde = new Date(Date.now() - 30 * 60e3).toISOString();
     const linkRecente = perm.linkCardapio ? Boolean(await db(c).get("SELECT 1 AS x FROM ia_mensagens WHERE conversa_id = ? AND autor = 'ia' AND criado_em >= ? AND texto LIKE ? LIMIT 1", [conv.id, desde, '%' + perm.linkCardapio.split('?')[0] + '%'])) : false;
     const v = validarTurno(b.saida, { cfg, perm, lote: lote.map((m) => `${m.texto || ''} ${m.texto_ia || ''}`), erro: b.erro || null, linkRecente });
@@ -164,18 +178,22 @@ export function rotasIaV1() {
   r.post('/enviar', async (c) => {
     const b = await corpo(c); let conv = await conversaDoCorpo(c, b);
     if (conv.trava !== exec(b)) return c.json({ ok: false, motivo: 'trava_perdida' });
-    const txt = texto(b.texto, 1000);
+    let txt = texto(b.texto, 1000);
     if (!txt) return c.json({ ok: false, motivo: 'vazio' });
+    const cfg = await lerConfig(db(c));
+    const link = permissoes(cfg, env(c)).linkCardapio;
     if (conv.canal === 'whatsapp') {
       conv = await conferirPausa(db(c), conv);
       if (conv.estado === 'pausada') return c.json({ ok: false, motivo: 'pausada' });
-      if (!(await lerConfig(db(c))).ia.ligada) return c.json({ ok: false, motivo: 'desligada' });
+      if (!cfg.ia.ligada) return c.json({ ok: false, motivo: 'desligada' });
+      // o cardápio abre com o WhatsApp e o cadastro deste número preenchidos (api/cliente-link.js; 48 h)
+      const tok = link && txt.includes(link) ? await tokenCliente(segredoCliente(env(c)), conv.telefone) : null;
+      if (tok) txt = txt.split(link).join(link + '&c=' + tok);
     }
     // grava ANTES de enviar: o eco do webhook pode chegar antes da resposta da Evolution (nucleo.js, registrarUma)
     const id = await inserirMensagem(db(c), conv, { autor: 'ia', texto: txt, estado: conv.canal === 'whatsapp' ? 'enviando' : 'enviada' });
     if (conv.canal !== 'whatsapp') return c.json({ ok: true, id });
     // o link do cardápio saiu: marca para o follow-up (nucleo.js followupsDevidos)
-    const link = permissoes(await lerConfig(db(c)), env(c)).linkCardapio;
     if (link && txt.includes(link.split('?')[0])) await db(c).run('UPDATE ia_conversas SET link_em = ? WHERE id = ?', [agora(), conv.id]);
     const r2 = await enviarTextoEvolution(env(c), conv, txt, Number(b.digitando_ms) || 1200);
     try { await db(c).run('UPDATE ia_mensagens SET estado = ?, externo_id = COALESCE(externo_id, ?) WHERE id = ?', [r2.ok ? 'enviada' : 'falhou', r2.id, id]); }
@@ -244,7 +262,10 @@ export function rotasIaV1() {
     return c.json({ ok: true, pedidos: lista.map((p) => ({
       codigo: p.codigo, status: STATUS_NOME[p.status] || p.status, modo: p.modo,
       feito_em: new Date(p.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
-      previsao_min: p.previsao_min || undefined, pagamento: p.pagamento, total: perm.precos ? p.total : undefined,
+      previsao_min: p.previsao_min || undefined, pagamento: p.pagamento,
+      // pedido que a equipe já aceitou tem o total confirmado por gente: pode ser dito mesmo com o cardápio demonstrativo
+      total: perm.precos || PEDIDO_ACEITO.includes(p.status) ? p.total : undefined,
+      taxa_entrega: (perm.precos || PEDIDO_ACEITO.includes(p.status)) && p.modo === 'entrega' ? p.taxa : undefined,
       itens: itens.filter((i) => i.pedido_id === p.id).map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`),
       acompanhar: perm.linkCardapio ? linkAcompanhar(cfg, p) : undefined,
     })) });

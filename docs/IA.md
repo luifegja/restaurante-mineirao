@@ -91,7 +91,7 @@ envio. Assim a regra fica testada no `npm test`, e a chave da OpenAI e a da Evol
 | **Fora do horário** | por padrão a IA responde e diz quando abre (desligável nos Ajustes) |
 | Aviso automático de pedido ("aceito", "saiu") | entra na conversa como "aviso automático"; o eco não é confundido com a equipe |
 | Recebeu o link do cardápio e **sumiu sem pedir** | depois de 20 min de silêncio (ajustável), **uma** mensagem de follow-up ("Conseguiu fazer seu pedido pelo cardápio?…"). Só com a loja aberta, a conversa com a IA (não pausada, não na fila) e uma vez por link. Pedido daquele número feito depois do link cancela o follow-up |
-| Telefone de teste manda **`#excluir@`** | a conversa é apagada (mensagens, pausa, fila, link), o testador recebe "🧹 Histórico apagado" e recomeça do zero. Número fora da lista de teste: nada é apagado (evento "reset negado") |
+| Telefone de teste manda **`#excluir@`** | apaga **tudo** daquele número: a conversa (mensagens, pausa, fila, link), os pedidos (com itens e histórico; o uso de cupom volta) e o cadastro (dados e carimbos do Clube). O testador recebe "🧹 Tudo apagado" com um link `?esquecer=1` que limpa o que ficou guardado no celular (nome, endereço, carrinho) e recomeça do zero. Vale mesmo com a conversa pausada. Número fora da lista de teste: nada é apagado (evento "reset negado") |
 | Grupo, status, reação | ignorados |
 
 Quando a IA chama a equipe, os motivos são:
@@ -135,6 +135,22 @@ Em cada caso ela escreve um resumo para a equipe, que aparece na conversa.
 - **Promessa vira chamada:** "vou confirmar com a equipe" numa resposta comum deixaria o cliente esperando sem
   ninguém ser chamado. O sistema transforma em "chamar a equipe", com o que o cliente escreveu no resumo.
 - **Pedidos de outro número:** a ferramenta só enxerga os pedidos de quem está falando.
+- **Total de pedido aceito passa:** com o cardápio demonstrativo, valor nenhum sai no chat, **exceto** o total, o
+  subtotal e a taxa de um pedido daquele número que a equipe já aceitou (são os mesmos da confirmação automática,
+  confirmados por gente). A ferramenta `consultar_pedidos` devolve o total só desses pedidos.
+
+**Avisos automáticos de pedido no contexto:** "recebemos seu pedido", "aceito (com o total)", "saiu para entrega"
+entram na conversa como "Aviso automático do sistema", e o prompt diz à IA que são mensagens reais enviadas ao
+cliente. Teste de 16/11: a IA respondeu "ainda não apareceu nenhum pedido" logo depois da confirmação, porque o
+WhatsApp entrega o número **sem o nono dígito** (conta antiga) e o cliente digitou **com** o 9 no cardápio: eram duas
+pessoas para o sistema. Desde então `normalizarTel` grava todo celular com o 9, e a conversa antiga sem o 9 é
+encontrada e renomeada na próxima mensagem.
+
+**Link do cardápio com o cliente identificado:** o link que a IA manda leva `&c=<token>` (telefone + validade de
+48 h, assinado com o segredo do servidor; `api/cliente-link.js`). O cardápio pede `/api/cliente/link` e abre com o
+WhatsApp, o nome e o último endereço preenchidos, em qualquer aparelho; o token sai da barra de endereço. Sem a
+assinatura ninguém consulta o cadastro de outro número. Além disso, o próprio cardápio já guarda os dados no celular
+depois do primeiro pedido.
 - **Gasto:** acima do teto do dia (US$ 3 por padrão), o proxy recusa e a IA passa as conversas para a equipe até
   a meia-noite.
 

@@ -5,6 +5,8 @@ import { horariosTexto, situacao } from '../config.js';
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const ORIGENS = { ig: 'Instagram', ifood: 'iFood (QR na sacola)', gmn: 'Google', google: 'anúncio do Google', qr: 'QR code', site: 'site', tiktok: 'TikTok', zap: 'WhatsApp', indicacao: 'indicação', direto: 'direto' };
+// pedido que a equipe já aceitou (Aceitar no painel): o total dele foi confirmado por gente
+export const PEDIDO_ACEITO = ['preparando', 'saiu_entrega', 'pronto_retirada', 'servido', 'entregue'];
 export const MOTIVOS_HUMANO = ['pediu_pessoa', 'reclamacao', 'problema_pedido', 'cancelamento', 'pagamento', 'comprovante', 'encomenda', 'reserva', 'alergia', 'pedido', 'preco', 'outro'];
 
 /**
@@ -95,9 +97,11 @@ ${resumoCardapio(catalogo, perm.precos) || '(cardápio indisponível agora: cham
 Use só os valores que estão acima ou que a ferramenta consultar_cardapio devolver. Taxa de entrega depende do bairro (lista acima).`
     : perm.linkCardapio
       ? `# Preços (IMPORTANTE)
-Não escreva nenhum valor aqui no chat: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, mande o link do cardápio (os valores estão lá) e diga que a equipe confirma o total com a entrega quando aceitar o pedido.`
+Não escreva nenhum valor aqui no chat: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, mande o link do cardápio (os valores estão lá) e diga que a equipe confirma o total com a entrega quando aceitar o pedido.
+Única exceção: o total e a taxa de entrega de um pedido que a equipe JÁ ACEITOU estão confirmados (vêm no aviso automático de confirmação e na ferramenta consultar_pedidos) e podem ser informados.`
       : `# Preços (IMPORTANTE)
-Os preços do sistema ainda NÃO foram confirmados pelo restaurante. Não diga nenhum valor: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, diga que quem confirma os valores é a equipe e ofereça chamar alguém (acao "chamar_humano", motivo "preco"), ou siga montando o pedido para a equipe confirmar.`);
+Os preços do sistema ainda NÃO foram confirmados pelo restaurante. Não diga nenhum valor: nem de prato, nem de taxa de entrega, nem total. Se o cliente perguntar preço, diga que quem confirma os valores é a equipe e ofereça chamar alguém (acao "chamar_humano", motivo "preco"), ou siga montando o pedido para a equipe confirmar.
+Única exceção: o total e a taxa de entrega de um pedido que a equipe JÁ ACEITOU estão confirmados e podem ser informados.`);
 
   blocos.push(perm.linkCardapio
     ? `# Como pedir (o seu objetivo principal)
@@ -111,6 +115,7 @@ O pedido é feito pelo cardápio online: ${perm.linkCardapio}
 Por enquanto os pedidos são fechados com a equipe aqui mesmo no WhatsApp. Quando o cliente quiser pedir: ajude a escolher (o que tem hoje, tamanhos, acompanhamentos), pergunte se é entrega ou retirada (e o bairro e o endereço, se for entrega) e então chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido no campo "resumo". Você não fecha pedido, não confirma valor e não promete horário de entrega. Não mande links.`);
 
   blocos.push(`# Pedidos já feitos
+As linhas "Aviso automático do sistema" do histórico são mensagens que o sistema mandou de verdade a este cliente: pedido recebido, pedido aceito pela equipe (com itens, total, entrega e previsão), saiu para entrega, pronto para retirar, cancelado. Use-as para responder sobre o pedido, sem contradizê-las. Pedido ainda não aceito: a equipe está conferindo, e a confirmação com o total chega aqui.
 Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os pedidos deste número). Se o cliente mandar o resumo de um pedido feito no cardápio (com o código, ex.: MN-0123), confira com consultar_pedidos e confirme que chegou e em que pé está. Para mudar, cancelar ou reclamar de pedido, chame a equipe.`);
 
   blocos.push(`# Quando chamar alguém da equipe (acao "chamar_humano")
@@ -134,7 +139,7 @@ Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || ''
   if (cliente?.pedidos) sobre.push(`Já fez ${cliente.pedidos} pedido(s) pelo sistema${cliente.ultimo_pedido_em ? `, o último em ${dataHora(cliente.ultimo_pedido_em)}` : ''}.${cfg.clube?.ativo ? ` Carimbos no Clube Trem Bão: ${cliente.carimbos || 0} de ${cfg.clube.meta}.` : ''}`);
   else if (conv.canal === 'whatsapp') sobre.push('Ainda não fez pedido pelo sistema (pode ter pedido antes por telefone ou no balcão).');
   const abertos = pedidos.filter((p) => !['entregue', 'cancelado'].includes(p.status));
-  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)})`).join('; ') + '.');
+  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)}${PEDIDO_ACEITO.includes(p.status) && Number(p.total) > 0 ? `, total confirmado ${brl(p.total)}${p.modo === 'entrega' && Number(p.taxa) > 0 ? ` com entrega de ${brl(p.taxa)}` : ''}` : ''})`).join('; ') + '.');
   if (conv.origem) { const o = String(conv.origem); sobre.push(`Chegou pelo ${o.startsWith('anuncio:') ? 'anúncio "' + o.slice(8) + '"' : ORIGENS[o] || o}.`); }
   blocos.push('# Este cliente\n' + (sobre.join('\n') || 'Sem informações.'));
 

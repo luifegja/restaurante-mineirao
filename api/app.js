@@ -14,6 +14,7 @@ import { ipDe, limitar } from './limites.js';
 import { rotasWhatsapp } from './whatsapp.js';
 import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
 import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
+import { lerTokenCliente } from './cliente-link.js';
 
 export function criarApp(obterDb = (env) => d1(env.DB)) {
   const app = new Hono().basePath('/api');
@@ -105,6 +106,18 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const cfg = await lerConfig(db(c));
     const r = await validarCupom(db(c), cfg, { codigo: b.codigo, telefone: b.telefone, subtotal: Number(b.subtotal) || 0, origem: b.origem });
     return c.json(r || { erro: 'Informe o cupom.' }, r ? 200 : 400);
+  });
+
+  // link da IA (?c=…): o cadastro deste número para preencher o cardápio (api/cliente-link.js)
+  app.get('/cliente/link', async (c) => {
+    await limitar(db(c), 'clilink:' + ipDe(c), 30, 600);
+    const tel = await lerTokenCliente(segredoMesa(c), c.req.query('c'));
+    const semCache = { 'cache-control': 'no-store' };
+    if (!tel) return c.json({ ok: false }, 200, semCache);
+    const cli = await db(c).get('SELECT nome, bairro, endereco, complemento, referencia FROM clientes WHERE telefone = ?', [tel]);
+    const conv = cli?.nome ? null : await db(c).get("SELECT nome FROM ia_conversas WHERE canal = 'whatsapp' AND telefone = ?", [tel]);
+    return c.json({ ok: true, telefone: tel, nome: cli?.nome || conv?.nome || null, bairro: cli?.bairro || null, endereco: cli?.endereco || null,
+      complemento: cli?.complemento || null, referencia: cli?.referencia || null }, 200, semCache);
   });
 
   app.get('/clube/:tel', async (c) => {
