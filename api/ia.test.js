@@ -143,6 +143,12 @@ test('prompt: sem preço e sem link com o cardápio bloqueado; no ar, link com o
   assert.match(p.system, /A equipe confirma o pedido e o total/);
   assert.match(montarPrompt({ cfg, env: { ...lib, EVOLUTION_URL: 'http://e', EVOLUTION_KEY: 'k', EVOLUTION_INSTANCE: 'i' }, conv, catalogo }).system, /recebe aqui no WhatsApp a confirmação com o valor total/);
   assert.equal(validarTurno({ acao: 'responder', mensagens: ['Pede por aqui: ' + pd.linkCardapio + ' (R$ 22,00)'] }, { cfg, perm: pd }).mensagens[0], 'Pede por aqui: ' + pd.linkCardapio + ' (valor a confirmar)');
+  // falou do cardápio sem o link: o link vai junto (numa mensagem só dele); já mandado há pouco, não repete
+  const sem = validarTurno({ acao: 'responder', mensagens: ['Oi! Pode fazer seu pedido pelo nosso cardápio online 😊'] }, { cfg, perm: pd });
+  assert.deepEqual(sem.mensagens, ['Oi! Pode fazer seu pedido pelo nosso cardápio online 😊', pd.linkCardapio]); assert.ok(sem.avisos.includes('link_acrescentado'));
+  assert.equal(validarTurno({ acao: 'responder', mensagens: ['É pelo cardápio, como te mandei.'] }, { cfg, perm: pd, linkRecente: true }).mensagens.length, 1);
+  assert.equal(validarTurno({ acao: 'responder', mensagens: ['Entregamos na Enseada, sim!'] }, { cfg, perm: pd }).mensagens.length, 1);
+  assert.equal(validarTurno({ acao: 'responder', mensagens: ['a', 'b', 'veja o cardápio'] }, { cfg, perm: pd }).mensagens[2], 'veja o cardápio\n' + pd.linkCardapio);
   cfg.loja.demonstrativo = false;
   assert.equal(permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '0' }).linkCardapio, null);
   const perm = permissoes(cfg, { DOMINIO: 'restaurantemineirao.com.br', CARDAPIO_LIBERADO: '1' });

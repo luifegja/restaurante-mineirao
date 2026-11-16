@@ -47,7 +47,7 @@ function limparTexto(t, perm, avisos) {
  * Valida e aplica as guardas. `lote` = textos novos do cliente (para saber se ele perguntou algo).
  * Devolve { acao: 'enviar' | 'silencio' | 'humano', mensagens, motivo, resumo, avisos[] }.
  */
-export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null } = {}) {
+export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null, linkRecente = false } = {}) {
   const avisos = new Set();
   const maxB = Math.min(6, Math.max(1, Number(cfg.ia.max_bolhas) || 3));
   const humano = (motivo, resumo, mensagens) => ({ acao: 'humano', mensagens: mensagens?.length ? mensagens : [String(cfg.ia.msg_humano || '').trim() || 'Vou chamar alguém da equipe pra te atender!'], motivo, resumo: resumo || null, avisos: [...avisos] });
@@ -76,5 +76,11 @@ export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null } = 
     return { acao: 'silencio', mensagens: [], motivo: null, resumo: null, avisos: [...avisos] };
   }
   if (!msgs.length) return humano('ia_sem_resposta', 'A IA não escreveu resposta. Responda pelo celular.');
+  // falou do cardápio e não mandou o link (16/11: "pode fazer seu pedido pelo cardápio online" sem link): o link vai
+  // junto, numa mensagem só dele, a não ser que já tenha ido nos últimos 30 min (linkRecente)
+  if (perm.linkCardapio && !linkRecente && msgs.some((m) => /card[aá]pio/i.test(m)) && !msgs.some((m) => m.includes(perm.linkCardapio.split('?')[0]))) {
+    if (msgs.length < maxB) msgs.push(perm.linkCardapio); else msgs[msgs.length - 1] += '\n' + perm.linkCardapio;
+    avisos.add('link_acrescentado');
+  }
   return { acao: 'enviar', mensagens: msgs, motivo: null, resumo: null, avisos: [...avisos] };
 }

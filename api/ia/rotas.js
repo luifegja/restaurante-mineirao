@@ -109,7 +109,10 @@ export function rotasIaV1() {
     if (conv.trava !== e) return c.json({ acao: 'abortar', mensagens: [], motivo: 'trava_perdida' });
     const cfg = await lerConfig(db(c));
     const lote = await db(c).all("SELECT texto, texto_ia FROM ia_mensagens WHERE conversa_id = ? AND lote = ? AND estado = 'lote'", [conv.id, e]);
-    const v = validarTurno(b.saida, { cfg, perm: permissoes(cfg, env(c)), lote: lote.map((m) => `${m.texto || ''} ${m.texto_ia || ''}`), erro: b.erro || null });
+    const perm = permissoes(cfg, env(c));
+    const desde = new Date(Date.now() - 30 * 60e3).toISOString();
+    const linkRecente = perm.linkCardapio ? Boolean(await db(c).get("SELECT 1 AS x FROM ia_mensagens WHERE conversa_id = ? AND autor = 'ia' AND criado_em >= ? AND texto LIKE ? LIMIT 1", [conv.id, desde, '%' + perm.linkCardapio.split('?')[0] + '%'])) : false;
+    const v = validarTurno(b.saida, { cfg, perm, lote: lote.map((m) => `${m.texto || ''} ${m.texto_ia || ''}`), erro: b.erro || null, linkRecente });
     if (v.acao === 'humano') {
       if (conv.canal === 'whatsapp') await chamarHumano(db(c), conv, { motivo: v.motivo, resumo: v.resumo });
       else await evento(db(c), 'ia.chamou_humano', { conversa_id: conv.id, dados: { motivo: v.motivo, resumo: v.resumo, teste: true } });
