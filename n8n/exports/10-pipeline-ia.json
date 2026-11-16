@@ -1,0 +1,1381 @@
+{
+  "name": "mineirao - 10 - pipeline IA",
+  "id": "mineiraoIAwf0010",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Pipeline de uma resposta\nTrava da conversa (id desta execução) → espera o cliente terminar de digitar → reivindica o lote →\nlê áudio/foto → monta o contexto (a API recusa se a conversa foi pausada) → agente (WF-03) → turno com as\nguardas (API) → confere antes de enviar (mensagem nova = reprocessa, no máx. 2×) → envio (WF-11) → concluir.\nErro em qualquer passo: o workflow ERR solta a trava e passa a conversa para a equipe.",
+        "width": 900,
+        "height": 220
+      },
+      "id": "fcc9a5bf-96ff-5867-d925-ba605554c1e9",
+      "name": "Nota cc259e",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"conversa_id\": \"abc123\"\n}"
+      },
+      "id": "032eaf7a-65f1-ec45-1482-3a8d38f8b808",
+      "name": "Quando chamado",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/travar",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "a95ec9c5-24fc-c38a-7522-37221f253658",
+      "name": "Travar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.conseguiu === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "faa24fc7-8b4a-8219-bc3f-f1744a6c186a",
+      "name": "Conseguiu a trava?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d741fbc3-4b1d-59f6-a2a1-dfbc80e2d150",
+      "name": "Outra execução cuida",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        660,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/espera",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id), iteracao: $runIndex }) }}"
+      },
+      "id": "36f8f5b5-20c2-86be-a14b-45a8308638ee",
+      "name": "Esperar o cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ Number($json.esperar) || 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7efd8edd-0766-8e65-156d-07facd757fc8",
+      "name": "Ainda digitando?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ Math.min(60, Math.max(1, Number($json.esperar) || 1)) }}",
+        "unit": "seconds"
+      },
+      "id": "c3dce711-ba75-8cd5-3ed5-eb55ad8db04f",
+      "name": "Aguardar",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -180
+      ],
+      "webhookId": "adb69fb9-144f-47aa-1fee-666db25a0a8d"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ Number($json.pendentes) || 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f0270d91-e9c7-40c1-0e77-8c44125c6785",
+      "name": "Tem mensagem?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/concluir",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "13b280ab-9e73-d727-ac9a-f4c4f8d71445",
+      "name": "Nada a fazer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1320,
+        160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/lote",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "2b985f1b-a393-82f7-0f3a-2785e667cb21",
+      "name": "Reivindicar lote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1320,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ Number($json.mensagens) || 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c83cbc2e-c570-e941-9303-9ae567ee51d7",
+      "name": "Lote tem mensagem?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ ($json.midias || []).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d480d1e2-8ff9-4588-e8ee-7bf100278e57",
+      "name": "Tem mídia?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return ($input.first().json.midias || []).map((id) => ({ json: { mensagem_id: String(id) } }));"
+      },
+      "id": "5936d6b8-9b4f-8f9d-b4b6-1a316c004ccf",
+      "name": "Separar mídias",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/midia",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mensagem_id: $json.mensagem_id }) }}"
+      },
+      "id": "254d1c19-8609-13a0-0030-f4cd1cea4a43",
+      "name": "Ler mídia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2200,
+        -180
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { lidas: $input.all().length } }];"
+      },
+      "id": "0b3787c1-2a7f-0000-f500-f22769c633de",
+      "name": "Mídias lidas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/contexto",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "3e28058a-d9f1-2c8c-94a4-f0b164a4157f",
+      "name": "Montar contexto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2640,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "512f3475-1822-0eaa-837f-a82411a22a02",
+      "name": "Contexto ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mineiraoIAwf0003",
+          "mode": "list",
+          "cachedResultName": "mineirao - 03 - atendente"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversa_id": "={{ $('Quando chamado').first().json.conversa_id }}",
+            "execucao": "={{ String($execution.id) }}",
+            "system": "={{ $json.system }}",
+            "entrada": "={{ $json.entrada }}",
+            "modelo": "={{ $json.modelo }}",
+            "max_tokens": "={{ $json.max_tokens }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversa_id",
+              "displayName": "conversa_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "execucao",
+              "displayName": "execucao",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "system",
+              "displayName": "system",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "modelo",
+              "displayName": "modelo",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "max_tokens",
+              "displayName": "max_tokens",
+              "type": "number",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "9c266c51-088b-c7b7-4ab0-516df3ae948c",
+      "name": "Atendente (WF-03)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/turno",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id), saida: $json.saida ?? null, erro: $json.erro ?? null, ferramentas: $json.ferramentas || [] }) }}"
+      },
+      "id": "21a162c5-b2c4-9b1c-a8e9-27122e1a3ccd",
+      "name": "Fechar o turno",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3300,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "s1",
+                    "leftValue": "={{ $json.acao === 'enviar' || $json.acao === 'humano' ? 'sim' : 'nao' }}",
+                    "rightValue": "sim",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "enviar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "s2",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "silencio",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "silencio"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "abortar"
+        }
+      },
+      "id": "700b749c-dd4a-c385-200b-46bf6e52a536",
+      "name": "Tipo de turno",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/pre-envio",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "6f74e16f-471c-41d5-7d9d-b957ac01226f",
+      "name": "Conferir antes de enviar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3740,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "s1",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "enviar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "enviar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "s2",
+                    "leftValue": "={{ $json.acao }}",
+                    "rightValue": "reprocessar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reprocessar"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "abortar"
+        }
+      },
+      "id": "308e560b-2ab2-104b-c7aa-1af1e34b6ea3",
+      "name": "Pode enviar?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3960,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $runIndex < 2 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "430e70bf-91c0-1377-f7a1-fbfc538e4113",
+      "name": "Ainda pode reprocessar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/devolver",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "881447f1-2b2b-3640-8c33-7dc1f92d42c4",
+      "name": "Devolver o lote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        4400,
+        160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mineiraoIAwf0011",
+          "mode": "list",
+          "cachedResultName": "mineirao - 11 - envio picotado"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversa_id": "={{ $('Quando chamado').first().json.conversa_id }}",
+            "execucao": "={{ String($execution.id) }}",
+            "mensagens": "={{ $('Fechar o turno').last().json.mensagens }}",
+            "ritmo": "={{ $('Montar contexto').last().json.ritmo }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversa_id",
+              "displayName": "conversa_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "execucao",
+              "displayName": "execucao",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "mensagens",
+              "displayName": "mensagens",
+              "type": "array",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ritmo",
+              "displayName": "ritmo",
+              "type": "number",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "89a15ecb-ade1-451c-3239-15f3916ef876",
+      "name": "Envio picotado (WF-11)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4400,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/concluir",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ conversa_id: $('Quando chamado').first().json.conversa_id, execucao: String($execution.id) }) }}"
+      },
+      "id": "f4367e98-4947-ceae-1de2-0fc0188d0101",
+      "name": "Concluir",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        4620,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ Number($json.pendentes) || 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c8fa79bc-647e-e22e-b0c3-441a7186c993",
+      "name": "Chegou mensagem nova?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4840,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mineiraoIAwf0010",
+          "mode": "list",
+          "cachedResultName": "mineirao - 10 - pipeline IA"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversa_id": "={{ $('Quando chamado').first().json.conversa_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversa_id",
+              "displayName": "conversa_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "912accdd-0e48-6608-c8ed-4b0977f145f6",
+      "name": "De novo (WF-10)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        5060,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d1a81397-06b9-fc04-5ae9-a95cd9123b50",
+      "name": "Fim",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3740,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Quando chamado": {
+      "main": [
+        [
+          {
+            "node": "Travar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travar": {
+      "main": [
+        [
+          {
+            "node": "Conseguiu a trava?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conseguiu a trava?": {
+      "main": [
+        [
+          {
+            "node": "Esperar o cliente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Outra execução cuida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar o cliente": {
+      "main": [
+        [
+          {
+            "node": "Ainda digitando?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ainda digitando?": {
+      "main": [
+        [
+          {
+            "node": "Aguardar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tem mensagem?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar": {
+      "main": [
+        [
+          {
+            "node": "Esperar o cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem mensagem?": {
+      "main": [
+        [
+          {
+            "node": "Reivindicar lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nada a fazer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reivindicar lote": {
+      "main": [
+        [
+          {
+            "node": "Lote tem mensagem?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lote tem mensagem?": {
+      "main": [
+        [
+          {
+            "node": "Tem mídia?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem mídia?": {
+      "main": [
+        [
+          {
+            "node": "Separar mídias",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar mídias": {
+      "main": [
+        [
+          {
+            "node": "Ler mídia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler mídia": {
+      "main": [
+        [
+          {
+            "node": "Mídias lidas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mídias lidas": {
+      "main": [
+        [
+          {
+            "node": "Montar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar contexto": {
+      "main": [
+        [
+          {
+            "node": "Contexto ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contexto ok?": {
+      "main": [
+        [
+          {
+            "node": "Atendente (WF-03)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atendente (WF-03)": {
+      "main": [
+        [
+          {
+            "node": "Fechar o turno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fechar o turno": {
+      "main": [
+        [
+          {
+            "node": "Tipo de turno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tipo de turno": {
+      "main": [
+        [
+          {
+            "node": "Conferir antes de enviar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Concluir",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir antes de enviar": {
+      "main": [
+        [
+          {
+            "node": "Pode enviar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pode enviar?": {
+      "main": [
+        [
+          {
+            "node": "Envio picotado (WF-11)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ainda pode reprocessar?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ainda pode reprocessar?": {
+      "main": [
+        [
+          {
+            "node": "Devolver o lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Envio picotado (WF-11)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Devolver o lote": {
+      "main": [
+        [
+          {
+            "node": "Esperar o cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envio picotado (WF-11)": {
+      "main": [
+        [
+          {
+            "node": "Concluir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Concluir": {
+      "main": [
+        [
+          {
+            "node": "Chegou mensagem nova?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chegou mensagem nova?": {
+      "main": [
+        [
+          {
+            "node": "De novo (WF-10)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo",
+    "errorWorkflow": "mineiraoIAwfERR0",
+    "callerPolicy": "workflowsFromAList",
+    "callerIds": "mineiraoIAwf0001,mineiraoIAwf0010,mineiraoIAwf0013"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

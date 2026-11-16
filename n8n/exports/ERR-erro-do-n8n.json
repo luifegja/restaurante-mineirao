@@ -1,0 +1,89 @@
+{
+  "name": "mineirao - ERR - erro do n8n",
+  "id": "mineiraoIAwfERR0",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Erro do n8n\nTodo workflow mineirao aponta para este. A API solta a trava da execução que morreu, marca o lote\ne passa a conversa para a equipe (aparece na fila do painel com o motivo 'falha técnica').",
+        "width": 640,
+        "height": 160
+      },
+      "id": "385dd118-d192-7cc3-3156-fc887996a13e",
+      "name": "Nota a0b6e2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "52cbf472-e9e4-deb2-4dc2-4f9d2f1050c1",
+      "name": "Em caso de erro",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/erro",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ execucao: String(($json.execution && $json.execution.id) || ''), workflow: ($json.workflow && $json.workflow.name) || '', no: ($json.execution && $json.execution.lastNodeExecuted) || '', mensagem: String(($json.execution && $json.execution.error && $json.execution.error.message) || '').slice(0, 500) }) }}"
+      },
+      "id": "ee048e1a-5aab-7323-213c-2444c3f500c8",
+      "name": "Registrar erro e soltar trava",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Em caso de erro": {
+      "main": [
+        [
+          {
+            "node": "Registrar erro e soltar trava",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

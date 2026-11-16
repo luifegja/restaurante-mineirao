@@ -23,8 +23,10 @@ if (process.env.DATABASE_URL) {
   banco = 'postgres';
 } else {
   const { DatabaseSync } = await import('node:sqlite');
-  adaptador = sqlite(new DatabaseSync(RAIZ + 'api/local.db'));
-  banco = 'sqlite (api/local.db)';
+  // SQLITE_ARQUIVO: outro arquivo (o ensaio dos workflows, testes/n8n/roda.sh, roda com o repositório só para leitura)
+  const arquivo = process.env.SQLITE_ARQUIVO || RAIZ + 'api/local.db';
+  adaptador = sqlite(new DatabaseSync(arquivo));
+  banco = `sqlite (${process.env.SQLITE_ARQUIVO ? arquivo : 'api/local.db'})`;
 }
 await instalar(adaptador);
 

@@ -12,6 +12,7 @@ import { cupomTexto, integracoes, linkAcompanhar, mensagemCliente, montarMensage
 import { fechamento, relatorio } from './relatorios.js';
 import { ipDe, limitar } from './limites.js';
 import { rotasWhatsapp } from './whatsapp.js';
+import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
 import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 
 export function criarApp(obterDb = (env) => d1(env.DB)) {
@@ -215,7 +216,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const lista = await db(c).all(`SELECT * FROM pedidos ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY criado_em DESC LIMIT 300`, vals);
     const itens = await itensDe(db(c), lista.map((p) => p.id));
     const cfg = await lerConfig(db(c));
-    return c.json({ agora: agora(), hoje, tempos: { entrega: cfg.loja.tempo_entrega, retirada: cfg.loja.tempo_retirada }, pedidos: lista.map((p) => ({ ...p, itens: itens[p.id] || [] })) });
+    // ia: fila de "pedem atendente" e estado do WhatsApp, no mesmo polling de 8 s (sem requisição a mais)
+    return c.json({ agora: agora(), hoje, tempos: { entrega: cfg.loja.tempo_entrega, retirada: cfg.loja.tempo_retirada }, pedidos: lista.map((p) => ({ ...p, itens: itens[p.id] || [] })), ia: await resumoIa(db(c)) });
   });
 
   adm.get('/pedidos/:id', async (c) => {
@@ -502,6 +504,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
   dono.get('/config', async (c) => c.json({ ...(await lerConfig(db(c))), padrao: PADRAO }));
   dono.put('/config', async (c) => {
     const b = await corpo(c);
+    delete b.ia; // a IA só muda pela tela dela (PUT /api/admin/ia/config: versão + auditoria)
     const erros = validarConfig(b);
     if (erros.length) throw new ErroPedido(erros.join('; '), 'config');
     const cfg = await gravarConfig(db(c), b);
@@ -670,6 +673,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'content-disposition': `attachment; filename="mineirao-${diaHora().dia}.json"`, 'cache-control': 'no-store' } });
   });
 
+  // atendente de IA do WhatsApp (api/ia/): conversas e pausa para todos; ajustes, teste, uso e eventos só a dona
+  adm.route('/ia', rotasIaAdmin({ auditar }));
   adm.route('/', dono);
   app.route('/admin', adm);
 
@@ -708,6 +713,9 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const { obs_interna, ...publico } = cli;
     return c.json(publico);
   });
+  // IA do WhatsApp: cada passo do ciclo do n8n (api/ia/rotas.js) e o proxy de LLM (credencial mineirao-llm)
+  v1.route('/ia', rotasIaV1());
+  v1.route('/llm', rotasLlm());
   app.route('/v1', v1);
 
   return app;

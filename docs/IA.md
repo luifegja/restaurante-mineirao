@@ -1,0 +1,297 @@
+# Atendente de IA do WhatsApp — como funciona
+
+Para o Vítor e o Luiz. Escrito em 12/11/2026, na branch `ia-whatsapp`.
+
+## Em uma frase
+
+Uma atendente virtual responde os clientes no WhatsApp do restaurante, o número 13 98191-9888, que já está
+conectado. Ela tira dúvidas, ajuda a escolher, dá notícia de pedido e **chama alguém da equipe** quando precisa;
+nesse caso o painel toca, como num pedido novo. Quando alguém da equipe responde pelo celular, ela fica quieta
+naquela conversa.
+
+## Estado (12/11/2026)
+
+| Parte | Situação |
+|---|---|
+| Código (API, telas, fluxos do n8n) | pronto na branch `ia-whatsapp`, com pull request aberto; **não publicado** no prod-2 |
+| Testes | 18 testes novos da IA (`api/ia.test.js`): as baterias inteiras passam com 45 no SQLite e 37 no Postgres. Ensaio de ponta a ponta num n8n de verdade (13 cenários) e telas num navegador de verdade (16 prints), tudo verde |
+| n8n do prod-2 | vazio. A importação (`deploy/prod-2/ia-n8n.sh`) é um comando para o Vítor rodar, porque cria credenciais com segredo no servidor |
+| Chave da OpenAI | não existe no prod-2: o Vítor grava com `deploy/prod-2/ia-chave.sh` |
+| WhatsApp → n8n (webhook da Evolution) | **desligado** de propósito. Nada chega ao n8n e nada sai para cliente |
+| Chave geral da IA (painel) | nasce **desligada** e em **modo de teste** |
+
+Para ligar, siga a ordem de [Como ligar](#como-ligar-passo-a-passo). Cada passo é reversível e nenhum responde
+cliente sozinho até o último.
+
+## O que foi feito
+
+1. **Na API do Mineirão (`api/ia/`)**, a parte que decide:
+   - quem é a mensagem e se a IA deve responder;
+   - pausa quando a equipe responde;
+   - trava por conversa;
+   - espera o cliente terminar de digitar;
+   - monta o que a IA lê (o prompt);
+   - aplica as guardas sobre o que ela responde;
+   - registra uso e custo;
+   - lê áudio e foto;
+   - serve de **proxy** para a OpenAI: a chave fica só no servidor.
+2. **Seis fluxos no n8n (`n8n/`)**, no mesmo método do imobtrack: gerados por código, uma spec por fluxo, ids fixos.
+   São eles: entrada do WhatsApp, pipeline, atendente (agente com ferramentas), envio picotado, vigia e erro.
+3. **Duas telas no painel**:
+   - **Conversas do WhatsApp**, para a dona e a equipe: fila de "pede atendente" com som; assumir e devolver para
+     a IA.
+   - **Atendente de IA**, só para a dona: ligar e desligar, modo de teste, ajustes com versões, Testar IA, uso e
+     custo, eventos.
+4. **Scripts do prod-2 (`deploy/prod-2/ia-*.sh`)**: importar e ativar os fluxos, ligar o webhook, gravar a chave.
+5. **Ensaio (`testes/n8n/`)**: sobe nesta máquina um n8n 2.45.3 descartável, a API, e uma Evolution e uma OpenAI de
+   mentira. Roda 13 situações reais e confere o que saiu.
+6. **Consertos no caminho**:
+   - O link de acompanhamento agora usa o endereço do cardápio. Era uma pendência antes de ligar o envio
+     automático, e o `cardapio.` passou a abrir `/pedido/` mesmo antes de liberar.
+   - O aviso automático de pedido entra no histórico da conversa.
+   - A chave "esgotou hoje" do Cardápio não abre mais o produto: o CSP barrava um `onclick` e o toque vazava.
+
+## Como funciona: o caminho de uma mensagem
+
+```
+Cliente manda "tem feijoada hoje?"
+   │
+   ▼
+Evolution (prod-2) ──webhook──▶ n8n 01 ──▶ API /v1/ia/entrada ── decide quem é e se a IA responde
+                                              │ grava a mensagem (Conversas do painel)
+                                              ▼
+                                n8n 10: trava a conversa → espera o cliente parar de digitar (12 s; no máx. 40 s)
+                                        → pega o lote (as 3 mensagens picotadas viram uma pergunta só)
+                                        → áudio? a API baixa e transcreve · foto? a API descreve
+                                        → API monta o prompt: loja agora, cardápio e esgotados, cliente, histórico
+                                              ▼
+                                n8n 03: agente (modelo pelo proxy da API) ── consulta cardápio / pedidos na API
+                                              ▼
+                                n8n 10: API aplica as guardas (preço, link, formato) e decide:
+                                        responder · ficar quieta ("obrigado") · chamar a equipe
+                                        → confere antes de enviar: a equipe assumiu? chegou mensagem nova?
+                                              ▼
+                                n8n 11: manda uma mensagem por vez, com "digitando…", pela API → Evolution
+```
+
+Cada passo do n8n chama a API, e quem decide é a API. O n8n orquestra: webhook, esperas, laços, o agente e o
+envio. Assim a regra fica testada no `npm test`, e a chave da OpenAI e a da Evolution nunca entram no n8n.
+
+## Quem responde em cada situação
+
+| Situação | O que acontece |
+|---|---|
+| Chave geral **desligada** | a mensagem fica registrada em Conversas; ninguém responde sozinho (a equipe, pelo celular, como hoje) |
+| **Modo de teste** ligado | a IA só responde os telefones da lista; os outros ficam como acima |
+| Alguém da **equipe responde pelo celular** | a IA fica quieta naquela conversa por 6 h (ajustável: 2, 6, 12, 24 h ou "até devolver"). Cada resposta da equipe renova o prazo |
+| A IA **chama a equipe** | o cliente recebe um aviso curto ("Vou chamar alguém da equipe…"); a conversa entra na fila **Pedem atendente** e o painel toca em loop até alguém tocar na tela. A IA não responde mais ali até alguém devolver |
+| **Erro técnico** (n8n, OpenAI fora, teto de gasto do dia) | a conversa vai para a fila com o motivo "falha técnica" (o painel avisa que não foi decisão do atendimento). No erro do modelo, o cliente recebe o aviso de que a equipe vai responder |
+| **Fora do horário** | por padrão a IA responde e diz quando abre (desligável nos Ajustes) |
+| Aviso automático de pedido ("aceito", "saiu") | entra na conversa como "aviso automático"; o eco não é confundido com a equipe |
+| Grupo, status, reação | ignorados |
+
+Quando a IA chama a equipe, os motivos são:
+- o cliente pediu uma pessoa;
+- reclamação ou problema com pedido;
+- cancelamento;
+- pagamento ou comprovante;
+- encomenda grande ou reserva;
+- alergia;
+- **pedido pronto para fechar**;
+- pergunta de **preço** (enquanto o cardápio for demonstrativo);
+- qualquer coisa que ela não saiba.
+
+Em cada caso ela escreve um resumo para a equipe, que aparece na conversa.
+
+## O que a IA sabe e o que ela nunca faz
+
+**Ela lê do sistema a cada resposta:**
+- horário e se está aberto agora;
+- endereço, modos de atendimento, pagamento e tempos;
+- bairros de entrega, prato do dia e aviso do dia;
+- o Clube Trem Bão;
+- o cardápio inteiro, com o que **esgotou hoje**;
+- os pedidos daquele número.
+
+**A dona escreve na tela:** o jeito de falar, as regras da casa e as perguntas frequentes.
+
+**O sistema barra, em código e não só no prompt** (lição do imobtrack: regra em prompt é pedido, não garantia):
+
+- **Preço:** enquanto o cardápio estiver "demonstrativo", todo valor em reais que a IA escrever vira "valor a
+  confirmar", e a ferramenta do cardápio nem devolve preço. Libera sozinho quando a dona desmarcar a faixa
+  "demonstrativo" em Configurações.
+- **Links:** só o do site e, com o cardápio liberado, o do cardápio com `?origem=zap`. Qualquer outro link sai
+  da mensagem, incluindo wa.me.
+- **Formato:**
+  - no máximo 3 mensagens por vez (ajustável), sem travessão;
+  - silêncio diante de pergunta não vale: vira "chamar a equipe";
+  - resposta fora do formato também vira "chamar a equipe".
+- **Pedidos de outro número:** a ferramenta só enxerga os pedidos de quem está falando.
+- **Gasto:** acima do teto do dia (US$ 3 por padrão), o proxy recusa e a IA passa as conversas para a equipe até
+  a meia-noite.
+
+Ela **não fecha pedido nem confirma valor** enquanto o cardápio não estiver liberado: ajuda a escolher, pergunta
+se é entrega ou retirada, e chama a equipe com o resumo do pedido. Com o cardápio liberado, ela manda o link do
+cardápio para o cliente pedir lá.
+
+## As telas do painel
+
+**Mais → 💬 Conversas do WhatsApp** (dona e equipe). Quando a IA está ligada, aparece também no menu de baixo.
+
+- **Abas e busca:** Pedem atendente · Com a IA · Com a equipe · Todas, com busca por nome ou telefone.
+- **Ao tocar numa conversa:**
+  - o histórico com as bolhas do cliente, da IA, da equipe e dos avisos automáticos;
+  - a transcrição dos áudios e o que a IA viu nas fotos;
+  - o motivo e o resumo de quando ela chamou a equipe;
+  - "o que a IA fez" e os pedidos daquele número.
+- **Botões:**
+  - **Assumir**: a IA para por 2 h, 6 h ou até devolver;
+  - **Devolver à IA**;
+  - **Abrir no WhatsApp**.
+- **Em qualquer tela:**
+  - a faixa vermelha "🙋 N clientes pedem atendente";
+  - som em loop no cliente novo da fila;
+  - a faixa "📵 WhatsApp desconectado", quando a IA está ligada e o número cai.
+
+**Mais → 🤖 Atendente de IA** (só a dona):
+
+- **Visão geral:**
+  - o estado (⚪ desligada / 🧪 modo de teste / 🟢 ligada) e os botões de ligar e desligar, que pedem dois toques;
+  - a lista **"Pronto para ligar?"**, com cinco pendências: chave da IA, fluxos importados, n8n dando sinal,
+    WhatsApp conectado, mensagens chegando;
+  - os números do dia: conversas, respostas, chamadas para a equipe, gasto;
+  - os telefones de teste.
+- **Ajustes:**
+  - nome da atendente, jeito de falar, regras da casa, perguntas frequentes, mensagem ao chamar a equipe;
+  - ouvir áudio, ver foto, responder fora do horário, mensagens por resposta, pausa quando a equipe responde;
+  - **Avançado**: modelo, esforço, modelo para foto e para áudio, esperas, teto de gasto.
+  - Cada "Salvar" guarda uma **versão**, e "Versões anteriores" restaura sem mexer na chave geral.
+  - "**Ver o que a IA recebe**" mostra o texto exato que vai para o modelo.
+- **Testar:** uma conversa de mentira que passa pelo caminho de verdade (n8n, modelo e guardas). Nada sai pelo
+  WhatsApp e funciona com a IA desligada. Embaixo aparece o que a IA consultou e o que foi barrado.
+- **Uso e custo:** gasto por dia, por tipo (respostas, áudios, fotos, testes) e por modelo, com a média por dia e
+  a projeção por mês.
+- **Eventos:** tudo que a IA fez, em português, com filtro de avisos e erros.
+
+## Como ligar, passo a passo
+
+Os comandos rodam no advotrack-prod, na pasta do repositório.
+
+| # | Passo | Comando / onde | Responde cliente? |
+|---|---|---|---|
+| 1 | Revisar o pull request e fazer o merge | GitHub | não |
+| 2 | Publicar no prod-2 (as tabelas novas nascem sozinhas no boot) | `deploy/prod-2/publica.sh` | não |
+| 3 | Importar os fluxos no n8n (credenciais + 6 workflows, **desativados**; gera o token dos webhooks no `.env`) | `deploy/prod-2/ia-n8n.sh` | não |
+| 4 | Gravar a chave da OpenAI (digitada sem aparecer) e responder **s** para recriar o contêiner: ele passa a enxergar a chave e o token do passo 3 | `deploy/prod-2/ia-chave.sh` | não |
+| 5 | Ativar os fluxos no n8n | tela do n8n → cada `mineirao - …` → **Publish**, na ordem ERR, 11, 03, 10, 13, 01 (ou `ia-n8n.sh --ativar` com `N8N_API_KEY` no `.env`) | não: o WhatsApp ainda não entrega nada ao n8n |
+| 6 | **Testar IA** no painel e ajustar regras e perguntas frequentes com a dona | painel → Atendente de IA → Testar / Ajustes | não |
+| 7 | Ligar a entrega das mensagens (WhatsApp → n8n). A partir daqui as conversas aparecem no painel | `deploy/prod-2/ia-webhook.sh` | **não**: a chave geral segue desligada |
+| 8 | Pôr o seu celular nos telefones de teste e **ligar em modo de teste** | painel → Atendente de IA → Visão geral | só para os telefones de teste |
+| 9 | Quando estiver bom: **Ligar para todos** | idem | sim |
+
+**Desligar** (de trás para frente):
+
+| Para | Como | Efeito |
+|---|---|---|
+| Parar a IA na hora | botão **Desligar** no painel | as mensagens seguem chegando e ficam registradas |
+| Parar de receber do WhatsApp | `deploy/prod-2/ia-webhook.sh --desligar` | as conversas param de chegar no painel |
+| Parar os fluxos | desativar no n8n (`ia-n8n.sh --desativar` ou pela tela) | nada roda no n8n |
+
+**Atualizar os fluxos depois de ativos:** rode `deploy/prod-2/ia-n8n.sh` de novo. Ele recusa a CLI (que desativaria
+tudo) e atualiza pela API do n8n, que precisa da `N8N_API_KEY` (n8n → Settings → n8n API) no `/opt/mineirao/.env`.
+
+## Testes
+
+| O quê | Comando | O que prova |
+|---|---|---|
+| API (SQLite e Postgres) | `npm test` e `npm run test:pg` (no host: `docker run --rm -v "$PWD":/app -w /app node:22.23.4-bookworm-slim npm test`) | normalização da Evolution (texto, áudio, foto, LID, grupo), eco, pausa pela equipe, trava, espera, lote, reprocesso, guardas, proxy, teto de gasto, mídia, ferramentas, erro do n8n, vigia, painel e permissões |
+| Ensaio de ponta a ponta | `bash testes/n8n/roda.sh` (~2 min) | n8n 2.45.3 de verdade + API + Evolution e OpenAI de mentira; ver a lista de cenários abaixo |
+| Telas | `MANTER=1 bash testes/n8n/roda.sh` e depois o comando no topo de `testes/n8n/telas.mjs` | navegador de verdade, dona e equipe, 375 px e computador: sem erro de console nem rolagem lateral; Testar IA respondendo |
+
+Os 13 cenários do ensaio:
+- resposta simples, com o eco que não pausa;
+- rajada de 3 mensagens virando uma resposta;
+- ferramenta com o preço barrado;
+- chamar a equipe;
+- equipe respondendo pelo celular;
+- silêncio no "obrigado";
+- modelo fora do ar;
+- áudio transcrito;
+- Testar IA;
+- número fora da lista de teste;
+- vigia;
+- chave geral desligada;
+- nenhum erro de workflow.
+
+## Custo (estimado)
+
+Cada resposta lê o prompt inteiro: regras, cardápio e histórico, uns 4 a 6 mil tokens. Com o `gpt-6-sol`
+(US$ 2 e 10 por milhão), dá **cerca de US$ 0,01 a 0,03 por resposta**. Com consulta ao cardápio são duas
+chamadas ao modelo. Áudio transcrito custa US$ 0,006 por minuto.
+
+Mil respostas por mês ficam perto de US$ 15 a 30. O teto de US$ 3 por dia protege contra laço ou abuso, e a
+aba "Uso e custo" mostra o real.
+
+## Decisões (e por quê)
+
+1. **A regra fica na API, não no n8n.** O imobtrack não tem backend e põe a regra em funções SQL. O Mineirão tem
+   a API Hono, que roda em SQLite e Postgres e tem bateria de testes. O n8n continua orquestrando como no
+   imobtrack: webhook, espera, laço, agente e envio.
+2. **Sem Chatwoot.** A equipe responde pelo celular do restaurante. "Humano assumiu" é detectado pela mensagem
+   `fromMe` que a IA não mandou. Para não confundir com o eco da própria IA, a API grava cada mensagem **antes**
+   de mandar e reconhece o eco pelo id ou, se o webhook chegar antes, pelo texto igual nos últimos 3 minutos.
+3. **Chaves só na API.** A da OpenAI fica atrás do proxy `/api/v1/llm` (credencial `mineirao-llm`, como o proxy do
+   imobtrack). A da instância da Evolution só a API usa: envio, mídia e estado. O n8n guarda só o `API_TOKEN`, e
+   nenhum nó chama a Evolution, então nada de `fetchInstances`, `connect` ou `logout`.
+4. **Modelo:** `gpt-6-sol` por padrão.
+   - É o padrão do imobtrack nos agentes com ferramentas (o Testar IA e os sandboxes de lá).
+   - O áudio precisa de transcrição (`whisper-1`), e cliente de restaurante manda muito áudio.
+   - Foto vai para o `gpt-4o-mini`.
+   - Os três são configuráveis na tela, sem mexer no n8n, porque o proxy troca o nome do modelo.
+   - A conta e a cobrança são uma decisão do Vítor (ver abaixo).
+5. **Um agente só**, sem triagem e especialista como no imobtrack: restaurante tem um assunto só. As ferramentas
+   são só de leitura (cardápio e pedidos deste número); a única ação é "chamar a equipe".
+6. **Sem pedido pela IA enquanto o cardápio for demonstrativo.** Ela monta o pedido e passa para a equipe fechar.
+   Com o cardápio liberado, manda o link (o pedido entra no sistema com origem `zap`).
+7. **Sem follow-up automático** (o WF-07 do imobtrack). Mensagem não pedida pelo número principal é o padrão que
+   baniu número no imobtrack, e conversa de restaurante é de momento. Fica como ideia para depois, com dry-run.
+8. **Aviso para a equipe só pelo painel**, nunca pelo WhatsApp do restaurante (regra 9 do imobtrack).
+9. **Erro vira atendimento humano na hora** (WF-ERR), em vez de esperar o cliente mandar outra mensagem.
+10. **Fluxos importados desativados.** A primeira importação é pela CLI do n8n, que mantém os ids fixos. As
+    atualizações vão pela API do n8n, porque a CLI desativaria tudo.
+
+## O que falta e o que o Vítor precisa decidir
+
+- **Revisar e fazer o merge do PR, e publicar.** Nada disto está no ar.
+- **Chave da OpenAI.** De qual conta? A "chave da casa" que o imobtrack usa já ficou sem crédito três vezes sem
+  ninguém ser avisado. Sugestão: uma chave só do Mineirão, com limite de gasto na própria OpenAI, além do teto
+  diário daqui.
+- **Rodar os passos 3 a 5** de "Como ligar". O modo automático do Claude não deixa criar credenciais com segredo
+  no prod-2.
+- **Número principal × chip exclusivo.** A IA vai atender no número que a equipe usa no celular (o contrato
+  falava em chip exclusivo). Funciona: quem responde pelo celular assume. Mas o risco de bloqueio por automação é
+  do número principal. Confirmar com o Luiz.
+- **Com a dona:**
+  - nome da atendente (ou sem nome);
+  - regras da casa e perguntas frequentes (o que vem em cada marmita, vegetariano, estacionamento, vale-refeição);
+  - por quanto tempo a IA fica quieta depois que a equipe responde.
+- **Telefones de teste:** os de vocês dois.
+- **Monitoramento:** se a OpenAI ficar sem crédito, a IA passa tudo para a equipe e os Eventos mostram, mas
+  ninguém recebe alerta fora do painel. É a pendência antiga do `infra-prod-2/STATUS.md`.
+
+## Onde está cada coisa
+
+| O quê | Onde |
+|---|---|
+| Regra de negócio | `api/ia/nucleo.js` |
+| Prompt | `api/ia/prompt.js` |
+| Guardas | `api/ia/guardas.js` |
+| Proxy, mídia e uso | `api/ia/modelo.js` |
+| Rotas | `api/ia/rotas.js` |
+| Testes da API | `api/ia.test.js` |
+| Tabelas | `ia_conversas`, `ia_mensagens`, `ia_eventos`, `ia_uso`, `ia_versoes` (`api/schema.js`) |
+| Configuração | `ia` em `api/config.js` (padrões no código; a tela grava na tabela `config`) |
+| Fluxos | `n8n/build/` (gerador), `n8n/exports/` (o que importa), `n8n/specs/` (uma spec por fluxo e o README) |
+| Telas | `public/admin/admin.js`, seção "atendente de IA" |
+| Scripts | `deploy/prod-2/ia-n8n.sh`, `ia-webhook.sh`, `ia-chave.sh` |
+| Ensaio e telas | `testes/n8n/roda.sh`, `e2e.mjs`, `mock.mjs`, `telas.mjs` |

@@ -206,6 +206,78 @@ CREATE TABLE IF NOT EXISTS auditoria (
   criado_em TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS auditoria_criado ON auditoria (criado_em);
+CREATE TABLE IF NOT EXISTS ia_conversas (
+  id TEXT PRIMARY KEY,
+  canal TEXT NOT NULL DEFAULT 'whatsapp',
+  telefone TEXT NOT NULL,
+  jid TEXT,
+  nome TEXT,
+  origem TEXT,
+  estado TEXT NOT NULL DEFAULT 'ativa',
+  pausa_motivo TEXT,
+  pausada_ate TEXT,
+  humano_motivo TEXT,
+  humano_resumo TEXT,
+  humano_em TEXT,
+  trava TEXT,
+  trava_em TEXT,
+  ciclo_em TEXT,
+  ultima_em TEXT,
+  ultima_cliente_em TEXT,
+  ultima_ia_em TEXT,
+  ultima_equipe_em TEXT,
+  previa TEXT,
+  criado_em TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ia_conversas_tel ON ia_conversas (canal, telefone);
+CREATE INDEX IF NOT EXISTS ia_conversas_ultima ON ia_conversas (ultima_em);
+CREATE TABLE IF NOT EXISTS ia_mensagens (
+  id TEXT PRIMARY KEY,
+  conversa_id TEXT NOT NULL,
+  externo_id TEXT,
+  autor TEXT NOT NULL,
+  tipo TEXT NOT NULL DEFAULT 'texto',
+  texto TEXT,
+  texto_ia TEXT,
+  midia TEXT,
+  estado TEXT NOT NULL DEFAULT 'ok',
+  lote TEXT,
+  criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ia_mensagens_conversa ON ia_mensagens (conversa_id, criado_em);
+CREATE UNIQUE INDEX IF NOT EXISTS ia_mensagens_externo ON ia_mensagens (externo_id);
+CREATE INDEX IF NOT EXISTS ia_mensagens_lote ON ia_mensagens (lote);
+CREATE TABLE IF NOT EXISTS ia_eventos (
+  id TEXT PRIMARY KEY,
+  conversa_id TEXT,
+  tipo TEXT NOT NULL,
+  nivel TEXT NOT NULL DEFAULT 'info',
+  dados TEXT,
+  criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ia_eventos_criado ON ia_eventos (criado_em);
+CREATE INDEX IF NOT EXISTS ia_eventos_conversa ON ia_eventos (conversa_id);
+CREATE TABLE IF NOT EXISTS ia_uso (
+  id TEXT PRIMARY KEY,
+  conversa_id TEXT,
+  tipo TEXT NOT NULL,
+  modelo TEXT NOT NULL,
+  entrada INTEGER NOT NULL DEFAULT 0,
+  saida INTEGER NOT NULL DEFAULT 0,
+  segundos REAL NOT NULL DEFAULT 0,
+  custo REAL NOT NULL DEFAULT 0,
+  dia TEXT NOT NULL,
+  criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ia_uso_dia ON ia_uso (dia);
+CREATE TABLE IF NOT EXISTS ia_versoes (
+  id TEXT PRIMARY KEY,
+  config TEXT NOT NULL,
+  usuario TEXT,
+  nota TEXT,
+  criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ia_versoes_criado ON ia_versoes (criado_em);
 `;
 
 // Colunas e tabelas acrescentadas depois do primeiro deploy (03/11/2026). Cada uma roda uma vez;

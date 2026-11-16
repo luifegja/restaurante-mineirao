@@ -197,3 +197,40 @@ td.n,th.n{text-align:right;white-space:nowrap}
   #print-area.qr{width:auto;font-family:var(--f-texto)}
   @page{margin:4mm}
 }
+/* atendente de IA: conversas, fila, estado, chat de teste */
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:800;padding:.3em .65em;border-radius:999px;background:var(--pano-2);color:var(--cafe);white-space:nowrap;vertical-align:middle}
+.chip.ia{background:#dcefdc;color:#1e7a34}.chip.equipe{background:#ffe3c2;color:#8a4a00}.chip.humano{background:var(--brasa);color:#fff}
+.row.conv{border:0;width:100%;text-align:left;font:inherit}
+.row.conv.humano{outline:2px solid var(--brasa)}
+.row.conv .tel{font-weight:500;opacity:.7;font-size:.78rem}
+.row .quando{font-size:.72rem;font-weight:700;opacity:.65;flex:none;align-self:flex-start;margin-top:4px}
+.ruim{color:var(--brasa)}
+.nota{font-size:.84rem;opacity:.85;line-height:1.45}
+.aviso-ia{background:#fff;border-left:4px solid var(--ouro);border-radius:10px;padding:10px 12px;font-size:.86rem;margin-bottom:10px;color:inherit;text-decoration:none}
+.aviso-ia.ruim{border-left-color:var(--brasa);font-weight:700}
+.banner-ia{border-radius:12px;padding:10px 12px;margin:4px 0 10px;font-size:.88rem;background:#fff;border-left:4px solid var(--selo)}
+.banner-ia.humano{border-left-color:var(--brasa)}.banner-ia.equipe{border-left-color:#e08a1e}
+.banner-ia p{margin:6px 0;font-weight:600}.banner-ia small{display:block;opacity:.8;margin-top:4px}
+.chat{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;padding:10px;background:#efe6d6;border-radius:14px;overscroll-behavior:contain}
+.bolha{max-width:85%;padding:7px 10px 5px;border-radius:12px;font-size:.92rem;line-height:1.35;background:#fff;align-self:flex-start;box-shadow:0 1px 0 rgba(0,0,0,.06);overflow-wrap:anywhere}
+.bolha.ia{align-self:flex-end;background:#dcf5d6}.bolha.eq{align-self:flex-end;background:#ffe9cf}.bolha.sis{align-self:center;background:#f3efe8;font-size:.8rem;max-width:92%}
+.bolha .quem{display:block;font-size:.68rem;font-weight:800;opacity:.75;margin-bottom:2px}
+.bolha i{display:block;font-size:.8rem;opacity:.8;margin-top:3px}
+.bolha .h{display:block;text-align:right;font-size:.66rem;opacity:.6;margin-top:2px}
+.estado-ia{background:#fff;border-radius:18px;padding:14px 16px;margin-bottom:10px;border-left:6px solid #bbb}
+.estado-ia b{font-size:1.15rem}.estado-ia p{font-size:.9rem;opacity:.85;margin:4px 0 10px}
+.estado-ia.on{border-left-color:var(--selo)}.estado-ia.teste{border-left-color:var(--ouro)}
+.acoes-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.checklist{list-style:none;padding:0;display:grid;gap:6px;margin-bottom:10px}
+.checklist li{display:flex;gap:10px;align-items:flex-start;background:var(--pano);border-radius:10px;padding:8px 10px}
+.checklist li b{display:block;font-size:.9rem}.checklist li small{font-size:.8rem;opacity:.8}
+.checklist li.falta{background:#fff4d6}
+.zap-passos{padding-left:1.2em;display:grid;gap:6px;font-size:.9rem}
+.teste-ia .chat{min-height:220px;margin:10px 0 4px}
+.t-envio{display:flex;gap:8px;margin-top:6px}
+.t-envio input{flex:1;min-width:0;border:1.5px solid rgba(62,39,24,.18);border-radius:12px;padding:.7em .9em;background:#fff;font-size:16px;min-height:46px}
+.digitando i{animation:pisca 1s infinite;font-style:normal}.digitando i:nth-child(2){animation-delay:.2s}.digitando i:nth-child(3){animation-delay:.4s}
+pre.prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border-radius:12px;padding:10px;font-size:.78rem;line-height:1.4;max-height:50vh;overflow:auto}
+.row.ev.erro{border-left:4px solid var(--brasa)}.row.ev.aviso{border-left:4px solid var(--ouro)}
+details.evs{margin-top:10px;font-size:.88rem}details.evs summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}
+.forte{font-weight:800}

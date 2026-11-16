@@ -15,14 +15,14 @@ const somar = (dia, n) => { const d = new Date(dia + 'T12:00:00Z'); d.setUTCDate
 const parseBRL = (v) => { if (v == null || v === '') return null; let s = String(v).replace(/[^\d,.-]/g, ''); if (!/\d/.test(s)) return null; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, ''); const n = Number(s); return Number.isFinite(n) ? Math.round(n * 100) / 100 : null; };
 const moeda = (v) => (v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ','));
 const ST = { novo: 'Novo', confirmado: 'Aceito', preparando: 'Em preparo', saiu_entrega: 'Saiu p/ entrega', pronto_retirada: 'Pronto p/ retirar', servido: 'Servido', entregue: 'Concluído', cancelado: 'Cancelado' };
-const ORIG = { ifood: ['if', 'iFood'], ig: ['ig', 'Instagram'], instagram: ['ig', 'Instagram'], gmn: ['gmn', 'Google'], google: ['gmn', 'Google Ads'], qr: ['qr', 'QR'], 'qr-balcao': ['qr', 'QR balcão'], 'qr-cartao': ['qr', 'QR cartão'], mesa: ['qr', 'Mesa'], site: ['site', 'Site'], tiktok: ['tt', 'TikTok'], balcao: ['balcao', 'Balcão'], telefone: ['balcao', 'Telefone'], whatsapp: ['balcao', 'WhatsApp'], direto: ['', 'Direto'] };
+const ORIG = { ifood: ['if', 'iFood'], ig: ['ig', 'Instagram'], instagram: ['ig', 'Instagram'], gmn: ['gmn', 'Google'], google: ['gmn', 'Google Ads'], qr: ['qr', 'QR'], 'qr-balcao': ['qr', 'QR balcão'], 'qr-cartao': ['qr', 'QR cartão'], mesa: ['qr', 'Mesa'], site: ['site', 'Site'], tiktok: ['tt', 'TikTok'], balcao: ['balcao', 'Balcão'], telefone: ['balcao', 'Telefone'], whatsapp: ['balcao', 'WhatsApp'], zap: ['balcao', 'WhatsApp (IA)'], direto: ['', 'Direto'] };
 const MODO = { entrega: ['🛵', 'Entrega'], retirada: ['🏃', 'Retirada'], mesa: ['🪑', 'Mesa'] };
 const prontoDe = (modo) => (modo === 'entrega' ? 'saiu_entrega' : modo === 'mesa' ? 'servido' : 'pronto_retirada');
 const prontoNome = (modo) => (modo === 'entrega' ? 'Saiu p/ entrega' : modo === 'mesa' ? 'Servido' : 'Pronto p/ retirar');
 const ABERTOS = ['novo', 'confirmado', 'preparando', 'saiu_entrega', 'pronto_retirada', 'servido'];
 const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
-const S = { eu: null, rota: 'pedidos', pedidos: [], tempos: { entrega: 50, retirada: 25 }, desvio: 0, carregado: false, vistos: new Set(), timer: null, falhas: 0, cat: null, sit: null, graficos: [], navTok: 0, hashQuadro: '', wake: null, aba: 'andamento' };
+const S = { eu: null, rota: 'pedidos', pedidos: [], tempos: { entrega: 50, retirada: 25 }, desvio: 0, carregado: false, vistos: new Set(), timer: null, falhas: 0, cat: null, sit: null, graficos: [], navTok: 0, hashQuadro: '', wake: null, aba: 'andamento', ia: null, iaVistos: null, iaNav: null, aoPoll: null };
 
 /* ---------- API ---------- */
 async function api(path, opts = {}) {
@@ -121,7 +121,12 @@ function banners() {
   if (S.eu && S.somOk === false) h += '<div class="som" id="bn-som">🔇 Toque aqui para ativar o som dos pedidos</div>';
   if (S.eu && S.falhas >= 2) h += '<div class="off">📵 Sem conexão · tentando de novo…</div>';
   if (S.eu && novos && S.rota !== 'pedidos' && S.rota !== 'cozinha') h += `<div class="novos" id="bn-novos">🔔 ${novos} pedido${novos > 1 ? 's' : ''} novo${novos > 1 ? 's' : ''} · toque para ver</div>`;
+  const fila = S.ia?.humano?.length || 0;
+  if (S.eu && fila && S.rota !== 'conversas') h += `<div class="novos" id="bn-humano">🙋 ${fila} cliente${fila > 1 ? 's' : ''} no WhatsApp pede${fila > 1 ? 'm' : ''} atendente · toque para ver</div>`;
+  if (S.eu && S.ia?.ligada && S.ia.whatsapp && S.ia.whatsapp !== 'open') h += `<div class="off" id="bn-zap">📵 WhatsApp desconectado${S.ia.whatsapp_desde ? ' desde ' + hora(S.ia.whatsapp_desde) : ''} · a IA não recebe mensagens</div>`;
   b.innerHTML = h;
+  const bh = $('#bn-humano'); if (bh) bh.onclick = () => { location.hash = '#/conversas'; };
+  const bz = $('#bn-zap'); if (bz) bz.onclick = () => { location.hash = dono() ? '#/whatsapp' : '#/conversas'; };
   const bs = $('#bn-som'); if (bs) bs.onclick = destravarSom;
   const bnv = $('#bn-novos'); if (bnv) bnv.onclick = () => { location.hash = '#/pedidos'; };
 }
@@ -174,9 +179,12 @@ function pausarLoja() {
 
 /* ---------- navegação ---------- */
 const ROTAS = [['pedidos', '🧾', 'Pedidos'], ['produtos', '🍲', 'Cardápio'], ['novo', '➕', 'Novo pedido'], ['relatorios', '📈', 'Relatórios', 1], ['mais', '☰', 'Mais']];
-const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
+const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['conversas', '💬', 'Conversas do WhatsApp', 'quem a IA atendeu e quem pede atendente'], ['ia', '🤖', 'Atendente de IA', 'ligar, ajustar, testar, gasto', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
 function montarNav() {
-  $('#nav').innerHTML = ROTAS.filter((r) => !r[3] || dono()).map(([r, i, n]) => `<a href="#/${r}" data-r="${r}"><b>${i}</b>${n}<span class="cnt" hidden></span></a>`).join('');
+  // "Conversas" vai para o menu de baixo quando a IA está ligada (antes disso fica em Mais)
+  const rotas = S.ia?.ligada ? [...ROTAS.slice(0, -1), ['conversas', '💬', 'Conversas'], ROTAS.at(-1)] : ROTAS;
+  $('#nav').innerHTML = rotas.filter((r) => !r[3] || dono()).map(([r, i, n]) => `<a href="#/${r}" data-r="${r}"><b>${i}</b>${n}<span class="cnt" hidden></span></a>`).join('');
+  $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === S.rota || (a.dataset.r === 'mais' && MAIS.some((m) => m[0] === S.rota))));
 }
 window.addEventListener('hashchange', rotear);
 const VIEWS = {};
@@ -187,7 +195,7 @@ function rotear() {
   S.rota = r[0];
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === S.rota || (a.dataset.r === 'mais' && MAIS.some((m) => m[0] === S.rota))));
   S.graficos.forEach((g) => g.destroy()); S.graficos = [];
-  $('#app').onclick = null; $('#app').onchange = null; $('#app').onsubmit = null;
+  $('#app').onclick = null; $('#app').onchange = null; $('#app').onsubmit = null; S.aoPoll = null;
   const v = VIEWS[S.rota] || VIEWS.pedidos;
   if (v.dono && !dono()) { location.hash = '#/pedidos'; return; }
   const tok = ++S.navTok;
@@ -210,7 +218,9 @@ async function pollPedidos(primeira) {
   r.pedidos.forEach((p) => S.vistos.add(p.id));
   S.pedidos = r.pedidos; S.carregado = true;
   const n = r.pedidos.filter((p) => p.status === 'novo').length;
-  document.title = (n ? `(${n}) ` : '') + 'Painel · Mineirão';
+  atualizarIa(r.ia);
+  const fila = S.ia?.humano?.length || 0;
+  document.title = (n + fila ? `(${n + fila}) ` : '') + 'Painel · Mineirão';
   const cnt = $('#nav a[data-r="pedidos"] .cnt'); if (cnt) { cnt.hidden = !n; cnt.textContent = n; }
   banners();
   acao(async () => pintarSituacao(await api('/admin/situacao')));
@@ -438,7 +448,7 @@ function desenharCat() {
       ${dono() && S.ordenando ? `<button class="ico" data-mv="${ci}:-1" aria-label="Subir categoria">⬆️</button><button class="ico" data-mv="${ci}:1" aria-label="Descer categoria">⬇️</button>` : ''}${dono() ? `<button class="ico" data-ecat="${c.id}" aria-label="Editar categoria">✏️</button>` : ''}</div>
     <div class="lista">${c.produtos.map((p, pi) => { const nOpEsg = p.grupos.reduce((s, g) => s + g.opcoes.filter((o) => o.esgotado).length, 0); return `<div class="row ${p.ativo ? '' : 'off'} ${dono() || p.grupos.length ? 'clk' : ''}" data-p="${p.id}">${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="">` : '<span class="emo">🍽️</span>'}
       <div class="tx"><b>${esc(p.nome)}${p.destaque ? ' ⭐' : ''}${p.ativo ? '' : ' <span class="tag">oculto</span>'}</b><small>${p.variacoes.length ? p.variacoes.map((v) => v.nome + ' ' + brl(v.preco)).join(' · ') : brl(p.preco_promo > 0 ? p.preco_promo : p.preco) + (p.preco_promo > 0 ? ' (de ' + brl(p.preco) + ')' : '')}${nOpEsg ? ` · <span style="color:var(--brasa)">${nOpEsg} opção(ões) esgotada(s)</span>` : ''}</small></div>
-      ${S.ordenando && dono() ? `<button class="ico" data-mvp="${c.id}:${pi}:-1" aria-label="Subir">⬆️</button><button class="ico" data-mvp="${c.id}:${pi}:1" aria-label="Descer">⬇️</button>` : `<label class="sw brasa" title="Esgotou hoje" onclick="event.stopPropagation()"><input type="checkbox" data-esg="${p.id}" ${p.esgotado ? 'checked' : ''} aria-label="${esc(p.nome)} esgotado"><span>${p.esgotado ? 'Esgotado' : 'Tem'}</span></label>`}</div>`; }).join('') || '<p class="vazio" style="padding:10px">Sem produtos.</p>'}</div></div>`).join('') || '<p class="vazio">Nada encontrado.</p>';
+      ${S.ordenando && dono() ? `<button class="ico" data-mvp="${c.id}:${pi}:-1" aria-label="Subir">⬆️</button><button class="ico" data-mvp="${c.id}:${pi}:1" aria-label="Descer">⬇️</button>` : `<label class="sw brasa" title="Esgotou hoje"><input type="checkbox" data-esg="${p.id}" ${p.esgotado ? 'checked' : ''} aria-label="${esc(p.nome)} esgotado"><span>${p.esgotado ? 'Esgotado' : 'Tem'}</span></label>`}</div>`; }).join('') || '<p class="vazio" style="padding:10px">Sem produtos.</p>'}</div></div>`).join('') || '<p class="vazio">Nada encontrado.</p>';
   $('#cats').onchange = (e) => { const i = e.target.closest('[data-esg]'); if (!i) return; const span = i.nextElementSibling; span.textContent = i.checked ? 'Esgotado' : 'Tem'; acao(async () => { await api(`/admin/produtos/${i.dataset.esg}/esgotado`, { method: 'PATCH', body: { esgotado: i.checked } }); const p = S.cat.categorias.flatMap((c) => c.produtos).find((x) => x.id === i.dataset.esg); if (p) p.esgotado = i.checked ? 1 : 0; toast(i.checked ? 'Marcado como esgotado (volta amanhã)' : 'Voltou pro cardápio'); }, () => { i.checked = !i.checked; span.textContent = i.checked ? 'Esgotado' : 'Tem'; }); };
   $('#cats').onclick = (e) => {
     const b = e.target.closest('button');
@@ -446,6 +456,7 @@ function desenharCat() {
     if (b?.dataset.mv) { const [i, d] = b.dataset.mv.split(':').map(Number); const a = S.cat.categorias; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; desenharCat(); return acao(() => api('/admin/ordem', { method: 'PUT', body: { categorias: a.map((c) => c.id) } })); }
     if (b?.dataset.mvp) { const [cid, i, d] = b.dataset.mvp.split(':'); const c = S.cat.categorias.find((x) => x.id === cid); const a = c.produtos; const j = +i + +d; if (j < 0 || j >= a.length) return; [a[+i], a[j]] = [a[j], a[+i]]; desenharCat(); return acao(() => api('/admin/ordem', { method: 'PUT', body: { produtos: a.map((p) => p.id) } })); }
     if (b) return;
+    if (e.target.closest('label.sw')) return; // a chave "esgotou hoje" não abre o produto (o onclick inline era barrado pelo CSP)
     const row = e.target.closest('[data-p]'); if (!row) return;
     const p = S.cat.categorias.flatMap((c) => c.produtos).find((x) => x.id === row.dataset.p);
     if (dono()) formProduto(p.id); else if (p.grupos.length) opcoesEsgotadas(p);
@@ -771,6 +782,325 @@ VIEWS.mais = { fn: async () => {
     <button class="row clk" id="sair" style="border:0;text-align:left;width:100%"><span class="emo">🚪</span><div class="tx"><b>Sair</b><small>${esc(S.eu.email)}</small></div></button></div>`;
   $('#sair').onclick = () => { if (confirm('Sair do painel?')) acao(async () => { await api('/auth/logout', { method: 'POST', body: {} }); location.hash = ''; location.reload(); }); };
 } };
+
+/* ---------- atendente de IA do WhatsApp (api/ia/, docs/IA.md) ----------
+   Conversas: dona e equipe veem quem a IA atendeu, quem pede atendente (fila com som), assumem e devolvem.
+   Atendente de IA (só a dona): ligar/desligar e modo de teste, ajustes com versões, Testar IA, uso e custo, eventos. */
+const MOTIVO_IA = {
+  pediu_pessoa: 'pediu para falar com alguém', reclamacao: 'reclamação', problema_pedido: 'problema com pedido', cancelamento: 'cancelamento ou troca',
+  pagamento: 'pagamento', comprovante: 'mandou comprovante', encomenda: 'encomenda grande ou evento', reserva: 'reserva', alergia: 'alergia ou restrição',
+  pedido: 'pedido para fechar', preco: 'quer saber o preço', outro: 'outro assunto', motivo_nao_informado: 'sem motivo informado',
+  falha_tecnica: 'falha técnica', ia_indisponivel: 'a IA não conseguiu responder', ia_sem_chave: 'IA sem chave', limite_de_gasto: 'teto de gasto do dia',
+  ia_resposta_ilegivel: 'resposta da IA ilegível', ia_acao_invalida: 'resposta da IA inválida', ia_ficou_em_silencio: 'a IA não soube responder', ia_sem_resposta: 'a IA não escreveu resposta',
+};
+const TECNICO = new Set(['falha_tecnica', 'ia_indisponivel', 'ia_sem_chave', 'limite_de_gasto', 'ia_resposta_ilegivel', 'ia_acao_invalida', 'ia_ficou_em_silencio', 'ia_sem_resposta']);
+const motivoTxt = (m) => MOTIVO_IA[m] || String(m || '').replace(/_/g, ' ');
+const ESTADO_IA = { ativa: ['🤖', 'Com a IA', 'ia'], pausada: ['✋', 'Com a equipe', 'equipe'], humano: ['🙋', 'Pede atendente', 'humano'] };
+const chipEstado = (c) => { const [i, n, k] = ESTADO_IA[c.estado] || ['•', c.estado, '']; return `<span class="chip ${k}">${i} ${n}</span>`; };
+const diaBr = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+const quando = (iso) => (iso ? (diaBr(iso) === diaBr(Date.now() + S.desvio) ? '' : diaBr(iso) + ' ') + hora(iso) : '');
+function ha(iso) {
+  if (!iso) return '';
+  const s = Math.max(0, (Date.now() + S.desvio - Date.parse(iso)) / 1000);
+  if (s < 60) return 'agora';
+  if (s < 3600) return `há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `há ${Math.floor(s / 3600)} h`;
+  return 'em ' + diaBr(iso);
+}
+const nomeConv = (c) => c.nome || (String(c.telefone).startsWith('lid:') ? 'Contato do WhatsApp' : tel(c.telefone));
+const usd = (v) => 'US$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: Number(v) < 1 ? 3 : 2 });
+/** Confirmação em dois toques (sem caixa de diálogo): o botão vira "Confirmar…?" por 4 s. */
+function armar(botao, rotulo, fn) {
+  if (botao.dataset.armado) { delete botao.dataset.armado; botao.innerHTML = botao.dataset.orig; fn(); return; }
+  botao.dataset.orig = botao.innerHTML; botao.dataset.armado = '1'; botao.innerHTML = esc(rotulo);
+  setTimeout(() => { if (botao.dataset.armado) { delete botao.dataset.armado; botao.innerHTML = botao.dataset.orig; } }, 4000);
+}
+
+/** Chamado a cada polling (junto com os pedidos): fila de "pede atendente" com som, menu e contadores. */
+function atualizarIa(ia) {
+  if (!ia) return;
+  const antes = S.ia;
+  S.ia = ia;
+  const fila = ia.humano || [];
+  if (S.iaVistos) {
+    const novos = fila.filter((c) => !S.iaVistos.has(c.id));
+    if (novos.length) {
+      tocarAlerta();
+      toast(`🙋 ${novos.map(nomeConv).join(', ')} quer${novos.length > 1 ? 'em' : ''} falar com alguém`, S.rota === 'conversas' ? {} : { botao: { rotulo: 'Ver', fn: () => { location.hash = '#/conversas'; } }, ms: 8000 });
+    }
+  }
+  S.iaVistos = new Set(fila.map((c) => c.id));
+  if (!antes || antes.ligada !== ia.ligada) montarNav();
+  const cnt = $('#nav a[data-r="conversas"] .cnt'); if (cnt) { cnt.hidden = !fila.length; cnt.textContent = fila.length; }
+  if (S.aoPoll) S.aoPoll();
+}
+
+function rotuloEvento(e) {
+  const d = e.dados || {};
+  const por = d.por ? ` (${d.por})` : '';
+  switch (e.tipo) {
+    case 'ia.respondeu': {
+      if (d.erro) return 'A IA não conseguiu responder: ' + d.erro;
+      if (d.acao === 'silencio') return 'Leu e não precisou responder';
+      if (d.acao === 'humano') return 'Passou para a equipe: ' + motivoTxt(d.motivo);
+      const f = (d.ferramentas || []).map((x) => ({ consultar_cardapio: 'o cardápio', consultar_pedidos: 'os pedidos' }[x.nome] || x.nome));
+      const av = (d.avisos || []).map((a) => ({ preco_removido: 'preço barrado', link_removido: 'link barrado', travessao: 'travessão tirado', bolhas_juntadas: 'mensagens juntadas', resposta_fora_do_json: 'resposta fora do formato' }[a] || a));
+      return 'Respondeu' + (f.length ? ' (consultou ' + [...new Set(f)].join(' e ') + ')' : '') + (av.length ? ' · ' + av.join(', ') : '');
+    }
+    case 'ia.chamou_humano': return 'Chamou a equipe: ' + motivoTxt(d.motivo) + (d.teste ? ' (teste)' : '');
+    case 'ia.pausada': return 'IA pausada: ' + (d.motivo === 'equipe' ? 'alguém respondeu pelo celular' : d.motivo === 'painel' ? 'pausada no painel' + por : d.motivo);
+    case 'ia.retomada': return 'IA voltou: ' + (d.motivo || '') + por;
+    case 'n8n.erro': return `Erro no n8n · ${d.workflow || '?'} › ${d.no || '?'}: ${d.mensagem || ''}`;
+    case 'whatsapp.desconectado': return 'WhatsApp desconectado';
+    case 'whatsapp.conectado': return 'WhatsApp conectado';
+    case 'ia.ligada': return 'IA ligada para todos' + por;
+    case 'ia.ligada_em_teste': return 'IA ligada em modo de teste' + por;
+    case 'ia.desligada': return 'IA desligada' + por;
+    case 'ia.midia_falhou': return `Não consegui abrir ${d.tipo === 'audio' ? 'um áudio' : 'uma foto'}: ${d.motivo || ''}`;
+    case 'ia.envio_falhou': return `Mensagem da IA não saiu (Evolution ${d.status || '?'})`;
+    case 'ia.trava_vencida': return 'Uma resposta travou e o vigia soltou';
+    case 'ia.reprocessou': return 'O cliente mandou mais mensagens antes do envio: a IA refez a resposta';
+    case 'ia.teste_sem_n8n': return 'Testar IA sem o n8n: ' + (d.erro || '');
+    default: return e.tipo;
+  }
+}
+
+function bolha(m) {
+  const cls = { cliente: 'cli', ia: 'ia', equipe: 'eq', sistema: 'sis' }[m.autor] || 'sis';
+  const quem = { ia: '🤖 IA', equipe: '🧑‍🍳 Equipe', sistema: '⚙️ Aviso automático' }[m.autor] || '';
+  let corpo = esc(m.texto || '');
+  if (m.tipo === 'audio') corpo = '🎤 Áudio' + (m.texto_ia ? `<i>Transcrição: ${esc(m.texto_ia)}</i>` : '<i>ainda não ouvido pela IA</i>');
+  else if (m.tipo === 'imagem') corpo = '📷 Foto' + (corpo ? ': ' + corpo : '') + (m.texto_ia ? `<i>A IA viu: ${esc(m.texto_ia)}</i>` : '');
+  else if (!corpo && m.texto_ia) corpo = `<i>${esc(m.texto_ia)}</i>`;
+  const st = m.estado === 'falhou' ? ' · <b class="ruim">não saiu</b>' : m.estado === 'erro' ? ' · <b class="ruim">a IA travou aqui</b>' : m.estado === 'enviando' ? ' · enviando…' : '';
+  return `<div class="bolha ${cls}">${quem ? `<small class="quem">${quem}</small>` : ''}<div>${corpo.replace(/\n/g, '<br>')}</div><small class="h">${quando(m.criado_em)}${st}</small></div>`;
+}
+const rolarChat = (el) => { if (el) el.scrollTop = el.scrollHeight; };
+
+/* ---------- Conversas (dona e equipe) ---------- */
+const linhaConversa = (c) => `<button class="row clk conv ${esc(c.estado)}" data-c="${esc(c.id)}"><span class="emo">${(ESTADO_IA[c.estado] || ['•'])[0]}</span><div class="tx"><b>${esc(nomeConv(c))}${c.nome && !String(c.telefone).startsWith('lid:') ? ` <small class="tel">${esc(tel(c.telefone))}</small>` : ''}</b><small>${c.estado === 'humano' ? `<span class="ruim forte">${esc(motivoTxt(c.humano_motivo))}</span> · esperando ${esc(ha(c.humano_em).replace(/^há /, ''))}` : esc(c.previa || '')}</small></div><span class="quando">${esc(ha(c.ultima_em))}</span></button>`;
+
+VIEWS.conversas = { fn: async (args, tok) => {
+  let filtro = ['humano', 'ia', 'pausadas', 'todas'].includes(args[0]) ? args[0] : (S.ia?.humano?.length ? 'humano' : 'todas');
+  let q = '';
+  const aviso = () => (!S.ia ? '' : !S.ia.ligada ? `<div class="aviso-ia">A atendente de IA está <b>desligada</b>: o que chega fica registrado aqui e a equipe responde pelo celular, como sempre.${dono() ? ' <a href="#/ia">Ver</a>' : ''}</div>`
+    : S.ia.modo_teste ? `<div class="aviso-ia">🧪 Modo de teste: a IA só responde os telefones de teste.${dono() ? ' <a href="#/ia">Ver</a>' : ''}</div>` : '');
+  $('#app').innerHTML = `<h2>Conversas no WhatsApp</h2><div id="cv-aviso">${aviso()}</div><div class="abas" id="cv-abas"></div>
+    <div class="busca"><input id="cv-q" type="search" placeholder="Buscar nome ou telefone" autocomplete="off"></div><div class="lista" id="convs"><div class="skel"></div></div>
+    <p class="nota" style="margin-top:12px">🤖 A IA atende · ✋ alguém da equipe assumiu (a IA fica quieta) · 🙋 a IA chamou a equipe. Quem responde pelo celular assume a conversa na hora.</p>`;
+  async function atualizar() {
+    let r; try { r = await api(`/admin/ia/conversas?filtro=${filtro}&q=${encodeURIComponent(q)}`); } catch { return; }
+    if (!vivo(tok)) return;
+    const n = r.contagem || {};
+    const abas = [['humano', '🙋 Pedem atendente', n.humano || 0], ['ia', '🤖 Com a IA', n.ativa || 0], ['pausadas', '✋ Com a equipe', n.pausada || 0], ['todas', 'Todas', Object.values(n).reduce((a, b) => a + b, 0)]];
+    $('#cv-abas').innerHTML = abas.map(([k, rot, c]) => `<button data-f="${k}" class="${k === filtro ? 'on' : ''}">${rot}<span class="n">${c}</span></button>`).join('');
+    $('#cv-aviso').innerHTML = aviso();
+    $('#convs').innerHTML = r.conversas.map(linhaConversa).join('') || `<p class="vazio">${filtro === 'humano' ? 'Ninguém esperando atendente. ✅' : q ? 'Nada encontrado.' : 'Nenhuma conversa aqui ainda.'}</p>`;
+  }
+  $('#app').onclick = (e) => {
+    const f = e.target.closest('[data-f]'); if (f) { filtro = f.dataset.f; history.replaceState(null, '', '#/conversas/' + filtro); atualizar(); return; }
+    const c = e.target.closest('[data-c]'); if (c) abrirConversa(c.dataset.c, atualizar);
+  };
+  let tb; $('#cv-q').oninput = (e) => { clearTimeout(tb); tb = setTimeout(() => { q = e.target.value.trim(); atualizar(); }, 300); };
+  S.aoPoll = () => { if (!modAberto) atualizar(); };
+  await atualizar();
+} };
+
+async function abrirConversa(id, depois) {
+  const r = await acao(() => api('/admin/ia/conversas/' + id)); if (!r) return;
+  const c = r.conversa;
+  const banner = c.estado === 'humano'
+    ? `<div class="banner-ia humano"><b>🙋 Pede atendente</b> · ${esc(motivoTxt(c.humano_motivo))} · ${esc(ha(c.humano_em))}${TECNICO.has(c.humano_motivo) ? '<br><small>Foi falha técnica, não decisão do atendimento: leia a conversa e continue de onde parou.</small>' : ''}${c.humano_resumo ? `<p>${esc(c.humano_resumo)}</p>` : ''}<small>Responda pelo celular do restaurante: a conversa fica com a equipe. Para a IA voltar a atender, toque em "Devolver à IA".</small></div>`
+    : c.estado === 'pausada'
+      ? `<div class="banner-ia equipe"><b>✋ Com a equipe</b> · ${c.pausa_motivo === 'equipe' ? 'alguém respondeu pelo celular' : 'pausada aqui no painel'}${c.pausada_ate ? ` · a IA volta ${diaBr(c.pausada_ate) === diaBr(Date.now() + S.desvio) ? 'às' : 'em ' + diaBr(c.pausada_ate) + ' às'} ${hora(c.pausada_ate)}` : ' · até alguém devolver para a IA'}</div>`
+      : `<div class="banner-ia ia"><b>🤖 Com a IA</b>${S.ia && !S.ia.ligada ? ' · a IA está desligada agora: ninguém responde sozinho' : ''}</div>`;
+  const peds = r.pedidos?.length ? `<h3>Pedidos deste número</h3><div class="lista">${r.pedidos.map((p) => `<div class="row"><div class="tx"><b>${esc(p.codigo)} · ${esc(ST[p.status] || p.status)}</b><small>${esc(quando(p.criado_em))}${dono() ? ' · ' + brl(p.total) : ''}</small></div></div>`).join('')}</div>` : '';
+  const evs = r.eventos?.length ? `<details class="evs"><summary>O que a IA fez (${r.eventos.length})</summary><ul class="tl">${r.eventos.map((e) => `<li><span>${esc(quando(e.criado_em))}</span>${esc(rotuloEvento({ ...e, dados: (() => { try { return JSON.parse(e.dados || 'null'); } catch { return null; } })() }))}</li>`).join('')}</ul></details>` : '';
+  const wa = String(c.telefone).startsWith('lid:') ? '' : `<a class="b zap" href="https://wa.me/${esc(c.telefone)}" target="_blank" rel="noopener">Abrir no WhatsApp</a>`;
+  const pe = (c.estado === 'ativa' ? '<button class="b" id="cv-pausar">✋ Assumir (a IA para)</button>' : '<button class="b v" id="cv-devolver">🤖 Devolver à IA</button>') + wa;
+  modal(esc(nomeConv(c)), `${banner}<div class="chat" id="cv-chat">${r.mensagens.map(bolha).join('') || '<p class="vazio">Sem mensagens.</p>'}</div>${peds}${evs}`, pe, { tag: ' ' + chipEstado(c) });
+  rolarChat($('#cv-chat'));
+  const fim = () => { fecharModal(false, true); pollPedidos(); if (depois) depois(); };
+  const pz = $('#cv-pausar');
+  if (pz) pz.onclick = () => {
+    $('#mod .pe-m').innerHTML = '<div class="opcoes-rapidas" style="width:100%">' + [[2, 'Por 2 h'], [6, 'Por 6 h'], [0, 'Até eu devolver']].map(([h, n]) => `<button class="b" data-h="${h}">${n}</button>`).join('') + '</div>';
+    $$('#mod [data-h]').forEach((b) => b.onclick = () => acao(async () => { await api(`/admin/ia/conversas/${c.id}/pausar`, { method: 'POST', body: { horas: +b.dataset.h } }); toast('A conversa ficou com a equipe'); fim(); }));
+  };
+  const dv = $('#cv-devolver');
+  if (dv) dv.onclick = () => armar(dv, 'Confirmar: a IA volta a responder?', () => acao(async () => { await api(`/admin/ia/conversas/${c.id}/retomar`, { method: 'POST', body: {} }); toast('A IA voltou a atender esta conversa'); fim(); }));
+}
+
+/* ---------- Atendente de IA (só a dona) ---------- */
+VIEWS.ia = { dono: 1, fn: async (args, tok) => {
+  const aba = ['ajustes', 'testar', 'uso', 'eventos'].includes(args[0]) ? args[0] : 'geral';
+  const abas = [['geral', 'Visão geral'], ['ajustes', 'Ajustes'], ['testar', 'Testar'], ['uso', 'Uso e custo'], ['eventos', 'Eventos']];
+  $('#app').innerHTML = `<h2>🤖 Atendente de IA</h2><div class="abas" id="ia-abas">${abas.map(([k, n]) => `<button data-aba="${k}" class="${k === aba ? 'on' : ''}">${n}</button>`).join('')}</div><div id="ia-corpo"><div class="skel"></div></div>`;
+  $$('#ia-abas [data-aba]').forEach((b) => b.onclick = () => { location.hash = '#/ia' + (b.dataset.aba === 'geral' ? '' : '/' + b.dataset.aba); });
+  await ({ geral: iaGeral, ajustes: iaAjustes, testar: iaTestar, uso: iaUso, eventos: iaEventos })[aba](tok);
+} };
+
+async function iaGeral(tok) {
+  const s = await api('/admin/ia/status'); if (!vivo(tok)) return;
+  const ia = s.ia, est = s.estado || {};
+  const recente = (iso, min) => Boolean(iso) && Date.now() + S.desvio - Date.parse(iso) < min * 60000;
+  const itens = [
+    [s.chave_ia, 'Chave da IA no servidor', s.chave_ia ? 'configurada' : 'falta a OPENAI_API_KEY no .env do servidor (a agência põe)'],
+    [s.n8n_configurado, 'Fluxos importados no n8n', s.n8n_configurado ? 'token dos webhooks configurado' : 'falta rodar deploy/prod-2/ia-n8n.sh'],
+    [recente(est.n8n_em, 3), 'n8n funcionando', est.n8n_em ? 'último sinal ' + ha(est.n8n_em) : 'sem sinal: os fluxos ainda estão desligados no n8n'],
+    [est.whatsapp === 'open', 'WhatsApp conectado', est.whatsapp ? ({ open: 'conectado', close: 'desconectado', connecting: 'conectando' }[est.whatsapp] || est.whatsapp) + (est.whatsapp_desde ? ' desde ' + quando(est.whatsapp_desde) : '') : 'o vigia do n8n ainda não conferiu'],
+    [Boolean(est.entrada_em), 'Mensagens chegando do WhatsApp', est.entrada_em ? 'última ' + ha(est.entrada_em) : 'nenhuma ainda: falta ligar o webhook da Evolution (deploy/prod-2/ia-webhook.sh)'],
+  ];
+  const st = !ia.ligada ? ['off', '⚪ Desligada', 'Ninguém recebe resposta da IA. O que chega fica registrado em Conversas e a equipe responde pelo celular.']
+    : ia.modo_teste ? ['teste', '🧪 Ligada em modo de teste', `Só responde ${ia.telefones_teste.length} telefone${ia.telefones_teste.length === 1 ? '' : 's'} de teste. Os outros clientes continuam só com a equipe.`]
+      : ['on', '🟢 Ligada para todos', 'A IA responde todos os clientes no WhatsApp do restaurante.'];
+  const botoes = !ia.ligada ? '<button class="b o" data-ligar="teste">🧪 Ligar em modo de teste</button><button class="b p" data-ligar="todos">Ligar para todos</button>'
+    : ia.modo_teste ? '<button class="b p" data-ligar="todos">Ligar para todos</button><button class="b" data-ligar="off">Desligar</button>'
+      : '<button class="b o" data-ligar="teste">Voltar ao modo de teste</button><button class="b perigo" data-ligar="off">Desligar</button>';
+  const h = s.hoje;
+  $('#ia-corpo').innerHTML = `<div class="estado-ia ${st[0]}"><b>${st[1]}</b><p>${st[2]}</p><div class="acoes-form">${botoes}</div></div>
+    <div class="kpis"><div class="kpi"><small>Conversas hoje</small><b>${num(h.conversas)}</b><span>no WhatsApp</span></div><div class="kpi"><small>Respostas da IA</small><b>${num(h.respostas)}</b><span>hoje</span></div>
+      <a class="kpi" href="#/conversas/humano" style="text-decoration:none;color:inherit"><small>Chamou a equipe</small><b>${num(h.humano)}</b><span>${s.fila ? `<span class="dn">${s.fila} esperando agora →</span>` : 'hoje'}</span></a>
+      <a class="kpi" href="#/ia/uso" style="text-decoration:none;color:inherit"><small>Gasto hoje</small><b>${usd(h.gasto)}</b><span>teto ${usd(ia.limite_dia_usd)}/dia</span></a></div>
+    ${h.erros ? `<a class="aviso-ia ruim" href="#/ia/eventos" style="display:block;margin-top:10px">⚠️ ${h.erros} erro${h.erros > 1 ? 's' : ''} nas últimas 24 h · ver eventos</a>` : ''}
+    <div class="graf"><h3>Pronto para ligar?</h3><ul class="checklist">${itens.map(([ok, t, d]) => `<li class="${ok ? 'ok' : 'falta'}"><span>${ok ? '✅' : '⚠️'}</span><div><b>${t}</b><small>${esc(d)}</small></div></li>`).join('')}</ul>
+      <p class="nota">${s.precos_liberados ? '💲 Preços liberados: a IA informa os valores do cardápio.' : '💲 Cardápio demonstrativo: a IA <b>não fala preço</b> (o sistema barra) e chama a equipe quando o cliente pergunta. Tire a faixa "demonstrativo" em Configurações quando os preços estiverem validados.'}<br>
+      ${s.link_cardapio ? '🔗 A IA manda o link do cardápio: ' + esc(s.link_cardapio) : '🔗 Sem link do cardápio enquanto ele não é liberado: a IA ajuda a montar o pedido e chama a equipe para fechar.'}</p></div>
+    <div class="graf"><h3>Telefones de teste</h3><p class="nota">No modo de teste, a IA só responde estes números. Use o seu celular e o de quem for testar (nunca o número do restaurante).</p>
+      <div class="lista" id="tels">${ia.telefones_teste.map((t) => `<div class="row"><span class="emo">📱</span><div class="tx"><b>${esc(tel(t))}</b></div><button class="ico" data-rm="${esc(t)}" aria-label="Tirar ${esc(tel(t))}">🗑️</button></div>`).join('') || '<p class="vazio">Nenhum. Com o modo de teste ligado, a IA não responde ninguém.</p>'}</div>
+      <form class="periodo" id="tel-f" style="margin-top:8px"><input name="t" type="tel" inputmode="tel" placeholder="(13) 99999-9999" aria-label="Telefone de teste"><button class="b s m">Adicionar</button></form></div>
+    <div class="graf"><h3>Como funciona</h3><ol class="zap-passos"><li>O cliente manda mensagem no WhatsApp do restaurante. A IA espera ele terminar de digitar e responde em mensagens curtas.</li>
+      <li>Ela sabe o cardápio, o que esgotou, o horário, os bairros de entrega e o status dos pedidos. O que não sabe, ela não inventa.</li>
+      <li>Quando precisa de gente (reclamação, comprovante, pedido para fechar, pediu atendente), ela avisa o cliente e o painel <b>toca</b> com a conversa na fila.</li>
+      <li>Se alguém da equipe responde pelo celular, a IA fica quieta naquela conversa por ${ia.pausa_equipe_h ? ia.pausa_equipe_h + ' h' : 'até alguém devolver'}.</li></ol></div>`;
+  const salvar = async (parcial, msg) => { await api('/admin/ia/config', { method: 'PUT', body: parcial }); toast(msg); await pollPedidos(); if (vivo(tok)) iaGeral(tok); };
+  $$('#ia-corpo [data-ligar]').forEach((b) => b.onclick = () => {
+    const modo = b.dataset.ligar;
+    const falta = itens.slice(0, 3).filter(([ok]) => !ok).length;
+    const rot = modo === 'off' ? 'Confirmar: desligar a IA?' : modo === 'todos' ? `Confirmar: a IA responde TODOS os clientes?${falta ? ' (há pendências)' : ''}` : `Confirmar: ligar só para os telefones de teste?${falta ? ' (há pendências)' : ''}`;
+    armar(b, rot, () => acao(() => salvar(modo === 'off' ? { ligada: false } : { ligada: true, modo_teste: modo === 'teste' }, modo === 'off' ? 'IA desligada' : modo === 'todos' ? 'IA ligada para todos 🟢' : 'IA ligada em modo de teste 🧪')));
+  });
+  $('#tel-f').onsubmit = (e) => {
+    e.preventDefault();
+    const t = e.target.t.value.replace(/\D/g, '');
+    if (t.length < 10) { toast('Telefone com DDD, por favor', { ruim: true }); return; }
+    acao(() => salvar({ telefones_teste: [...ia.telefones_teste, t] }, 'Telefone de teste adicionado'));
+  };
+  $$('#tels [data-rm]').forEach((b) => b.onclick = () => armar(b, '✔', () => acao(() => salvar({ telefones_teste: ia.telefones_teste.filter((x) => x !== b.dataset.rm) }, 'Telefone tirado'))));
+}
+
+async function verPrompt(conversaId) {
+  const p = await acao(() => api('/admin/ia/prompt' + (conversaId ? '?conversa_id=' + encodeURIComponent(conversaId) : ''))); if (!p) return;
+  modal('O que a IA recebe', `<p class="nota">É exatamente o texto que vai para o modelo a cada resposta, montado agora com os ajustes, o cardápio e a loja. Cerca de ${num(Math.round(p.caracteres / 4))} tokens.</p>
+    <h3>Instruções</h3><pre class="prompt">${esc(p.system)}</pre><h3>Conversa</h3><pre class="prompt">${esc(p.entrada)}</pre>`);
+}
+
+async function iaAjustes(tok) {
+  const { ia, modelos } = await api('/admin/ia/config'); if (!vivo(tok)) return;
+  const chk = (n, rot) => `<label class="chk"><input type="checkbox" name="${n}" ${ia[n] ? 'checked' : ''}>${rot}</label>`;
+  const sel = (n, ops) => `<select name="${n}">${ops.map(([v, r]) => `<option value="${v}" ${String(ia[n]) === String(v) ? 'selected' : ''}>${r}</option>`).join('')}</select>`;
+  $('#ia-corpo').innerHTML = `<form class="f" id="ia-f">
+    <div class="graf"><h3>Personalidade</h3>
+      <label>Nome da atendente (opcional)<input name="nome" value="${esc(ia.nome)}" maxlength="40" placeholder="Vazio = &quot;a atendente do Mineirão&quot;"></label>
+      <label>Jeito de falar<textarea name="tom" rows="3" maxlength="1500">${esc(ia.tom)}</textarea></label>
+      <label>Mensagem ao chamar a equipe<input name="msg_humano" value="${esc(ia.msg_humano)}" maxlength="300"></label>
+      ${chk('dizer_que_e_ia', 'Se perguntarem, diz que é a assistente virtual do restaurante')}</div>
+    <div class="graf"><h3>Regras da casa</h3><p class="nota">Uma por linha. Valem acima das regras gerais. Ex.: "Feijoada só na quarta e no sábado." "Encomenda só com 1 dia de antecedência."</p>
+      <textarea name="regras" rows="6" maxlength="6000" aria-label="Regras da casa">${esc(ia.regras)}</textarea></div>
+    <div class="graf"><h3>O que a IA sabe (perguntas frequentes)</h3><p class="nota">Escreva como você responderia no balcão: o que vem em cada marmita, se tem opção vegetariana, estacionamento, se aceita vale-refeição… Horário, endereço, bairros, cardápio, esgotados e pagamento a IA já lê do sistema.</p>
+      <textarea name="conhecimento" rows="10" maxlength="20000" aria-label="Base de conhecimento">${esc(ia.conhecimento)}</textarea></div>
+    <div class="graf"><h3>O que a IA faz</h3>${chk('ler_audio', 'Ouve áudios (transcreve e responde)')}${chk('ler_imagem', 'Vê fotos (ex.: comprovante de Pix vira aviso para a equipe)')}${chk('fora_do_horario', 'Responde fora do horário (dizendo quando abre)')}
+      <div class="l2"><label>Mensagens por resposta${sel('max_bolhas', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']])}</label><label>Quando a equipe responde, a IA fica quieta por${sel('pausa_equipe_h', [[2, '2 horas'], [6, '6 horas'], [12, '12 horas'], [24, '24 horas'], [0, 'até alguém devolver']])}</label></div></div>
+    <details class="graf"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center"><b>Avançado</b>&nbsp;<small style="opacity:.7">modelo, esperas, teto de gasto</small></summary>
+      <div class="l2" style="margin-top:8px"><label>Modelo<input name="modelo" value="${esc(ia.modelo)}" list="modelos-ia" autocomplete="off"></label><label>Esforço (modelos de raciocínio)${sel('esforco', [['none', 'nenhum (mais rápido)'], ['low', 'baixo'], ['medium', 'médio'], ['high', 'alto (mais lento)']])}</label></div>
+      <datalist id="modelos-ia">${Object.entries(modelos).map(([k, v]) => `<option value="${esc(k)}">${esc(v.nota)} · US$ ${v.entrada} / ${v.saida} por milhão</option>`).join('')}</datalist>
+      <div class="l2"><label>Modelo para fotos<input name="modelo_imagem" value="${esc(ia.modelo_imagem)}" list="modelos-ia" autocomplete="off"></label><label>Modelo para áudios<input name="modelo_audio" value="${esc(ia.modelo_audio)}"></label></div>
+      <div class="l3"><label>Espera o cliente terminar (s)<input name="janela_s" inputmode="numeric" value="${ia.janela_s}"></label><label>Espera no máximo (s)<input name="teto_s" inputmode="numeric" value="${ia.teto_s}"></label><label>Teto de gasto por dia (US$)<input name="limite_dia_usd" inputmode="decimal" value="${String(ia.limite_dia_usd).replace('.', ',')}"></label></div>
+      <p class="nota">Passou do teto do dia, a IA para e chama a equipe em cada conversa até a meia-noite.</p></details>
+    <label>Nota desta versão (opcional)<input name="_nota" maxlength="120" placeholder="Ex.: feijoada só no sábado"></label>
+    <div class="acoes-form"><button class="b p">Salvar ajustes</button><button type="button" class="b" id="ia-ver">Ver o que a IA recebe</button><button type="button" class="b" id="ia-versoes">Versões anteriores</button></div>
+    <p class="msg" id="ia-msg"></p></form>`;
+  const f = $('#ia-f');
+  f.addEventListener('input', () => { $('#ia-msg').textContent = 'Alterações não salvas'; $('#ia-msg').className = 'msg'; });
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const v = (n) => f.elements[n].value;
+    const corpo = { nome: v('nome').trim(), tom: v('tom'), msg_humano: v('msg_humano'), regras: v('regras'), conhecimento: v('conhecimento'),
+      dizer_que_e_ia: f.elements.dizer_que_e_ia.checked, ler_audio: f.elements.ler_audio.checked, ler_imagem: f.elements.ler_imagem.checked, fora_do_horario: f.elements.fora_do_horario.checked,
+      max_bolhas: +v('max_bolhas'), pausa_equipe_h: +v('pausa_equipe_h'), modelo: v('modelo').trim(), esforco: v('esforco'), modelo_imagem: v('modelo_imagem').trim(), modelo_audio: v('modelo_audio').trim(),
+      janela_s: +v('janela_s'), teto_s: +v('teto_s'), limite_dia_usd: parseBRL(v('limite_dia_usd')) ?? 0, _nota: v('_nota').trim() };
+    acao(async () => {
+      const r = await api('/admin/ia/config', { method: 'PUT', body: corpo });
+      $('#ia-msg').className = 'msg bom'; $('#ia-msg').textContent = r.mudou.length ? 'Salvo ✅ · a IA já responde com estes ajustes (versão guardada)' : 'Nada mudou';
+      f.elements._nota.value = '';
+    }, () => { $('#ia-msg').className = 'msg ruim'; });
+  };
+  $('#ia-ver').onclick = () => verPrompt();
+  $('#ia-versoes').onclick = async () => {
+    const l = await acao(() => api('/admin/ia/versoes')); if (!l) return;
+    modal('Versões anteriores', `<p class="nota">Cada "Salvar" guarda uma versão. Restaurar volta os textos e os ajustes daquela versão (ligar/desligar e os telefones de teste não mudam).</p>
+      <div class="lista">${l.map((x, i) => `<div class="row"><div class="tx"><b>${esc(quando(x.criado_em))} · ${esc(x.usuario || '')}</b><small>${esc(x.nota || '')}</small></div>${i ? `<button class="b s" data-v="${esc(x.id)}">Restaurar</button>` : '<span class="chip ia">em uso</span>'}</div>`).join('') || '<p class="vazio">Nenhuma versão ainda.</p>'}</div>`);
+    $$('#mod [data-v]').forEach((b) => b.onclick = () => armar(b, 'Confirmar?', () => acao(async () => { await api(`/admin/ia/versoes/${b.dataset.v}/restaurar`, { method: 'POST', body: {} }); fecharModal(false, true); toast('Versão restaurada'); iaAjustes(S.navTok); })));
+  };
+}
+
+async function iaTestar(tok) {
+  $('#ia-corpo').innerHTML = `<div class="graf teste-ia"><p class="nota">Converse como se fosse um cliente. Passa pelo mesmo caminho do WhatsApp de verdade (n8n, IA e as regras do sistema), mas <b>nada sai pelo WhatsApp</b>. Gasta IA como uma conversa normal e responde mesmo com a IA desligada.</p>
+    <div class="chat" id="t-chat"><div class="skel"></div></div><p class="msg" id="t-st" aria-live="polite"></p>
+    <form class="t-envio" id="t-f"><input name="texto" autocomplete="off" placeholder="Escreva como cliente…" maxlength="1000" aria-label="Mensagem de teste"><button class="b p">Enviar</button></form>
+    <div class="acoes-form"><button type="button" class="b s" id="t-nova">Nova conversa</button><button type="button" class="b s" id="t-prompt">Ver o que a IA recebe</button></div></div>`;
+  let esperandoDesde = 0, ate = 0, nMsgs = -1, timer = null, conversaId = null;
+  async function carregar() {
+    clearTimeout(timer);
+    if (!vivo(tok)) return;
+    let r; try { r = await api('/admin/ia/teste'); } catch (e) { $('#t-st').textContent = e.message; return; }
+    if (!vivo(tok)) return;
+    conversaId = r.conversa.id;
+    if (r.mensagens.length !== nMsgs) { nMsgs = r.mensagens.length; ate = Date.now() + 6000; $('#t-chat').innerHTML = r.mensagens.map(bolha).join('') || '<p class="vazio">Mande uma mensagem para começar. Ex.: "oi, tem feijoada hoje?"</p>'; rolarChat($('#t-chat')); }
+    const ult = r.mensagens[r.mensagens.length - 1];
+    const pensando = esperandoDesde && (!ult || ult.autor === 'cliente');
+    const ev = (r.eventos || []).find((e) => e.tipo === 'ia.respondeu' || e.tipo === 'ia.teste_sem_n8n' || e.tipo === 'n8n.erro');
+    if (pensando && Date.now() - esperandoDesde > 90000) { esperandoDesde = 0; $('#t-st').innerHTML = '<span class="ruim">A IA está demorando mais que o normal. Veja a aba Eventos.</span>'; return; }
+    $('#t-st').innerHTML = pensando ? '<span class="digitando">IA lendo e escrevendo<i>.</i><i>.</i><i>.</i></span>' : ev ? '<small>Última resposta: ' + esc(rotuloEvento(ev)) + '</small>' : '';
+    if (!pensando) esperandoDesde = 0;
+    if (pensando || Date.now() < ate) timer = setTimeout(carregar, 1200);
+  }
+  $('#t-f').onsubmit = (e) => {
+    e.preventDefault();
+    const inp = e.target.texto, texto = inp.value.trim(); if (!texto) return;
+    inp.value = '';
+    acao(async () => {
+      const r = await api('/admin/ia/teste', { method: 'POST', body: { texto } });
+      if (!r.n8n) { $('#t-st').innerHTML = `<span class="ruim">${esc(r.erro || 'O n8n não respondeu.')}</span>`; await carregar(); return; }
+      esperandoDesde = Date.now(); await carregar();
+    });
+  };
+  $('#t-nova').onclick = (e) => armar(e.currentTarget, 'Confirmar: apagar a conversa de teste?', () => acao(async () => { await api('/admin/ia/teste', { method: 'DELETE' }); nMsgs = -1; esperandoDesde = 0; $('#t-st').textContent = ''; await carregar(); }));
+  $('#t-prompt').onclick = () => verPrompt(conversaId);
+  await carregar();
+}
+
+async function iaUso(tok, dias = 30) {
+  const u = await api('/admin/ia/uso?dias=' + dias); if (!vivo(tok)) return;
+  const tot = u.por_dia.reduce((a, d) => ({ chamadas: a.chamadas + d.chamadas, custo: a.custo + d.custo, entrada: a.entrada + d.entrada, saida: a.saida + d.saida }), { chamadas: 0, custo: 0, entrada: 0, saida: 0 });
+  const resp = Object.fromEntries(u.respostas.map((x) => [x.dia, x.n]));
+  const TIPO = { atendente: 'Respostas (atendente)', audio: 'Áudios transcritos', imagem: 'Fotos lidas', teste: 'Testar IA', conserto: 'Conserto de formato' };
+  $('#ia-corpo').innerHTML = `<div class="periodo">${[7, 30, 90].map((d) => `<button class="b s ${d === dias ? 'm' : ''}" data-d="${d}">${d} dias</button>`).join('')}</div>
+    <div class="kpis"><div class="kpi"><small>Gasto no período</small><b>${usd(tot.custo)}</b><span>estimado pelo uso</span></div><div class="kpi"><small>Gasto hoje</small><b>${usd(u.gasto_hoje)}</b><span>teto ${usd(u.limite_dia_usd)}</span></div>
+      <div class="kpi"><small>Chamadas ao modelo</small><b>${num(tot.chamadas)}</b><span>${num(Math.round(tot.entrada / 1000))} mil tokens lidos</span></div><div class="kpi"><small>Média por dia</small><b>${usd(tot.custo / dias)}</b><span>≈ ${usd(tot.custo / dias * 30)} por mês</span></div></div>
+    <div class="g2"><div class="graf"><h3>Por tipo</h3><table>${u.por_tipo.map((t) => `<tr><td>${esc(TIPO[t.tipo] || t.tipo)}</td><td class="n">${num(t.chamadas)}</td><td class="n">${usd(t.custo)}</td></tr>`).join('') || '<tr><td>Nada ainda.</td></tr>'}</table></div>
+      <div class="graf"><h3>Por modelo</h3><table>${u.por_modelo.map((m) => `<tr><td>${esc(m.modelo)}</td><td class="n">${num(m.chamadas)}</td><td class="n">${usd(m.custo)}</td></tr>`).join('') || '<tr><td>Nada ainda.</td></tr>'}</table></div></div>
+    <div class="graf"><h3>Por dia</h3><table><tr><th>Dia</th><th class="n">Respostas</th><th class="n">Chamadas</th><th class="n">Gasto</th></tr>${u.por_dia.slice().reverse().map((d) => `<tr><td>${esc(d.dia.split('-').reverse().slice(0, 2).join('/'))}</td><td class="n">${num(resp[d.dia] || 0)}</td><td class="n">${num(d.chamadas)}</td><td class="n">${usd(d.custo)}</td></tr>`).join('') || '<tr><td colspan="4">Nada ainda.</td></tr>'}</table>
+      <p class="nota">O gasto é uma estimativa pelos tokens que a OpenAI informa em cada resposta; a cobrança de verdade é a da fatura da OpenAI.</p></div>`;
+  $$('#ia-corpo [data-d]').forEach((b) => b.onclick = () => iaUso(tok, +b.dataset.d));
+}
+
+async function iaEventos(tok, nivel = '') {
+  const l = await api('/admin/ia/eventos' + (nivel ? '?nivel=' + nivel : '')); if (!vivo(tok)) return;
+  $('#ia-corpo').innerHTML = `<div class="abas">${[['', 'Todos'], ['aviso', 'Avisos'], ['erro', 'Erros']].map(([k, n]) => `<button data-n="${k}" class="${k === nivel ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="lista">${l.map((e) => `<div class="row ev ${esc(e.nivel)}"${e.conversa_id && e.canal === 'whatsapp' ? ` data-c="${esc(e.conversa_id)}" style="cursor:pointer"` : ''}><span class="emo">${e.nivel === 'erro' ? '⛔' : e.nivel === 'aviso' ? '⚠️' : 'ℹ️'}</span><div class="tx"><b>${esc(rotuloEvento(e))}</b><small>${esc(quando(e.criado_em))}${e.nome || e.telefone ? ' · ' + esc(e.canal === 'teste' ? 'Testar IA' : nomeConv(e)) : ''}</small></div></div>`).join('') || '<p class="vazio">Nada por aqui. ✅</p>'}</div>`;
+  $$('#ia-corpo [data-n]').forEach((b) => b.onclick = () => iaEventos(tok, b.dataset.n));
+  $$('#ia-corpo [data-c]').forEach((r) => r.onclick = () => abrirConversa(r.dataset.c));
+}
 
 // atalhos no desktop
 document.addEventListener('keydown', (e) => {

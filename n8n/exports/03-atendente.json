@@ -1,0 +1,282 @@
+{
+  "name": "mineirao - 03 - atendente",
+  "id": "mineiraoIAwf0003",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Atendente (agente com ferramentas)\nO prompt vem pronto da API (/v1/ia/contexto). O modelo passa pelo proxy da API (credencial\nmineirao-llm: o nome do modelo de verdade vem da tela Atendimento IA; o gasto vai para o painel).\nAs ferramentas leem a API (só desta conversa). A saída é JSON e a API aplica as guardas no turno.",
+        "width": 760,
+        "height": 200
+      },
+      "id": "665aff56-d083-7999-afa9-09fdcd256c6c",
+      "name": "Nota 306292",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"conversa_id\": \"abc123\",\n  \"execucao\": \"1\",\n  \"system\": \"…\",\n  \"entrada\": \"…\",\n  \"modelo\": \"mineirao:atendente:abc123\",\n  \"max_tokens\": 900\n}"
+      },
+      "id": "5eff21d2-0132-d380-13d2-58f3b4633a82",
+      "name": "Quando chamado pelo WF-10",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.entrada }}",
+        "options": {
+          "systemMessage": "={{ $json.system }}",
+          "maxIterations": 6,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "d71dc138-62e0-a3b1-01ed-95518f2f0297",
+      "name": "Atendente",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        300,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "notes": "Agente com ferramentas. maxIterations 6: no máximo 5 consultas por turno. Erro (sem chave, teto de gasto, OpenAI fora) sai pela saída de erro e vira 'chamar a equipe' na API.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Quando chamado pelo WF-10').first().json.modelo }}"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "maxTokens": "={{ Number($('Quando chamado pelo WF-10').first().json.max_tokens) || 900 }}",
+          "responseFormat": "json_object",
+          "timeout": 60000,
+          "maxRetries": 1
+        }
+      },
+      "id": "f4dab338-1a33-7cec-be49-201846eb4315",
+      "name": "Modelo (mineirao-llm)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        220,
+        240
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "mineiraoIAcred02",
+          "name": "mineirao-llm"
+        }
+      },
+      "notes": "Proxy da API: 'mineirao:atendente:<conversa>' vira o modelo configurado no painel; teto diário conferido antes.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "toolDescription": "Procura no cardápio do restaurante: nome do prato, ingrediente ou categoria (vazio = cardápio inteiro). Devolve descrição, tamanhos, acompanhamentos/opções e o que está esgotado hoje (e preços, só se estiverem liberados).",
+        "method": "GET",
+        "url": "http://mineirao-web:8788/api/v1/ia/ferramentas/cardapio",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "conversa_id",
+              "value": "={{ $('Quando chamado pelo WF-10').first().json.conversa_id }}"
+            },
+            {
+              "name": "busca",
+              "value": "={{ $fromAI('busca', 'o que procurar no cardápio: prato, ingrediente ou categoria; vazio para o cardápio inteiro', 'string', '') }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "ce21c223-b733-e629-ceed-6332d692d227",
+      "name": "consultar_cardapio",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        460,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "toolDescription": "Consulta os pedidos feitos por ESTE cliente (o número desta conversa): status, itens, previsão. Informe o código (ex.: MN-0123) se o cliente disser; vazio = os últimos pedidos dele.",
+        "method": "GET",
+        "url": "http://mineirao-web:8788/api/v1/ia/ferramentas/pedidos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "conversa_id",
+              "value": "={{ $('Quando chamado pelo WF-10').first().json.conversa_id }}"
+            },
+            {
+              "name": "codigo",
+              "value": "={{ $fromAI('codigo', 'código do pedido, ex.: MN-0123; vazio para os últimos pedidos deste cliente', 'string', '') }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "dca20c0d-22b4-b0fd-23dc-d0edbbcfe157",
+      "name": "consultar_pedidos",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        680,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {};\nconst passos = Array.isArray(r.intermediateSteps) ? r.intermediateSteps : [];\nconst ferramentas = passos.map((p) => ({ nome: (p && p.action && p.action.tool) || '?', entrada: (p && p.action && p.action.toolInput) ?? null }));\nreturn [{ json: { saida: r.output ?? null, ferramentas } }];"
+      },
+      "id": "58c1f752-013c-fb42-7498-2602438bc5c7",
+      "name": "Resumo do turno",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $input.first().json || {};\nconst msg = (e.error && (e.error.message || e.error.description)) || e.error || e.message || 'o agente falhou';\nreturn [{ json: { saida: null, erro: String(msg).slice(0, 300), ferramentas: [] } }];"
+      },
+      "id": "99bd7c8d-d976-ec1b-7914-5bbcecba2b54",
+      "name": "Erro do agente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Quando chamado pelo WF-10": {
+      "main": [
+        [
+          {
+            "node": "Atendente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo (mineirao-llm)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Atendente",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_cardapio": {
+      "ai_tool": [
+        [
+          {
+            "node": "Atendente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_pedidos": {
+      "ai_tool": [
+        [
+          {
+            "node": "Atendente",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atendente": {
+      "main": [
+        [
+          {
+            "node": "Resumo do turno",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erro do agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo",
+    "errorWorkflow": "mineiraoIAwfERR0",
+    "callerPolicy": "workflowsFromAList",
+    "callerIds": "mineiraoIAwf0010"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

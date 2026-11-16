@@ -1,0 +1,176 @@
+{
+  "name": "mineirao - 13 - vigia",
+  "id": "mineiraoIAwf0013",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Vigia (a cada minuto)\nA API devolve pausas vencidas, travas esquecidas, o estado do WhatsApp (queda só na 2ª leitura)\ne as conversas com mensagem parada sem ninguém cuidando, que voltam para o pipeline. O 'último sinal do n8n'\ndo painel é esta chamada. Não religa nem desconecta o WhatsApp (isso é com a tela Conectar WhatsApp).",
+        "width": 760,
+        "height": 200
+      },
+      "id": "4ef01836-732c-fc49-0d12-43285a3fb970",
+      "name": "Nota 484cd4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "5ba7ee10-48e8-0ce9-9461-68dae7967f5a",
+      "name": "A cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://mineirao-web:8788/api/v1/ia/vigia",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}"
+      },
+      "id": "31880afd-fd50-8966-bdcb-0b5cdb2db4af",
+      "name": "Vigiar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mineiraoIAcred01",
+          "name": "mineirao-api"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json || {};\nreturn (Array.isArray(r.presas) ? r.presas : []).map((id) => ({ json: { conversa_id: String(id) } }));"
+      },
+      "id": "2a680aa6-67f0-1979-c0ae-38097e5c86c5",
+      "name": "Conversas paradas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mineiraoIAwf0010",
+          "mode": "list",
+          "cachedResultName": "mineirao - 10 - pipeline IA"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversa_id": "={{ $json.conversa_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversa_id",
+              "displayName": "conversa_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "mode": "each"
+      },
+      "id": "597a9445-0310-3e0f-09a7-a8d4f8a82af1",
+      "name": "Pipeline (WF-10)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "A cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Vigiar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vigiar": {
+      "main": [
+        [
+          {
+            "node": "Conversas paradas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversas paradas": {
+      "main": [
+        [
+          {
+            "node": "Pipeline (WF-10)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo",
+    "errorWorkflow": "mineiraoIAwfERR0"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
