@@ -660,3 +660,13 @@ teste('foto de IA: o selo "imagem ilustrativa" vai ao cardápio, e só existe co
   p = (await json('/api/cardapio')).body.categorias.flatMap((c) => c.produtos).find((x) => x.id === mm.id);
   assert.equal(p.foto_ilustrativa, 0, 'sem foto não há selo');
 });
+
+teste('quadro do dia: pedido de ontem cancelado ou concluído hoje aparece (não some de "Cancelados")', async () => {
+  const ontem = new Date(Date.now() - 864e5).toISOString();
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora, finalizado_em) VALUES ('ontem1', 9941, 'MN-9941', 'cancelado', 'retirada', '', 'Luiz', 0, 30, 30, 'Pix', ?, '2000-01-01', 12, ?)", [ontem, new Date().toISOString()]);
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora, finalizado_em) VALUES ('ontem2', 9942, 'MN-9942', 'cancelado', 'retirada', '', 'Velho', 0, 30, 30, 'Pix', ?, '2000-01-01', 12, ?)", [ontem, '2000-01-01T15:00:00.000Z']);
+  const codigos = (await json('/api/admin/pedidos')).body.pedidos.map((p) => p.codigo);
+  assert.ok(codigos.includes('MN-9941'), 'cancelado hoje aparece');
+  assert.ok(!codigos.includes('MN-9942'), 'fechado em outro dia não');
+  await db.run("DELETE FROM pedidos WHERE id IN ('ontem1', 'ontem2')");
+});
