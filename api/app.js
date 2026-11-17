@@ -249,7 +249,9 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (q.de) { where.push('dia >= ?'); vals.push(texto(q.de, 10)); }
     if (q.ate) { where.push('dia <= ?'); vals.push(texto(q.ate, 10)); }
     if (q.q) { const s = `%${texto(q.q, 40).toLowerCase()}%`; where.push('(LOWER(nome) LIKE ? OR cliente_tel LIKE ? OR LOWER(codigo) LIKE ?)'); vals.push(s, s, s); }
-    if (!q.de && !q.ate && !q.q && !q.status) { where.push(`(dia = ? OR status IN (${ABERTOS.map(() => '?').join(',')}))`); vals.push(hoje, ...ABERTOS); }
+    // quadro do dia: feitos hoje, em andamento e os FECHADOS hoje (17/11: o MN-0007, feito ontem e cancelado hoje,
+    // sumia de "Cancelados"). Brasil sem horário de verão: meia-noite de São Paulo é 03:00 UTC.
+    if (!q.de && !q.ate && !q.q && !q.status) { where.push(`(dia = ? OR status IN (${ABERTOS.map(() => '?').join(',')}) OR finalizado_em >= ?)`); vals.push(hoje, ...ABERTOS, new Date(hoje + 'T00:00:00-03:00').toISOString()); }
     const lista = await db(c).all(`SELECT * FROM pedidos ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY criado_em DESC LIMIT 300`, vals);
     const itens = await itensDe(db(c), lista.map((p) => p.id));
     const cfg = await lerConfig(db(c));
