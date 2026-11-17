@@ -278,6 +278,12 @@ CREATE TABLE IF NOT EXISTS ia_versoes (
   criado_em TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ia_versoes_criado ON ia_versoes (criado_em);
+-- cache das consultas de CEP e de mapa da entrega por distância (api/entrega.js)
+CREATE TABLE IF NOT EXISTS geo_cache (
+  chave TEXT PRIMARY KEY,
+  dados TEXT NOT NULL,
+  criado_em TEXT NOT NULL
+);
 `;
 
 // Colunas e tabelas acrescentadas depois do primeiro deploy (03/11/2026). Cada uma roda uma vez;
@@ -301,6 +307,11 @@ export const MIGRACOES = [
   // IA: quando o link do cardápio saiu na conversa e quando o follow-up saiu (16/11/2026)
   ['014_ia_conversas_link_em', 'ALTER TABLE ia_conversas ADD COLUMN link_em TEXT'],
   ['015_ia_conversas_followup_em', 'ALTER TABLE ia_conversas ADD COLUMN followup_em TEXT'],
+  // entrega por distância (16/11/2026): CEP e km do pedido; "meu bairro não está aqui" = taxa a confirmar ao aceitar
+  ['016_pedidos_cep', 'ALTER TABLE pedidos ADD COLUMN cep TEXT'],
+  ['017_pedidos_distancia', 'ALTER TABLE pedidos ADD COLUMN distancia_km REAL'],
+  ['018_pedidos_taxa_pendente', 'ALTER TABLE pedidos ADD COLUMN taxa_pendente INTEGER NOT NULL DEFAULT 0'],
+  ['019_clientes_cep', 'ALTER TABLE clientes ADD COLUMN cep TEXT'],
 ];
 
 export async function instalar(db) {

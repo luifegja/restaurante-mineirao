@@ -2,6 +2,7 @@
 // O que não pode acontecer NÃO depende deste texto: guardas.js barra preço, link e formato em código.
 import { brl, diaHora, telBonito, STATUS_NOME } from '../util.js';
 import { horariosTexto, situacao } from '../config.js';
+import { faixasTexto } from '../entrega.js';
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const ORIGENS = { ig: 'Instagram', ifood: 'iFood (QR na sacola)', gmn: 'Google', google: 'anúncio do Google', qr: 'QR code', site: 'site', tiktok: 'TikTok', zap: 'WhatsApp', indicacao: 'indicação', direto: 'direto' };
@@ -82,7 +83,9 @@ ${String(ia.tom || '').trim()}
     `Formas de atendimento: ${modos || 'consulte a equipe'}.`,
     `Pagamento: ${(L.pagamentos || []).join(', ')}.`,
     `Tempo médio: entrega cerca de ${L.tempo_entrega} min; retirada cerca de ${L.tempo_retirada} min (pode variar no horário de pico).`,
-    `Bairros com entrega: ${listaBairros}.`];
+    cfg.entrega?.por_distancia
+      ? `Entrega${(cfg.entrega.cidades || []).length ? ' em ' + cfg.entrega.cidades.join(', ') : ''}: a taxa depende da distância e é calculada pelo CEP no cardápio${perm.precos ? ` (${faixasTexto(cfg.entrega, brl)})` : ''}. Quem não sabe o CEP escolhe o bairro na lista (${listaBairros}) ou "meu bairro não está aqui", e a equipe confirma a taxa.`
+      : `Bairros com entrega: ${listaBairros}.`];
   if (perm.precos && Number(L.pedido_minimo) > 0) loja.push(`Pedido mínimo para entrega: ${brl(L.pedido_minimo)}.`);
   if (L.aviso) loja.push(`Aviso do dia: ${L.aviso}.`);
   if (cfg.prato_do_dia?.[semana]) loja.push(`Prato do dia de hoje: ${cfg.prato_do_dia[semana]}.`);

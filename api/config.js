@@ -2,6 +2,16 @@
 import { diaHora } from './util.js';
 
 export const PADRAO = {
+  // Entrega por distância (api/entrega.js; decisão de 16/11/2026 com a dona Arlete: até 5 km R$ 10, acima R$ 15)
+  entrega: {
+    por_distancia: true,              // o cardápio pede o CEP e a taxa sai da distância; a lista de bairros fica para quem não sabe o CEP
+    faixas: [{ ate_km: 5, taxa: 10 }], // "até X km → R$ Y", em ordem
+    taxa_acima: 15,                   // depois da última faixa
+    raio_max_km: 0,                   // 0 = sem limite; acima disso o pedido não entra
+    cidades: ['Guarujá'],             // CEP de outra cidade não entra (vazio = qualquer uma)
+    origem: { lat: -23.9818, lng: -46.2322 }, // o restaurante (Rua Bolívia, 833): conferir no mapa e ajustar no painel
+    fator_rua: 1.3,                   // linha reta × fator ≈ caminho pelas ruas
+  },
   loja: {
     nome: 'Mineirão Restaurante',
     telefone: '5513981919888',
@@ -102,6 +112,16 @@ export function validarConfig(parcial) {
     for (const k of ['tempo_entrega', 'tempo_retirada', 'pedido_minimo']) if (L[k] != null && !(Number.isFinite(Number(L[k])) && Number(L[k]) >= 0)) erros.push(`loja.${k} inválido`);
     if (L.pagamentos && (!Array.isArray(L.pagamentos) || !L.pagamentos.length)) erros.push('escolha ao menos uma forma de pagamento');
     if (L.modos && (!Array.isArray(L.modos) || !L.modos.some((m) => ['entrega', 'retirada'].includes(m)))) erros.push('escolha entrega ou retirada');
+  }
+  if (parcial.entrega) {
+    const E = parcial.entrega;
+    const num = (v, a, b) => v == null || (Number.isFinite(Number(v)) && Number(v) >= a && Number(v) <= b);
+    if (E.faixas != null && (!Array.isArray(E.faixas) || E.faixas.length > 5 || !E.faixas.every((f) => f && num(f.ate_km, 0.1, 100) && num(f.taxa, 0, 300) && f.ate_km != null && f.taxa != null))) erros.push('faixas de entrega: até 5, cada uma com km (0,1 a 100) e taxa (0 a 300)');
+    if (!num(E.taxa_acima, 0, 300)) erros.push('taxa acima da última faixa: 0 a 300');
+    if (!num(E.raio_max_km, 0, 200)) erros.push('raio máximo: 0 a 200 km');
+    if (!num(E.fator_rua, 1, 2)) erros.push('fator das ruas: entre 1 e 2');
+    if (E.origem != null && !(E.origem && num(E.origem.lat, -34, 6) && num(E.origem.lng, -74, -28) && E.origem.lat != null && E.origem.lng != null)) erros.push('localização do restaurante inválida (latitude e longitude do Brasil)');
+    if (E.cidades != null && (!Array.isArray(E.cidades) || E.cidades.length > 10 || !E.cidades.every((c) => typeof c === 'string' && c.length <= 60))) erros.push('cidades atendidas: até 10');
   }
   if (parcial.clube && parcial.clube.meta != null && !(Number(parcial.clube.meta) >= 2 && Number(parcial.clube.meta) <= 50)) erros.push('meta do clube entre 2 e 50');
   if (parcial.ia) erros.push(...validarIa(parcial.ia));

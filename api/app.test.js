@@ -8,6 +8,7 @@ import { situacao, PADRAO, lerConfig } from './config.js';
 import { csv, dinheiro, normalizarTel } from './util.js';
 import { ipDe } from './limites.js';
 import { cupomTexto } from './notificar.js';
+import { distanciaKm, taxaPorDistancia, faixasTexto } from './entrega.js';
 
 const ENV = { ADMIN_KEY: 'chave', API_TOKEN: 'tok' };
 // TESTE_PG=1 roda tudo em Postgres embutido (PGlite) pelo adaptador pg(), o mesmo da VPS
@@ -467,4 +468,104 @@ teste('tela WhatsApp: conectar o número não liga o envio automático, e com a 
     assert.equal(e.status, 502);
     assert.ok(!e.body.erro.includes('dados'));
   } finally { globalThis.fetch = original; }
+});
+
+/* ---------- entrega por distância (api/entrega.js; decisão de 16/11/2026: até 5 km R$ 10, acima R$ 15) ---------- */
+
+teste('entrega: distância, faixas, raio máximo e o texto das faixas', () => {
+  const E = { faixas: [{ ate_km: 5, taxa: 10 }], taxa_acima: 15, raio_max_km: 0 };
+  assert.equal(taxaPorDistancia(E, 4.9).taxa, 10); assert.equal(taxaPorDistancia(E, 5).taxa, 10); assert.equal(taxaPorDistancia(E, 5.1).taxa, 15);
+  assert.equal(taxaPorDistancia({ ...E, raio_max_km: 8 }, 9).fora, true);
+  const km = distanciaKm({ lat: -23.9818, lng: -46.2322 }, { lat: -23.99, lng: -46.24 });
+  assert.ok(km > 1 && km < 2.5, String(km));
+  assert.equal(faixasTexto(E, (v) => 'R$ ' + v), 'até 5 km R$ 10 · acima de 5 km R$ 15');
+  assert.equal(PADRAO.entrega.por_distancia, true); assert.deepEqual(PADRAO.entrega.faixas, [{ ate_km: 5, taxa: 10 }]); assert.equal(PADRAO.entrega.taxa_acima, 15);
+});
+
+teste('entrega pelo CEP: taxa pelo servidor, cache, outra cidade, pedido mínimo só na entrega, bairro a confirmar no aceite', async () => {
+  process.env.NOMINATIM_ESPERA_MS = '0';
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  const CEPS = {
+    11441080: { logradouro: 'Rua Bolívia', bairro: 'Enseada', localidade: 'Guarujá', uf: 'SP', ponto: [-23.99, -46.24] },
+    11440001: { logradouro: 'Rua Longe', bairro: 'Perequê', localidade: 'Guarujá', uf: 'SP', ponto: [-24.03, -46.28] },
+    11010000: { logradouro: 'Rua XV', bairro: 'Centro', localidade: 'Santos', uf: 'SP', ponto: [-23.93, -46.33] },
+  };
+  const original = globalThis.fetch;
+  let externas = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    const resp = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+    const m = u.match(/viacep\.com\.br\/ws\/(\d{8})\/json/);
+    if (m) { externas++; return resp(CEPS[m[1]] || { erro: true }); }
+    if (u.includes('nominatim.openstreetmap.org')) {
+      externas++;
+      const c = Object.values(CEPS).find((x) => x.logradouro === new URL(u).searchParams.get('street'));
+      return resp(c ? [{ lat: String(c.ponto[0]), lon: String(c.ponto[1]) }] : []);
+    }
+    return resp({}, 599);
+  };
+  const lojaAntes = await db.get("SELECT valor FROM config WHERE chave = 'loja'");
+  const gravarLoja = async (extra) => {
+    await db.run("DELETE FROM config WHERE chave = 'loja'");
+    await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [JSON.stringify({ ...(lojaAntes ? JSON.parse(lojaAntes.valor) : {}), ...extra })]);
+  };
+  try {
+    let r = await json('/api/entrega/cep/11441-080');
+    assert.equal(r.body.ok, true, JSON.stringify(r.body)); assert.equal(r.body.bairro, 'Enseada'); assert.equal(r.body.taxa, 10); assert.equal(r.body.nivel, 'rua');
+    const antes = externas;
+    r = await json('/api/entrega/cep/11441080');
+    assert.equal(r.body.taxa, 10); assert.equal(externas, antes, 'a segunda consulta do mesmo CEP sai do cache');
+    r = await json('/api/entrega/cep/11440001');
+    assert.equal(r.body.taxa, 15); assert.ok(r.body.km > 5, String(r.body.km));
+    r = await json('/api/entrega/cep/11010000');
+    assert.equal(r.body.fora_da_area, true); assert.match(r.body.motivo_fora, /Guarujá/);
+    r = await json('/api/entrega/cep/99999999');
+    assert.equal(r.body.ok, false); assert.match(r.body.erro, /Não achei esse CEP/);
+    const card = await json('/api/cardapio');
+    assert.equal(card.body.entrega.por_distancia, true); assert.match(card.body.entrega.faixas, /até 5 km R\$ 10,00 · acima de 5 km R\$ 15,00/);
+
+    // pedido pelo CEP: a taxa vem do servidor (a do navegador é ignorada)
+    const mm = await produto('Marmita M');
+    const base = { nome: 'Cep Teste', telefone: '13 99999-0101', modo: 'entrega', cep: '11440-001', endereco: 'Rua Longe, 50', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }] };
+    r = await post('/api/pedidos', { ...base, taxa: 0 });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    let p = await db.get('SELECT * FROM pedidos WHERE codigo = ?', [r.body.codigo]);
+    assert.equal(Number(p.taxa), 15); assert.equal(p.cep, '11440001'); assert.ok(Number(p.distancia_km) > 5); assert.equal(p.bairro, 'Perequê');
+    assert.equal(Number(p.total), Number(p.subtotal) + 15);
+    assert.equal((await db.get('SELECT cep FROM clientes WHERE telefone = ?', ['5513999990101'])).cep, '11440001', 'o CEP fica no cadastro');
+    // CEP de outra cidade não entra
+    r = await post('/api/pedidos', { ...base, cep: '11010-000', telefone: '13 99999-0102' });
+    assert.equal(r.status, 400); assert.equal(r.body.campo, 'cep');
+
+    // pedido mínimo vale na entrega, não na retirada
+    await gravarLoja({ pedido_minimo: 100 });
+    r = await post('/api/pedidos', { ...base, telefone: '13 99999-0104' });
+    assert.equal(r.status, 400); assert.match(r.body.erro, /Pedido mínimo/);
+    r = await post('/api/pedidos', { nome: 'Retira', telefone: '13 99999-0105', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await gravarLoja({});
+
+    // "meu bairro não está aqui": entra com a taxa a confirmar; a equipe define a taxa ao aceitar
+    r = await post('/api/pedidos', { ...base, cep: '', bairro_id: 'outro', bairro_outro: 'Jardim Primavera', telefone: '13 99999-0103' });
+    assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.taxa_pendente, 1);
+    p = await db.get('SELECT * FROM pedidos WHERE codigo = ?', [r.body.codigo]);
+    assert.equal(Number(p.taxa_pendente), 1); assert.equal(Number(p.taxa), 0); assert.equal(Number(p.total), Number(p.subtotal)); assert.equal(p.bairro, 'Jardim Primavera');
+    let a = await patch('/api/admin/pedidos/' + p.id, { status: 'preparando', previsao_min: 40 });
+    assert.equal(a.status, 400); assert.equal(a.body.campo, 'taxa');
+    a = await patch('/api/admin/pedidos/' + p.id, { status: 'preparando', previsao_min: 40, taxa: '12,00' });
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    p = await db.get('SELECT * FROM pedidos WHERE id = ?', [p.id]);
+    assert.equal(Number(p.taxa), 12); assert.equal(Number(p.total), Number(p.subtotal) + 12); assert.equal(Number(p.taxa_pendente), 0); assert.equal(p.status, 'preparando');
+
+    // configuração: faixa inválida é recusada; faixas novas valem na hora
+    assert.equal((await put('/api/admin/config', { entrega: { faixas: [{ ate_km: -1, taxa: 10 }] } })).status, 400);
+    assert.equal((await put('/api/admin/config', { entrega: { faixas: [{ ate_km: 1, taxa: 7 }], taxa_acima: 20 } })).status, 200);
+    r = await json('/api/entrega/cep/11441080');
+    assert.equal(r.body.taxa, 20, 'o mesmo CEP (1,6 km) agora passa da faixa de 1 km');
+    assert.equal((await put('/api/admin/config', { entrega: { faixas: [{ ate_km: 5, taxa: 10 }], taxa_acima: 15 } })).status, 200);
+  } finally {
+    globalThis.fetch = original;
+    await db.run("DELETE FROM config WHERE chave = 'loja'");
+    if (lojaAntes) await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [lojaAntes.valor]);
+  }
 });

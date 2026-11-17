@@ -2,6 +2,7 @@
 // e gravação atômica. Independente de host.
 import { ErroPedido, agora, arred, diaHora, dinheiro, normalizarTel, texto, tokenAleatorio, uid, ABERTOS } from './util.js';
 import { situacao } from './config.js';
+import { cotarEntrega, normalizarCep } from './entrega.js';
 
 export { ErroPedido };
 
@@ -125,13 +126,27 @@ export async function criarPedido(db, cfg, body, opts = {}) {
   const cat = await carregarCatalogo(db);
   const itens = calcularItens(cat, body.itens);
   const subtotal = arred(itens.reduce((s, i) => s + i.total, 0));
-  if (subtotal < (cfg.loja.pedido_minimo || 0) && !opts.ignorarHorario) throw new ErroPedido(`Pedido mínimo de R$ ${Number(cfg.loja.pedido_minimo).toFixed(2).replace('.', ',')}.`, 'itens');
+  if (modo === 'entrega' && subtotal < (cfg.loja.pedido_minimo || 0) && !opts.ignorarHorario) throw new ErroPedido(`Pedido mínimo de R$ ${Number(cfg.loja.pedido_minimo).toFixed(2).replace('.', ',')}.`, 'itens');
 
-  let taxa = 0, bairro = null, endereco = null, mesa = null, complemento = null, referencia = null;
+  let taxa = 0, bairro = null, endereco = null, mesa = null, complemento = null, referencia = null, cep = null, distancia = null, taxaPendente = 0;
   if (modo === 'entrega') {
-    const b = body.bairro_id && (await db.get('SELECT * FROM bairros WHERE id = ? AND ativo = 1', [body.bairro_id]));
-    if (!b) throw new ErroPedido('Escolha o bairro da entrega.', 'bairro');
-    taxa = arred(body.taxa != null && opts.ignorarHorario ? dinheiro(body.taxa) ?? b.taxa : b.taxa); bairro = b.nome;
+    const cepInformado = normalizarCep(body.cep);
+    if (cepInformado && cfg.entrega.por_distancia && !body.bairro_id) {
+      // taxa pela distância (api/entrega.js): o servidor refaz a conta, nunca confia na taxa que veio do navegador
+      const q = await cotarEntrega(db, cfg, cepInformado);
+      if (!q.ok) throw new ErroPedido(q.erro, 'cep');
+      if (q.fora_da_area) throw new ErroPedido(q.motivo_fora || 'Esse endereço fica fora da nossa área de entrega.', 'cep');
+      taxa = q.taxa; bairro = q.bairro || null; cep = cepInformado; distancia = q.km;
+    } else if (body.bairro_id === 'outro') {
+      // "meu bairro não está aqui": o pedido entra com a taxa a confirmar, e a equipe define a taxa ao aceitar
+      bairro = texto(body.bairro_outro, 60);
+      if (bairro.length < 2) throw new ErroPedido('Qual é o seu bairro?', 'bairro_outro');
+      taxaPendente = 1; cep = cepInformado;
+    } else {
+      const b = body.bairro_id && (await db.get('SELECT * FROM bairros WHERE id = ? AND ativo = 1', [body.bairro_id]));
+      if (!b) throw new ErroPedido('Escolha o bairro da entrega.', 'bairro');
+      taxa = arred(body.taxa != null && opts.ignorarHorario ? dinheiro(body.taxa) ?? b.taxa : b.taxa); bairro = b.nome; cep = cepInformado;
+    }
     endereco = texto(body.endereco, 200);
     if (endereco.length < 5) throw new ErroPedido('Coloca o endereço com número.', 'endereco');
     complemento = texto(body.complemento, 80) || null;
@@ -178,21 +193,22 @@ export async function criarPedido(db, cfg, body, opts = {}) {
       endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco_para: troco, obs: texto(body.obs, 300) || null,
       cupom: cupom?.codigo || null, brinde, carimbo_delta: delta, origem: limpar(body.origem), origem_primeira: limpar(body.origem_primeira) || limpar(body.origem),
       criado_em: criado, dia, hora, aceito_em: status === 'preparando' ? criado : null, previsao_min: opts.previsaoMin || null, usuario_id: opts.usuarioId || null, whatsapp_status: 'pendente',
+      cep, distancia_km: distancia, taxa_pendente: taxaPendente,
     };
     const ops = [
-      [`INSERT INTO pedidos (id, numero, codigo, token, idem, status, modo, mesa, cliente_tel, nome, endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco_para, obs, cupom, brinde, carimbo_delta, origem, origem_primeira, criado_em, dia, hora, aceito_em, previsao_min, usuario_id, whatsapp_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [pedido.id, numero, pedido.codigo, pedido.token, idem, status, modo, mesa, pedido.cliente_tel, nome, endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco, pedido.obs, pedido.cupom, brinde, delta, pedido.origem, pedido.origem_primeira, criado, dia, hora, pedido.aceito_em, pedido.previsao_min, pedido.usuario_id, 'pendente']],
+      [`INSERT INTO pedidos (id, numero, codigo, token, idem, status, modo, mesa, cliente_tel, nome, endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco_para, obs, cupom, brinde, carimbo_delta, origem, origem_primeira, criado_em, dia, hora, aceito_em, previsao_min, usuario_id, whatsapp_status, cep, distancia_km, taxa_pendente)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [pedido.id, numero, pedido.codigo, pedido.token, idem, status, modo, mesa, pedido.cliente_tel, nome, endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco, pedido.obs, pedido.cupom, brinde, delta, pedido.origem, pedido.origem_primeira, criado, dia, hora, pedido.aceito_em, pedido.previsao_min, pedido.usuario_id, 'pendente', cep, distancia, taxaPendente]],
       ...itens.map((i) => ['INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, variacao, opcoes, qtd, preco_unit, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [uid(), pedido.id, i.produto_id, i.nome, i.variacao, JSON.stringify(i.opcoes), i.qtd, i.preco_unit, i.total]]),
       ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), pedido.id, 'criado', JSON.stringify({ origem: pedido.origem, por: opts.usuarioNome || null }), criado]],
     ];
     if (tel && cliente) {
-      ops.push(['UPDATE clientes SET nome = ?, bairro = COALESCE(?, bairro), endereco = COALESCE(?, endereco), complemento = COALESCE(?, complemento), referencia = COALESCE(?, referencia), pedidos = pedidos + 1, total_gasto = total_gasto + ?, carimbos = ?, resgates = ?, ultimo_pedido_em = ? WHERE telefone = ?',
-        [nome, bairro, endereco, complemento, referencia, total, carimbos, resgates, criado, tel]]);
+      ops.push(['UPDATE clientes SET nome = ?, bairro = COALESCE(?, bairro), endereco = COALESCE(?, endereco), complemento = COALESCE(?, complemento), referencia = COALESCE(?, referencia), cep = COALESCE(?, cep), pedidos = pedidos + 1, total_gasto = total_gasto + ?, carimbos = ?, resgates = ?, ultimo_pedido_em = ? WHERE telefone = ?',
+        [nome, bairro, endereco, complemento, referencia, cep, total, carimbos, resgates, criado, tel]]);
     } else if (tel) {
-      ops.push(['INSERT INTO clientes (telefone, nome, bairro, endereco, complemento, referencia, pedidos, total_gasto, carimbos, resgates, primeiro_pedido_em, ultimo_pedido_em, origem_primeira) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)',
-        [tel, nome, bairro, endereco, complemento, referencia, total, carimbos, resgates, criado, criado, pedido.origem_primeira]]);
+      ops.push(['INSERT INTO clientes (telefone, nome, bairro, endereco, complemento, referencia, cep, pedidos, total_gasto, carimbos, resgates, primeiro_pedido_em, ultimo_pedido_em, origem_primeira) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)',
+        [tel, nome, bairro, endereco, complemento, referencia, cep, total, carimbos, resgates, criado, criado, pedido.origem_primeira]]);
     }
     await db.batch(ops);
     return { pedido, itens: itens.map((i) => ({ ...i, opcoes: JSON.stringify(i.opcoes) })), carimbos: tel ? carimbos : null, repetido: false };
