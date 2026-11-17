@@ -13,6 +13,7 @@ import { fechamento, relatorio } from './relatorios.js';
 import { ipDe, limitar } from './limites.js';
 import { rotasWhatsapp } from './whatsapp.js';
 import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
+import { avisoCancelado, avisoPedidoNovo, despachar, rotasAvisos } from './avisos.js';
 import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 import { lerTokenCliente } from './cliente-link.js';
 import { cotarEntrega, faixasTexto, normalizarCep } from './entrega.js';
@@ -152,6 +153,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (!repetido) {
       if (automatico && pedido.cliente_tel) rodarDepois(c, () => notificar(c.env, db(c), cfg, pedido, itens, 'recebido', { base: baseUrl(c) }));
       else await db(c).run("UPDATE pedidos SET whatsapp_status = ? WHERE id = ?", [pedido.cliente_tel ? 'indisponivel' : 'pulado', pedido.id]);
+      if (await avisoPedidoNovo(db(c), pedido, itens)) rodarDepois(c, () => despachar(db(c), c.env));
     }
     return c.json({ codigo: pedido.codigo, numero: pedido.numero, total: pedido.total, brinde: pedido.brinde, repetido, taxa_pendente: pedido.taxa_pendente ? 1 : 0,
       tempo: pedido.previsao_min || (pedido.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada),
@@ -215,6 +217,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (novo === 'cancelado') ops.push(...ajustesCancelamento(p, -1));
     await db(c).batch(ops);
     const depois = { ...p, status: novo, cancelado_motivo: motivo || p.cancelado_motivo };
+    if (novo === 'cancelado' && (await avisoCancelado(db(c), p, { por: usuario.nome, motivo }))) rodarDepois(c, () => despachar(db(c), c.env));
     if (['preparando', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].includes(novo) && p.cliente_tel) {
       const cfg = await lerConfig(db(c));
       const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
@@ -635,6 +638,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
   dono.put('/config', async (c) => {
     const b = await corpo(c);
     delete b.ia; // a IA só muda pela tela dela (PUT /api/admin/ia/config: versão + auditoria)
+    delete b.avisos; // os avisos da equipe também (PUT /api/admin/avisos, com validação do grupo)
     const erros = validarConfig(b);
     if (erros.length) throw new ErroPedido(erros.join('; '), 'config');
     const cfg = await gravarConfig(db(c), b);
@@ -766,6 +770,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
 
   // conexão do número do restaurante na Evolution (tela WhatsApp): api/whatsapp.js
   dono.route('/whatsapp', rotasWhatsapp());
+  dono.route('/avisos', rotasAvisos({ auditar }));
 
   dono.get('/integracoes', async (c) => {
     let host = null; try { host = c.env?.EVOLUTION_URL ? new URL(c.env.EVOLUTION_URL).host : null; } catch {}

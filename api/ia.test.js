@@ -832,3 +832,69 @@ test('responder pelo painel: sai pela Evolution com o nome de quem escreveu, pau
   // pausa curta é aceita nos Ajustes
   assert.equal((await adm('/ia/config', 'PUT', { ia: { pausa_equipe_h: 0.25 } })).status, 200);
 });
+
+test('avisos da equipe: só grupo, criado pelo número; chamada, alteração e pedido parado viram aviso; repetição, teto e velho seguram', async () => {
+  const { despachar, verificarParados, enfileirar } = await import('./avisos.js');
+  const ENVD = { ...ENV, DOMINIO: 'restaurantemineirao.com.br' };
+  await db.run('DELETE FROM avisos');
+  simular();
+  const base = globalThis.fetch;
+  let grupoCriado = null;
+  globalThis.fetch = (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('/group/fetchAllGroups/')) { chamadas.push({ url: u }); return Promise.resolve(new Response(JSON.stringify([{ id: '120363001@g.us', subject: 'Cozinha', size: 4 }, { id: '5513@s.whatsapp.net' }]), { status: 200 })); }
+    if (u.includes('/group/create/')) { grupoCriado = JSON.parse(init.body); return Promise.resolve(new Response(JSON.stringify({ id: '120363999@g.us', subject: grupoCriado.subject }), { status: 201 })); }
+    return base(url, init);
+  };
+  // desligado e sem grupo: nada entra na fila; não liga sem grupo
+  assert.equal(await enfileirar(db, 'atendente', 'x:1', 'oi'), false);
+  assert.equal((await adm('/avisos', 'PUT', { ativo: true })).status, 400);
+  assert.equal((await adm('/avisos', 'PUT', { grupo_jid: '5513999990000@s.whatsapp.net' })).status, 400, 'pessoa não é grupo');
+  // escolher um grupo existente (só @g.us aparece) ou criar um com a equipe
+  const gs = await json('/api/admin/avisos/grupos', {}, ENVD);
+  assert.deepEqual(gs.body.map((g) => g.jid), ['120363001@g.us']);
+  const cg = await json('/api/admin/avisos/grupo', { method: 'POST', body: JSON.stringify({ nome: 'Avisos Mineirão', telefones: '(13) 99111-2222\n13 98888-7777\nlixo' }) }, ENVD);
+  assert.equal(cg.status, 200, JSON.stringify(cg.body)); assert.equal(cg.body.grupo_jid, '120363999@g.us');
+  assert.deepEqual(grupoCriado.participants, ['5513991112222', '5513988887777']);
+  assert.equal((await adm('/avisos', 'PUT', { ativo: true, tipos: { novo_pedido: false } })).status, 200);
+
+  // a IA chama a equipe: um aviso, com o link do painel; a mesma conversa de novo em 30 min não repete
+  await ligarIa();
+  const tel = '5513991239999';
+  await entrada(upsert(tel, 'quero falar com o gerente', { nome: 'Carla' }));
+  const conv = await conversaDe(tel);
+  const turno = async (ex, saida) => { await v1('/ia/travar', { conversa_id: conv.id, execucao: ex }); await envelhecer(conv.id, 20); await v1('/ia/lote', { conversa_id: conv.id, execucao: ex }); await v1('/ia/turno', { conversa_id: conv.id, execucao: ex, saida }, ENVD); await v1('/ia/concluir', { conversa_id: conv.id, execucao: ex }); };
+  await turno('v1', '{"acao":"chamar_humano","mensagens":["Já chamo!"],"motivo":"pediu_pessoa","resumo":"Carla quer falar com o gerente"}');
+  await new Promise((ok) => setTimeout(ok, 30));
+  let grupo = chamadas.filter((x) => x.url.includes('/message/sendText/') && x.corpo?.number === '120363999@g.us');
+  assert.equal(grupo.length, 1, JSON.stringify(chamadas.map((x) => x.url)));
+  assert.match(grupo[0].corpo.text, /Cliente pede atendente/); assert.match(grupo[0].corpo.text, /Carla/); assert.match(grupo[0].corpo.text, /https:\/\/painel\.restaurantemineirao\.com\.br\/#\/conversas\/humano/);
+  await db.run("UPDATE ia_conversas SET estado = 'ativa' WHERE id = ?", [conv.id]);
+  await entrada(upsert(tel, 'oi de novo'));
+  await turno('v2', '{"acao":"chamar_humano","mensagens":["Já chamo!"],"motivo":"pediu_pessoa","resumo":"de novo"}');
+  assert.equal(Number((await db.get("SELECT COUNT(*) AS n FROM avisos WHERE tipo = 'atendente'")).n), 1, 'repetição em 30 min vira um aviso só');
+
+  // pedido novo parado além do tempo: um aviso por pedido, mesmo com o vigia rodando de novo
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('par1', 9931, 'MN-9931', 'novo', 'retirada', '5513000000031', 'Zé', 0, 30, 30, 'Pix', ?, '2026-11-17', 12)", [new Date(Date.now() - 15 * 60e3).toISOString()]);
+  assert.equal(await verificarParados(db), 1); assert.equal(await verificarParados(db), 0);
+  const v = await v1('/ia/vigia', {}, ENVD);
+  assert.equal(v.body.avisos, 1);
+  assert.match(chamadas.filter((x) => x.corpo?.number === '120363999@g.us').at(-1).corpo.text, /sem aceitar há 15 min.*MN-9931/s);
+
+  // teto por hora: acima dele espera; velho (3 h) é descartado sem sair
+  await adm('/avisos', 'PUT', { teto_hora: 2 });
+  await enfileirar(db, 'atendente', 'teto:1', 'um'); await enfileirar(db, 'atendente', 'teto:2', 'dois');
+  assert.equal((await despachar(db, ENVD)).teto, true);
+  await db.run("INSERT INTO avisos (id, tipo, chave, texto, estado, tentativas, criado_em) VALUES ('velho', 'atendente', 'velho:1', 'antigo', 'pendente', 0, ?)", [new Date(Date.now() - 4 * 3600e3).toISOString()]);
+  await despachar(db, ENVD);
+  assert.equal((await db.get("SELECT estado FROM avisos WHERE id = 'velho'")).estado, 'descartado');
+  // pedido novo não avisa com o tipo desligado; teste sai na hora
+  assert.equal(await enfileirar(db, 'novo_pedido', 'novo:x', 'x'), false);
+  assert.equal((await json('/api/admin/avisos/teste', { method: 'POST', body: '{}' }, ENVD)).status, 200);
+  // a tela mostra os últimos; a equipe não mexe
+  assert.ok((await adm('/avisos')).body.ultimos.length >= 2);
+  // a configuração geral não liga avisos por fora da tela
+  await json('/api/admin/config', { method: 'PUT', body: JSON.stringify({ avisos: { grupo_jid: 'x' } }) });
+  assert.equal((await lerConfig(db)).avisos.grupo_jid, '120363999@g.us');
+  await db.run("DELETE FROM config WHERE chave = 'avisos'"); await db.run("DELETE FROM pedidos WHERE id = 'par1'");
+});

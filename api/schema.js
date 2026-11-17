@@ -319,6 +319,10 @@ export const MIGRACOES = [
   ['022_pedido_itens_adicionado_em', 'ALTER TABLE pedido_itens ADD COLUMN adicionado_em TEXT'],
   // resposta pelo painel (17/11/2026): quem da equipe escreveu
   ['023_ia_mensagens_por', 'ALTER TABLE ia_mensagens ADD COLUMN por TEXT'],
+  // fila dos avisos da equipe no grupo do WhatsApp (api/avisos.js); chave = mesmo assunto na mesma janela
+  ['024_avisos', 'CREATE TABLE IF NOT EXISTS avisos (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, chave TEXT, texto TEXT NOT NULL, estado TEXT NOT NULL, tentativas INTEGER NOT NULL DEFAULT 0, erro TEXT, criado_em TEXT NOT NULL, enviado_em TEXT)'],
+  ['025_avisos_chave', 'CREATE UNIQUE INDEX IF NOT EXISTS avisos_chave ON avisos (chave)'],
+  ['026_avisos_estado', 'CREATE INDEX IF NOT EXISTS avisos_estado ON avisos (estado, criado_em)'],
 ];
 
 export async function instalar(db) {

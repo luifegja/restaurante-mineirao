@@ -180,7 +180,7 @@ function pausarLoja() {
 
 /* ---------- navegação ---------- */
 const ROTAS = [['pedidos', '🧾', 'Pedidos'], ['produtos', '🍲', 'Cardápio'], ['novo', '➕', 'Novo pedido'], ['relatorios', '📈', 'Relatórios', 1], ['mais', '☰', 'Mais']];
-const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['conversas', '💬', 'Conversas do WhatsApp', 'quem a IA atendeu e quem pede atendente'], ['ia', '🤖', 'Atendente de IA', 'ligar, ajustar, testar, gasto', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
+const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['conversas', '💬', 'Conversas do WhatsApp', 'quem a IA atendeu e quem pede atendente'], ['ia', '🤖', 'Atendente de IA', 'ligar, ajustar, testar, gasto', 1], ['avisos', '📣', 'Avisos no WhatsApp', 'grupo da equipe: quem pede atendente, pedido parado', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
 function montarNav() {
   // "Conversas" vai para o menu de baixo quando a IA está ligada (antes disso fica em Mais)
   const rotas = S.ia?.ligada ? [...ROTAS.slice(0, -1), ['conversas', '💬', 'Conversas'], ROTAS.at(-1)] : ROTAS;
@@ -842,6 +842,42 @@ VIEWS.whatsapp = { dono: 1, fn: async (_, tok) => {
   }
   let r; try { r = await api('/admin/whatsapp'); } catch (e) { r = { configurado: true, estado: 'erro', erro: e.message }; }
   desenhar(r);
+} };
+
+/* ---------- Avisos da equipe no WhatsApp (só a dona; api/avisos.js) ---------- */
+VIEWS.avisos = { dono: 1, fn: async (_, tok) => {
+  const r = await api('/admin/avisos'); if (!vivo(tok)) return;
+  const a = r.avisos;
+  const EST = { pendente: '⏳ na fila', enviando: '📤 enviando', enviado: '✅ enviado', falhou: '⚠️ não saiu', descartado: '🗑️ descartado (velho)' };
+  $('#app').innerHTML = `<h2>📣 Avisos da equipe no WhatsApp</h2>
+    <div class="aviso-ia">Os avisos saem pelo <b>número do restaurante</b> para <b>um grupo</b> da equipe, nunca para pessoas uma a uma (mandar para pessoas pelo número de atendimento já fez outro cliente nosso ter o número banido). Repetição em 30 min vira um aviso só e há um teto por hora.</div>
+    ${r.whatsapp ? '' : '<div class="aviso-ia ruim">O WhatsApp do restaurante não está ligado no servidor: os avisos não têm por onde sair.</div>'}
+    <div class="estado-ia ${a.ativo ? 'on' : 'off'}"><b>${a.ativo ? '🟢 Ligados' : '⚪ Desligados'}</b><p>${a.grupo_jid ? `Grupo: <b>${esc(a.grupo_nome || a.grupo_jid)}</b>` : 'Nenhum grupo escolhido ainda.'}</p>
+      <div class="acoes-form">${a.ativo ? '<button class="b" id="av-off">Desligar</button>' : `<button class="b p" id="av-on" ${a.grupo_jid ? '' : 'disabled'}>Ligar os avisos</button>`}${a.grupo_jid ? '<button class="b" id="av-teste">🧪 Mandar um teste</button>' : ''}</div></div>
+    <div class="graf"><h3>Grupo</h3><p class="nota">Crie um grupo novo com a equipe pelo número do restaurante, ou escolha um em que ele já está.</p>
+      <div class="acoes-form"><button class="b" id="av-escolher">Escolher grupo</button><button class="b" id="av-criar">Criar grupo</button></div><div id="av-grupos" class="lista" style="margin-top:8px"></div></div>
+    <form class="graf f" id="av-f"><h3>O que avisar</h3>
+      ${Object.entries(r.tipos).map(([k, n]) => `<label class="chk"><input type="checkbox" name="t.${k}" ${a.tipos[k] !== false ? 'checked' : ''}>${esc(n)}</label>`).join('')}
+      <div class="l2"><label>Pedido parado: avisar depois de (min)<input name="parado_min" inputmode="numeric" value="${a.parado_min}"></label><label>Teto de avisos por hora<input name="teto_hora" inputmode="numeric" value="${a.teto_hora}"></label></div>
+      <button class="b s">Salvar</button></form>
+    <div class="graf"><h3>Últimos avisos</h3><div class="lista">${r.ultimos.map((x) => `<div class="row"><div class="tx"><b>${esc(EST[x.estado] || x.estado)} · ${esc(quando(x.criado_em))}</b><small style="white-space:pre-wrap">${esc(x.texto.replace(/\n*\{painel\}\S*/g, ''))}${x.erro ? ` <span class="ruim">(${esc(x.erro)})</span>` : ''}</small></div></div>`).join('') || '<p class="vazio">Nenhum aviso ainda.</p>'}</div></div>`;
+  const salvar = async (body, msg) => { await api('/admin/avisos', { method: 'PUT', body }); toast(msg); VIEWS.avisos.fn(_, tok); };
+  const on = $('#av-on'); if (on) on.onclick = () => armar(on, 'Confirmar: ligar os avisos no grupo?', () => acao(() => salvar({ ativo: true }, 'Avisos ligados')));
+  const off = $('#av-off'); if (off) off.onclick = () => acao(() => salvar({ ativo: false }, 'Avisos desligados'));
+  const te = $('#av-teste'); if (te) te.onclick = () => acao(async () => { te.disabled = true; await api('/admin/avisos/teste', { method: 'POST', body: {} }); toast('Teste enviado: confira no grupo'); te.disabled = false; });
+  $('#av-escolher').onclick = () => acao(async () => {
+    $('#av-grupos').innerHTML = '<div class="skel"></div>';
+    const gs = await api('/admin/avisos/grupos');
+    $('#av-grupos').innerHTML = gs.map((g) => `<button class="row clk" data-jid="${esc(g.jid)}" data-nome="${esc(g.nome)}"><span class="emo">👥</span><div class="tx"><b>${esc(g.nome)}</b><small>${g.membros ? g.membros + ' pessoas' : ''}</small></div>${g.jid === a.grupo_jid ? '<span class="tag ok">escolhido</span>' : ''}</button>`).join('') || '<p class="vazio">O número não está em nenhum grupo. Use "Criar grupo".</p>';
+    $$('#av-grupos [data-jid]').forEach((b) => b.onclick = () => acao(() => salvar({ grupo_jid: b.dataset.jid, grupo_nome: b.dataset.nome }, 'Grupo escolhido')));
+  }).catch(() => { $('#av-grupos').innerHTML = ''; });
+  $('#av-criar').onclick = () => {
+    modal('Criar grupo de avisos', `<form class="f" id="av-novo"><label>Nome do grupo<input name="nome" value="Avisos Mineirão"></label>
+      <label>Telefones da equipe (um por linha)<textarea name="telefones" rows="5" placeholder="(13) 99999-9999">${esc((r.testes || []).map(tel).join('\n'))}</textarea></label>
+      <p class="nota">O grupo nasce pelo número do restaurante, com essas pessoas. Só gente que tem o número do restaurante salvo.</p></form>`, '<button class="b p g" id="av-criar-ok">Criar grupo</button>');
+    $('#av-criar-ok').onclick = () => acao(async () => { const f = campo($('#av-novo')); await api('/admin/avisos/grupo', { method: 'POST', body: f }); modSujo = false; fecharModal(false, true); toast('Grupo criado'); VIEWS.avisos.fn(_, tok); });
+  };
+  $('#av-f').onsubmit = (e) => { e.preventDefault(); const f = e.target; acao(() => salvar({ tipos: Object.fromEntries(Object.keys(r.tipos).map((k) => [k, f.elements['t.' + k].checked])), parado_min: +f.parado_min.value, teto_hora: +f.teto_hora.value }, 'Salvo')); };
 } };
 
 VIEWS.integracoes = { dono: 1, fn: async (_, tok) => {

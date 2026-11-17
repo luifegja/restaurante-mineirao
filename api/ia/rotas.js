@@ -14,6 +14,7 @@ import {
 } from './nucleo.js';
 import { montarPrompt, permissoes, PEDIDO_ACEITO } from './prompt.js';
 import { tokenCliente } from '../cliente-link.js';
+import { despachar, verificarParados } from '../avisos.js';
 import { validarTurno } from './guardas.js';
 import { gastoHoje, lerMidia, proxyChat } from './modelo.js';
 
@@ -21,6 +22,7 @@ const db = (c) => c.get('db');
 const env = (c) => c.env || {};
 const corpo = async (c) => { const b = await c.req.json().catch(() => null); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; };
 const exec = (b) => texto(b.execucao, 40);
+const depois = (c, fn) => { const p = fn().catch((e) => console.error(e)); try { c.executionCtx.waitUntil(p); } catch {} return p; };
 const segredoCliente = (e) => e.MESA_SECRET || e.ADMIN_KEY || 'dev'; // o mesmo do QR da mesa e de /api/cliente/link
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -154,9 +156,10 @@ export function rotasIaV1() {
     const v = validarTurno(b.saida, { cfg, perm, lote: lote.map((m) => `${m.texto || ''} ${m.texto_ia || ''}`), erro: b.erro || null, linkRecente });
     if (v.acao === 'humano') {
       if (conv.canal === 'whatsapp') {
-        await chamarHumano(db(c), conv, { motivo: v.motivo, resumo: v.resumo });
         // alteração de pedido: o pedido em andamento ganha a faixa na cozinha (nucleo.js pedirAlteracao)
         if (v.motivo === 'alteracao_pedido') v.pedido = await pedirAlteracao(db(c), conv, { codigo: v.pedido, resumo: v.resumo });
+        await chamarHumano(db(c), conv, { motivo: v.motivo, resumo: v.resumo, pedido: v.pedido });
+        depois(c, () => despachar(db(c), env(c))); // aviso no grupo da equipe sai na hora (o vigia repete)
       } else await evento(db(c), 'ia.chamou_humano', { conversa_id: conv.id, dados: { motivo: v.motivo, resumo: v.resumo, pedido: v.pedido || undefined, teste: true } });
     }
     const ferramentas = Array.isArray(b.ferramentas) ? b.ferramentas.slice(0, 10).map((f) => ({ nome: texto(f?.nome, 40), entrada: texto(typeof f?.entrada === 'string' ? f.entrada : JSON.stringify(f?.entrada ?? ''), 200) })) : [];
@@ -218,9 +221,11 @@ export function rotasIaV1() {
 
   r.post('/vigia', async (c) => {
     const res = await vigia(db(c), () => estadoWhatsapp(env(c)));
-    let followups = 0;
+    let followups = 0, avisos = 0;
     try { followups = await enviarFollowups(db(c), env(c)); } catch (e) { console.error('[ia] follow-up', e?.message || e); }
-    return c.json({ ...res, followups });
+    // avisos da equipe: pedido parado sem aceitar e a fila do grupo (api/avisos.js)
+    try { await verificarParados(db(c)); avisos = (await despachar(db(c), env(c))).enviados; } catch (e) { console.error('[avisos] vigia', e?.message || e); }
+    return c.json({ ...res, followups, avisos });
   });
 
   /* ferramentas do agente (n8n 03, HTTP Request Tool): só leitura, e só o que é desta conversa */
