@@ -62,6 +62,10 @@ header h1{font:400 1.55rem/1.05 var(--f-display)}
 .item .preco small{font:600 .75rem var(--f-texto);opacity:.8}
 .item.esg{opacity:.6;cursor:default}.item.esg .thumb::after{content:'Esgotou hoje';position:absolute;inset:auto 0 0;background:var(--ferro);color:#fff;font-size:.72rem;font-weight:700;text-align:center;padding:4px;border-radius:0 0 18px 18px}
 .thumb{position:relative;width:104px;height:104px}
+/* foto feita por IA (17/11/2026): selo obrigatório, para não vender como foto do prato */
+.ilustrativa{position:absolute;left:5px;top:5px;background:rgba(20,16,12,.72);color:#fff;font-size:.58rem;font-weight:600;letter-spacing:.02em;padding:2px 6px;border-radius:6px;pointer-events:none}
+.folha-foto-box{position:relative}
+.folha-foto-box .ilustrativa{left:10px;top:10px;font-size:.72rem}
 .thumb img,.thumb .emo{width:104px;height:104px;border-radius:18px;object-fit:cover;background:var(--pano-2);display:grid;place-items:center;font-size:2.6rem}
 .add{position:absolute;right:-8px;bottom:-8px;width:44px;height:44px;border-radius:50%;border:0;background:var(--brasa);color:#fff;font-size:1.6rem;line-height:1;box-shadow:0 6px 16px rgba(198,43,58,.4);display:grid;place-items:center}
 .qty{position:absolute;right:-8px;bottom:-8px;display:flex;align-items:center;background:var(--brasa);color:#fff;border-radius:999px;box-shadow:0 6px 16px rgba(198,43,58,.4)}
@@ -394,7 +398,7 @@ function renderMenu() {
   $('#menu').innerHTML = cats.length ? cats.map((c) => `<section class="cat" id="c-${c.id}"><h2>${esc(c.nome)} <small>${c.produtos.length} itens</small></h2>${c.descricao ? `<p>${esc(c.descricao)}</p>` : ''}
     ${c.produtos.map((p) => `<article class="item${p.esgotado ? ' esg' : ''}" data-id="${p.id}"><div><h3>${esc(p.nome)}${p.tag ? ` <span class="etiqueta etiqueta-brasa">${esc(p.tag)}</span>` : ''}${p.destaque ? ' <span class="etiqueta etiqueta-ouro">⭐</span>' : ''}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
       <span class="preco">${p.variacoes.length ? '<small>a partir de </small>' : ''}${brl(precoDe(p))}${p.preco_promo > 0 && !p.variacoes.length ? `<s>${brl(p.preco)}</s>` : ''}</span></div>
-      <div class="thumb" data-id="${p.id}">${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="" loading="lazy" decoding="async">` : `<span class="emo" aria-hidden="true">🍽️</span>`}${ctl(p)}</div></article>`).join('')}</section>`).join('')
+      <div class="thumb" data-id="${p.id}">${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="" loading="lazy" decoding="async">${p.foto_ilustrativa ? '<span class="ilustrativa">imagem ilustrativa</span>' : ''}` : `<span class="emo" aria-hidden="true">🍽️</span>`}${ctl(p)}</div></article>`).join('')}</section>`).join('')
     : '<p class="vazio">Nada com esse nome. Tenta outra palavra.</p>';
   if (observador) observador.disconnect();
   observador = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { $$('#chips button').forEach((a) => a.setAttribute('aria-current', a.dataset.cat === en.target.id ? 'true' : 'false')); const on = $('#chips button[aria-current="true"]'); on?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } }), { rootMargin: '-30% 0px -60% 0px' });
@@ -462,7 +466,7 @@ function abrirFolha(pid, pre) {
   const p = PROD[pid]; folhaQtd = pre ? 1 : 1;
   $('#folha-t').textContent = p.nome;
   const marcada = (id) => pre && (pre.variacao_id === id || (pre.opcoes || []).includes(id));
-  $('#folha-corpo').innerHTML = `${p.foto_url ? `<img class="folha-foto" src="${esc(p.foto_url)}" alt="" decoding="async">` : ''}${p.descricao ? `<p style="opacity:.85;font-size:.92rem">${esc(p.descricao)}</p>` : ''}
+  $('#folha-corpo').innerHTML = `${p.foto_url ? `<div class="folha-foto-box"><img class="folha-foto" src="${esc(p.foto_url)}" alt="" decoding="async">${p.foto_ilustrativa ? '<span class="ilustrativa">imagem ilustrativa</span>' : ''}</div>` : ''}${p.descricao ? `<p style="opacity:.85;font-size:.92rem">${esc(p.descricao)}</p>` : ''}
     <form id="folha-form">
     ${p.variacoes.length ? `<fieldset><legend>Tamanho</legend><div class="lista-op">${p.variacoes.map((v, i) => `<label><input type="radio" name="variacao" value="${v.id}" ${marcada(v.id) || (!pre && !i) ? 'checked' : ''}><span>${esc(v.nome)}</span><b>${brl(v.preco)}</b></label>`).join('')}</div></fieldset>` : ''}
     ${p.grupos.map((g) => `<fieldset><legend>${esc(g.nome)} <small>${g.minimo ? 'obrigatório · ' : ''}${g.maximo > 1 ? 'até ' + g.maximo : 'escolha 1'}</small></legend><div class="lista-op" data-g="${g.id}" data-max="${g.maximo}">

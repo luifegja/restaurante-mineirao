@@ -570,6 +570,7 @@ function formProduto(id, copia) {
     <label>Foto <small style="font-weight:400">(reduzida no aparelho antes de subir)</small><input type="file" accept="image/*" id="foto"><input type="hidden" name="foto_url" value="${esc(p.foto_url || '')}"></label>
     <div id="prev" style="display:flex;gap:8px;align-items:center">${p.foto_url ? `<img src="${esc(p.foto_url)}" style="width:96px;height:96px;object-fit:cover;border-radius:12px"><button type="button" class="b s" id="rmfoto">Remover foto</button>` : ''}</div>
     <div class="l2"><label class="chk"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}>Visível</label><label class="chk"><input type="checkbox" name="destaque" ${p.destaque ? 'checked' : ''}>Destaque ⭐</label></div>
+    <label class="chk"><input type="checkbox" name="foto_ilustrativa" ${p.foto_ilustrativa ? 'checked' : ''}>Foto feita por IA: mostrar "imagem ilustrativa" no cardápio (obrigatório para foto que não é do prato de verdade)</label>
     <h3>Tamanhos / variações <small style="font-weight:400;letter-spacing:0;text-transform:none">(se tiver, o preço vem daqui)</small></h3><div class="bloco" id="vars">${p.variacoes.map(linVar).join('')}<button type="button" class="b s add" id="addvar">+ tamanho</button></div>
     <h3>Grupos de opções <small style="font-weight:400;letter-spacing:0;text-transform:none">(sabor, ponto da carne, adicionais)</small></h3><div id="grupos">${p.grupos.map(grupo).join('')}</div><button type="button" class="b s" id="addgrupo">+ grupo de opções</button>
     <p class="msg ruim" id="fpe"></p></form>`,
@@ -586,7 +587,7 @@ function formProduto(id, copia) {
   };
   f.onsubmit = (e) => {
     e.preventDefault();
-    const b = campo(f); b.ativo = !!b.ativo; b.destaque = !!b.destaque;
+    const b = campo(f); b.ativo = !!b.ativo; b.destaque = !!b.destaque; b.foto_ilustrativa = !!b.foto_ilustrativa;
     b.preco = parseBRL(b.preco); b.preco_promo = b.preco_promo ? parseBRL(b.preco_promo) : '';
     if (b.preco == null) { $('#fpe').textContent = 'Preço inválido. Ex.: 12,50'; return; }
     b.variacoes = $$('#vars .lin').map((l) => ({ id: l.dataset.vid, nome: l.querySelector('[name=v_nome]').value, preco: parseBRL(l.querySelector('[name=v_preco]').value) }));
