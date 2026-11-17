@@ -323,6 +323,8 @@ export const MIGRACOES = [
   ['024_avisos', 'CREATE TABLE IF NOT EXISTS avisos (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, chave TEXT, texto TEXT NOT NULL, estado TEXT NOT NULL, tentativas INTEGER NOT NULL DEFAULT 0, erro TEXT, criado_em TEXT NOT NULL, enviado_em TEXT)'],
   ['025_avisos_chave', 'CREATE UNIQUE INDEX IF NOT EXISTS avisos_chave ON avisos (chave)'],
   ['026_avisos_estado', 'CREATE INDEX IF NOT EXISTS avisos_estado ON avisos (estado, criado_em)'],
+  // foto de IA no cardápio só com o selo "imagem ilustrativa" (17/11/2026, decisão do Luiz e do Vítor)
+  ['027_produtos_foto_ilustrativa', 'ALTER TABLE produtos ADD COLUMN foto_ilustrativa INTEGER NOT NULL DEFAULT 0'],
 ];
 
 export async function instalar(db) {

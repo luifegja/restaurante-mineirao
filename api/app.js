@@ -557,12 +557,13 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (!b.categoria_id || !(await db(c).get('SELECT id FROM categorias WHERE id = ?', [b.categoria_id]))) throw new ErroPedido('Escolha a categoria.', 'categoria_id');
     const existente = await db(c).get('SELECT * FROM produtos WHERE id = ?', [id]);
     const esgotado = b.esgotado === undefined ? (existente?.esgotado || 0) : (b.esgotado ? 1 : 0);
-    const campos = [nome, texto(b.descricao, 300) || null, preco, promo, texto(b.foto_url, 300) || null, texto(b.tag, 24) || null, b.ativo === false ? 0 : 1, esgotado, b.destaque ? 1 : 0, b.categoria_id];
+    const foto = texto(b.foto_url, 300) || null;
+    const campos = [nome, texto(b.descricao, 300) || null, preco, promo, foto, texto(b.tag, 24) || null, b.ativo === false ? 0 : 1, esgotado, b.destaque ? 1 : 0, b.categoria_id, foto && b.foto_ilustrativa ? 1 : 0];
     const ops = [];
-    if (existente) ops.push(['UPDATE produtos SET nome = ?, descricao = ?, preco = ?, preco_promo = ?, foto_url = ?, tag = ?, ativo = ?, esgotado = ?, destaque = ?, categoria_id = ? WHERE id = ?', [...campos, id]]);
+    if (existente) ops.push(['UPDATE produtos SET nome = ?, descricao = ?, preco = ?, preco_promo = ?, foto_url = ?, tag = ?, ativo = ?, esgotado = ?, destaque = ?, categoria_id = ?, foto_ilustrativa = ? WHERE id = ?', [...campos, id]]);
     else {
       const n = await db(c).get('SELECT COUNT(*) AS n FROM produtos WHERE categoria_id = ?', [b.categoria_id]);
-      ops.push(['INSERT INTO produtos (nome, descricao, preco, preco_promo, foto_url, tag, ativo, esgotado, destaque, categoria_id, id, ordem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [...campos, id, Number(n.n)]]);
+      ops.push(['INSERT INTO produtos (nome, descricao, preco, preco_promo, foto_url, tag, ativo, esgotado, destaque, categoria_id, foto_ilustrativa, id, ordem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [...campos, id, Number(n.n)]]);
     }
     // variações e opções: mantém ids (um cliente com o cardápio aberto continua válido), apaga só o que sumiu
     const vars = (Array.isArray(b.variacoes) ? b.variacoes : []).filter((v) => texto(v.nome, 40)).map((v, i) => ({ id: texto(v.id, 40) || uid(), nome: texto(v.nome, 40), preco: dinheiro(v.preco), ordem: i }));

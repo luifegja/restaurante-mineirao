@@ -648,3 +648,15 @@ teste('alteração de pedido: equipe muda o endereço (taxa do servidor) e acres
   assert.equal(det.body.alteracao, null); assert.ok(det.body.eventos.some((x) => x.tipo === 'alteracao_feita'));
   cookie = salvo;
 });
+
+teste('foto de IA: o selo "imagem ilustrativa" vai ao cardápio, e só existe com foto', async () => {
+  // segue com a sessão da dona do teste anterior (o login tem limite por e-mail)
+  const mm = await produto('Marmita M');
+  const base = { nome: mm.nome, preco: mm.preco, categoria_id: mm.categoria_id, ativo: true };
+  assert.equal((await put('/api/admin/produtos/' + mm.id, { ...base, foto_url: '/api/fotos/x', foto_ilustrativa: true })).status, 200);
+  let p = (await json('/api/cardapio')).body.categorias.flatMap((c) => c.produtos).find((x) => x.id === mm.id);
+  assert.equal(p.foto_ilustrativa, 1);
+  await put('/api/admin/produtos/' + mm.id, { ...base, foto_url: '', foto_ilustrativa: true });
+  p = (await json('/api/cardapio')).body.categorias.flatMap((c) => c.produtos).find((x) => x.id === mm.id);
+  assert.equal(p.foto_ilustrativa, 0, 'sem foto não há selo');
+});
