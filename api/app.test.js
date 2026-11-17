@@ -557,6 +557,25 @@ teste('entrega pelo CEP: taxa pelo servidor, cache, outra cidade, pedido mínimo
     p = await db.get('SELECT * FROM pedidos WHERE id = ?', [p.id]);
     assert.equal(Number(p.taxa), 12); assert.equal(Number(p.total), Number(p.subtotal) + 12); assert.equal(Number(p.taxa_pendente), 0); assert.equal(p.status, 'preparando');
 
+    // mapa recusando (429) na primeira: tenta de novo e acha; fora do ar: taxa do bairro da lista que casa com o do CEP
+    CEPS[11454020] = { logradouro: 'Rua Limeira', bairro: 'Vila Áurea (Vicente de Carvalho)', localidade: 'Guarujá', uf: 'SP', ponto: [-23.9436, -46.2813] };
+    CEPS[11454021] = { logradouro: 'Rua Sem Mapa', bairro: 'Vila Áurea (Vicente de Carvalho)', localidade: 'Guarujá', uf: 'SP', ponto: null };
+    let recusas = 1;
+    const fetchAntes = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.includes('nominatim') && recusas-- > 0) return new Response('devagar', { status: 429 });
+      if (u.includes('nominatim') && new URL(u).searchParams.get('street') === 'Rua Sem Mapa') return new Response('fora', { status: 503 });
+      if (u.includes('nominatim') && (new URL(u).searchParams.get('q') || '').startsWith('Vila Áurea')) return new Response('fora', { status: 503 });
+      return fetchAntes(url, init);
+    };
+    r = await json('/api/entrega/cep/11454020');
+    assert.equal(r.body.ok, true, JSON.stringify(r.body)); assert.equal(r.body.nivel, 'rua'); assert.equal(r.body.taxa, 15);
+    const vila = await db.get("SELECT taxa FROM bairros WHERE nome = 'Vila Áurea'");
+    r = await json('/api/entrega/cep/11454021');
+    assert.equal(r.body.ok, true, JSON.stringify(r.body)); assert.equal(r.body.nivel, 'lista'); assert.equal(r.body.km, null); assert.equal(r.body.taxa, Number(vila.taxa));
+    globalThis.fetch = fetchAntes;
+
     // configuração: faixa inválida é recusada; faixas novas valem na hora
     assert.equal((await put('/api/admin/config', { entrega: { faixas: [{ ate_km: -1, taxa: 10 }] } })).status, 400);
     assert.equal((await put('/api/admin/config', { entrega: { faixas: [{ ate_km: 1, taxa: 7 }], taxa_acima: 20 } })).status, 200);

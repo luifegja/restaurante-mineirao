@@ -57,10 +57,21 @@ function naFila(fn) {
   fila = p.catch(() => {}).then(() => new Promise((r) => setTimeout(r, esperaMs())));
   return p;
 }
+// Uma nova tentativa quando o serviço recusa (429, "devagar") ou falha: 17/11, um CEP de teste caiu numa recusa
+// momentânea e o cliente viu "não consegui calcular a distância"; segundos depois o mesmo CEP funcionou.
 const nominatim = (params) => naFila(async () => {
-  const { ok, status, j } = await pegarJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&' + new URLSearchParams(params));
-  if (!ok) throw new Error('nominatim ' + status);
-  return Array.isArray(j) && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
+  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&' + new URLSearchParams(params);
+  let ultimo;
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    if (tentativa) await new Promise((r) => setTimeout(r, Math.max(esperaMs(), 0) * 2));
+    try {
+      const { ok, status, j } = await pegarJson(url);
+      if (ok) return Array.isArray(j) && j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
+      ultimo = new Error('nominatim ' + status);
+    } catch (e) { ultimo = e; }
+  }
+  console.warn('[entrega] mapa (Nominatim) não respondeu:', ultimo?.message || ultimo);
+  throw ultimo;
 });
 
 /** Ponto no mapa do CEP: a rua (nivel 'rua'); sem ela, o bairro (nivel 'bairro'). */
@@ -70,6 +81,16 @@ export function pontoDoCep(db, cep, end) {
     if (end.bairro) { const p = await nominatim({ q: `${end.bairro}, ${end.cidade}, ${end.uf}, Brasil` }); if (p) return { ...p, nivel: 'bairro' }; }
     return null;
   });
+}
+
+/** Bairro ativo da lista cujo nome aparece no bairro do CEP (ou o contrário), sem acento e sem caixa. */
+export async function bairroDaLista(db, bairroCep) {
+  const alvo = semAcento(bairroCep);
+  if (!alvo) return null;
+  const lista = await db.all('SELECT nome, taxa FROM bairros WHERE ativo = 1');
+  return lista.find((b) => semAcento(b.nome) === alvo)
+    || lista.filter((b) => semAcento(b.nome).length >= 4 && (alvo.includes(semAcento(b.nome)) || semAcento(b.nome).includes(alvo))).sort((a, b) => b.nome.length - a.nome.length)[0]
+    || null;
 }
 
 /** Distância estimada pelas ruas (km, 1 casa): linha reta (haversine) × fator. */
@@ -113,7 +134,12 @@ export async function cotarEntrega(db, cfg, cepCru) {
   }
   let ponto = null;
   try { ponto = await pontoDoCep(db, cep, end); } catch { ponto = null; }
-  if (!ponto) return { ok: false, temporario: true, erro: 'Achei o CEP, mas não consegui calcular a distância. Escolhe o bairro na lista.', cep, ...end };
+  if (!ponto) {
+    // sem o mapa: o bairro do CEP ("Vila Áurea (Vicente de Carvalho)") casa com um bairro da lista ("Vila Áurea")?
+    const b = await bairroDaLista(db, end.bairro);
+    if (b) return { ok: true, cep, ...end, km: null, nivel: 'lista', fora_da_area: false, motivo_fora: null, taxa: arred(Number(b.taxa) || 0) };
+    return { ok: false, temporario: true, erro: 'Achei o CEP, mas não consegui calcular a distância agora. Tenta de novo em alguns segundos ou escolhe o bairro na lista.', cep, ...end };
+  }
   const km = distanciaKm(E.origem, ponto, E.fator_rua);
   const t = taxaPorDistancia(E, km);
   return { ok: true, cep, ...end, km, nivel: ponto.nivel, fora_da_area: t.fora, motivo_fora: t.fora ? `Fica a uns ${String(km).replace('.', ',')} km: fora da nossa área de entrega.` : null, taxa: t.taxa };

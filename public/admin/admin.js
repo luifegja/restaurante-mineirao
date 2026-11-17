@@ -666,7 +666,7 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       m.className = 'msg'; m.textContent = 'Calculando…';
       api('/entrega/cep/' + d).then((j) => {
         m.className = j.ok && !j.fora_da_area ? 'msg bom' : 'msg ruim';
-        m.textContent = !j.ok ? j.erro : j.fora_da_area ? j.motivo_fora : `${[j.rua, j.bairro, j.cidade].filter(Boolean).join(' · ')} · ~${String(j.km).replace('.', ',')} km · taxa ${j.taxa ? 'R$ ' + moeda(j.taxa) : 'grátis'}${j.nivel === 'bairro' ? ' (ponto do bairro, não da rua)' : ''}`;
+        m.textContent = !j.ok ? j.erro : j.fora_da_area ? j.motivo_fora : `${[j.rua, j.bairro, j.cidade].filter(Boolean).join(' · ')} ${j.km != null ? ' · ~' + String(j.km).replace('.', ',') + ' km' : ''} · taxa ${j.taxa ? 'R$ ' + moeda(j.taxa) : 'grátis'}${j.nivel === 'bairro' ? ' (ponto do bairro, não da rua)' : j.nivel === 'lista' ? ' (mapa fora do ar: taxa do bairro da lista)' : ''}`;
       }).catch((err) => { m.className = 'msg ruim'; m.textContent = err?.message || 'Não deu para consultar agora'; });
     }
     else if (e.target.id === 'addb') e.target.insertAdjacentHTML('beforebegin', '<div class="lin" style="grid-template-columns:minmax(0,1fr) 80px 56px 44px"><input name="b_nome" placeholder="Bairro"><input name="b_taxa" inputmode="decimal" placeholder="R$"><label class="sw"><input type="checkbox" name="b_ativo" checked aria-label="ativo"></label><button type="button" class="rm" aria-label="Tirar">×</button></div>');

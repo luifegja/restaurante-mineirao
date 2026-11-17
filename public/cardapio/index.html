@@ -592,7 +592,7 @@ async function cotar() {
       cota = j;
       if (j.rua && (!form.rua.value.trim() || form.rua.dataset.auto === '1')) { form.rua.value = j.rua; form.rua.dataset.auto = '1'; }
       info.className = 'cep-info';
-      info.textContent = `📍 ${[j.rua, j.bairro].filter(Boolean).join(' · ')} · ~${String(j.km).replace('.', ',')} km · entrega ${j.taxa ? brl(j.taxa) : 'grátis'}`;
+      info.textContent = `📍 ${[j.rua, j.bairro].filter(Boolean).join(' · ')}${j.km != null ? ' · ~' + String(j.km).replace('.', ',') + ' km' : ''} · entrega ${j.taxa ? brl(j.taxa) : 'grátis'}`;
     }
   } catch { if (seq === cepSeq) { info.className = 'cep-info ruim'; info.textContent = 'Não consegui consultar o CEP. Tenta de novo ou toca em "Não sei meu CEP".'; } }
   atualizar();
