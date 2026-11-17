@@ -84,6 +84,13 @@ h3{font:700 .72rem var(--f-marca);letter-spacing:.16em;text-transform:uppercase;
 .card ul li{padding:3px 0}.card ul small{opacity:.8;display:block;font-weight:500;font-size:.85rem}
 .card .obs{background:var(--milho);color:var(--ferro);border-radius:10px;padding:8px 10px;font-weight:700;font-size:.92rem;margin:6px 0}
 .card .brinde{color:var(--selo);font-weight:700;font-size:.9rem}
+/* alteração de pedido (17/11/2026): o cliente pediu para mudar; item que entrou depois do pedido */
+.card.com-alt{outline:3px solid var(--brasa);outline-offset:-3px}
+.card .alt{background:#FDE7E9;color:var(--brasa-2);border-left:5px solid var(--brasa);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.card .alt span{flex-basis:100%;color:var(--ferro);font-weight:600}
+.card li.acresc{background:var(--milho);border-radius:6px;padding:0 4px}
+.tag-acresc{font-size:.75em;color:var(--brasa-2)}
+.ac-op{padding:8px 12px 12px;border-bottom:1px solid rgba(0,0,0,.08);display:grid;gap:6px}
 .card .pe{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .card .tot{font-weight:800;font-size:1.15rem}
 .card .acao{margin-top:10px}
@@ -186,6 +193,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 @media (min-width:900px){.toast{bottom:30px}}
 /* cozinha */
 .cozinha .card ul{font-size:1.35rem}
+.cozinha .card .alt{font-size:1.1rem}
 .cozinha .card .faixa{font-size:.9rem}
 /* impressão dentro do app */
 #print-area{display:none}

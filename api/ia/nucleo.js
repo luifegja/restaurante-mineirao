@@ -3,7 +3,7 @@
 // Mapa e porquês: docs/IA.md. Mesmo desenho do imobtrack/advotrack (trava por conversa, espera do cliente
 // terminar de digitar, lote reivindicado, humano pausa a IA, conferência antes de enviar), sem Chatwoot:
 // a equipe responde pelo celular, e o que o celular manda chega aqui como `fromMe` não enviado pela IA.
-import { agora, normalizarTel, texto as cortar, uid, variantesTel } from '../util.js';
+import { ABERTOS, agora, normalizarTel, texto as cortar, uid, variantesTel } from '../util.js';
 import { situacao } from '../config.js';
 
 export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução morta) vence em 10 min
@@ -400,6 +400,27 @@ export async function chamarHumano(db, conv, { motivo, resumo }) {
   await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = ?, humano_resumo = ?, humano_em = ?, pausa_motivo = NULL, pausada_ate = NULL WHERE id = ?",
     [cortar(motivo, 60) || 'motivo_nao_informado', cortar(resumo, 600) || null, t, conv.id]);
   await evento(db, 'ia.chamou_humano', { conversa_id: conv.id, nivel: 'aviso', dados: { motivo, resumo: cortar(resumo, 300) } });
+}
+
+/**
+ * A IA chamou a equipe por alteração de pedido (17/11/2026, cenários do Luiz: endereço errado, item a mais no meio do
+ * preparo): o pedido em andamento deste número ganha a faixa "cliente pediu alteração" no quadro e na cozinha, até a
+ * equipe marcar "feita". Qual pedido: o do código, entre os em andamento deste número; sem código (ou código que não
+ * bate), só se houver UM em andamento. Devolve o código marcado ou null (aí fica só a fila de Conversas).
+ */
+export async function pedirAlteracao(db, conv, { codigo = null, resumo = '' } = {}) {
+  const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
+  if (!tel) return null;
+  const abertos = await db.all(`SELECT id, codigo, status FROM pedidos WHERE cliente_tel = ? AND status IN (${ABERTOS.map(() => '?').join(', ')}) ORDER BY criado_em DESC LIMIT 10`, [tel, ...ABERTOS]);
+  const p = (codigo && abertos.find((x) => x.codigo === codigo)) || (abertos.length === 1 ? abertos[0] : null);
+  if (!p) return null;
+  const t = agora(), txt = cortar(resumo, 600) || 'O cliente pediu uma alteração pelo WhatsApp: veja a conversa.';
+  await db.batch([
+    // pedido de alteração que chega com outro ainda aberto: soma os dois (a cozinha vê tudo)
+    ["UPDATE pedidos SET alteracao = CASE WHEN alteracao IS NULL OR alteracao = '' THEN ? ELSE alteracao || ' / ' || ? END, alteracao_em = ? WHERE id = ?", [txt, txt, t, p.id]],
+    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'alteracao_pedida', JSON.stringify({ resumo: txt, por: 'cliente, pelo WhatsApp', conversa_id: conv.id }), t]],
+  ]);
+  return p.codigo;
 }
 
 /* ---------------- estado de operação (vigia, batimento do n8n, WhatsApp) ---------------- */

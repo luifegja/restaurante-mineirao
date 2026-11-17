@@ -41,7 +41,9 @@ export const PADRAO = {
     pronto_retirada: '{nome}, seu pedido {codigo} está pronto pra retirar no balcão! 🏃',
     servido: '{nome}, seu pedido {codigo} está indo pra sua mesa! 🍽️',
     cancelado: '{nome}, infelizmente precisamos cancelar o pedido {codigo}. Motivo: {motivo}. Pode chamar a gente aqui que resolvemos.',
-    enviar: { recebido: true, confirmacao: true, saiu_entrega: true, pronto_retirada: true, servido: false, cancelado: true },
+    // a equipe mudou o endereço ou acrescentou item num pedido já aceito (17/11/2026)
+    alterado: '{nome}, seu pedido *{codigo}* foi alterado ✏️\n{mudanca}\n\n{itens}\n\n*Total: {total}*\n{modo}',
+    enviar: { recebido: true, confirmacao: true, saiu_entrega: true, pronto_retirada: true, servido: false, cancelado: true, alterado: true },
   },
   clube: { ativo: true, meta: 10, premio: 'Marmitex M por nossa conta', texto: 'A cada 10 pedidos diretos, o 11º marmitex é por nossa conta. A contagem é pelo seu telefone.' },
   // Atendente de IA do WhatsApp (docs/IA.md). Nasce DESLIGADA e em modo de teste: só responde cliente com a

@@ -8,7 +8,7 @@ const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quint
 const ORIGENS = { ig: 'Instagram', ifood: 'iFood (QR na sacola)', gmn: 'Google', google: 'anúncio do Google', qr: 'QR code', site: 'site', tiktok: 'TikTok', zap: 'WhatsApp', indicacao: 'indicação', direto: 'direto' };
 // pedido que a equipe já aceitou (Aceitar no painel): o total dele foi confirmado por gente
 export const PEDIDO_ACEITO = ['preparando', 'saiu_entrega', 'pronto_retirada', 'servido', 'entregue'];
-export const MOTIVOS_HUMANO = ['pediu_pessoa', 'reclamacao', 'problema_pedido', 'cancelamento', 'pagamento', 'comprovante', 'encomenda', 'reserva', 'alergia', 'pedido', 'preco', 'outro'];
+export const MOTIVOS_HUMANO = ['pediu_pessoa', 'reclamacao', 'problema_pedido', 'alteracao_pedido', 'cancelamento', 'pagamento', 'comprovante', 'encomenda', 'reserva', 'alergia', 'pedido', 'preco', 'outro'];
 
 /**
  * O que a IA pode mostrar. Preço escrito no chat: só com o cardápio validado (faixa "demonstrativo" desmarcada).
@@ -121,10 +121,26 @@ Por enquanto os pedidos são fechados com a equipe aqui mesmo no WhatsApp. Quand
 As linhas "Aviso automático do sistema" do histórico são mensagens que o sistema mandou de verdade a este cliente: pedido recebido, pedido aceito pela equipe (com itens, total, entrega e previsão), saiu para entrega, pronto para retirar, cancelado. Use-as para responder sobre o pedido, sem contradizê-las. Pedido ainda não aceito: a equipe está conferindo, e a confirmação com o total chega aqui.
 Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os pedidos deste número). Se o cliente mandar o resumo de um pedido feito no cardápio (com o código, ex.: MN-0123), confira com consultar_pedidos e confirme que chegou e em que pé está. Para mudar, cancelar ou reclamar de pedido, chame a equipe.`);
 
+  // 17/11/2026, cenários do Luiz: endereço errado, item a mais no meio do preparo. Quem muda é a equipe, no sistema
+  // (o pedido ganha a faixa "cliente pediu alteração" na cozinha); a IA junta o que a cozinha precisa saber.
+  blocos.push(`# Mudança em pedido já feito (endereço errado, acrescentar, tirar ou trocar item)
+Quem muda o pedido é a equipe, no sistema. O seu papel é juntar o que a cozinha precisa saber e chamar (acao "chamar_humano", motivo "alteracao_pedido", "pedido" com o código).
+1. Descubra qual pedido é e em que pé está (consultar_pedidos; se só um estiver em andamento, é ele).
+2. Pegue a mudança completa numa pergunta só. Se o cliente já mandou tudo, não pergunte de novo.
+   - Endereço: rua, número, complemento e bairro (ou um ponto de referência).
+   - Acrescentar: o quê, quantos e o tamanho. Confira em consultar_cardapio que existe e não esgotou.
+   - Tirar ou trocar: qual item e pelo quê.
+3. Chame a equipe com o resumo pronto para a cozinha, começando pelo código. Ex.: "MN-0123 (em preparo): trocar o endereço para Rua X, 123, ap. 12, Enseada" ou "MN-0123 (novo): acrescentar 1 Marmitex G de feijoada".
+Ao cliente, diga só que passou para a cozinha e que a equipe confirma por aqui. Nunca diga que já mudou, não prometa que dá tempo e não diga valor novo: quando a equipe mudar, ele recebe aqui o pedido alterado com o total.
+- Pedido que já saiu para entrega: endereço novo é urgente (diga "URGENTE, já saiu" no resumo). Item a mais não vai mais nesse pedido: ${perm.linkCardapio ? 'ofereça um pedido novo pelo cardápio.' : 'chame a equipe para ver um pedido novo.'}
+- Pedido entregue ou cancelado não muda: para pedir mais, é um pedido novo.
+- Cancelar o pedido inteiro é motivo "cancelamento", não alteração.`);
+
   blocos.push(`# Quando chamar alguém da equipe (acao "chamar_humano")
 - O cliente pede para falar com uma pessoa (motivo "pediu_pessoa").
 - Reclamação ou problema com pedido: atraso, item errado, faltou algo (motivo "reclamacao" ou "problema_pedido").
-- Cancelamento ou troca de pedido (motivo "cancelamento").
+- Mudança num pedido em andamento: endereço, acrescentar, tirar ou trocar item (motivo "alteracao_pedido"; veja acima o que juntar antes).
+- Cancelamento do pedido (motivo "cancelamento").
 - Pagamento: comprovante de Pix, cobrança, estorno, troco (motivo "comprovante" ou "pagamento").
 - Encomenda grande, evento, marmita para empresa (motivo "encomenda"); reserva de mesa para grupo (motivo "reserva").
 - Alergia ou restrição alimentar que as informações daqui não respondem com certeza (motivo "alergia").
@@ -142,20 +158,20 @@ Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || ''
   if (cliente?.pedidos) sobre.push(`Já fez ${cliente.pedidos} pedido(s) pelo sistema${cliente.ultimo_pedido_em ? `, o último em ${dataHora(cliente.ultimo_pedido_em)}` : ''}.${cfg.clube?.ativo ? ` Carimbos no Clube Trem Bão: ${cliente.carimbos || 0} de ${cfg.clube.meta}.` : ''}`);
   else if (conv.canal === 'whatsapp') sobre.push('Ainda não fez pedido pelo sistema (pode ter pedido antes por telefone ou no balcão).');
   const abertos = pedidos.filter((p) => !['entregue', 'cancelado'].includes(p.status));
-  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)}${PEDIDO_ACEITO.includes(p.status) && Number(p.total) > 0 ? `, total confirmado ${brl(p.total)}${p.modo === 'entrega' && Number(p.taxa) > 0 ? ` com entrega de ${brl(p.taxa)}` : ''}` : ''})`).join('; ') + '.');
+  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)}${PEDIDO_ACEITO.includes(p.status) && Number(p.total) > 0 ? `, total confirmado ${brl(p.total)}${p.modo === 'entrega' && Number(p.taxa) > 0 ? ` com entrega de ${brl(p.taxa)}` : ''}` : ''}${p.alteracao ? '; alteração já pedida, esperando a equipe' : ''})`).join('; ') + '.');
   if (conv.origem) { const o = String(conv.origem); sobre.push(`Chegou pelo ${o.startsWith('anuncio:') ? 'anúncio "' + o.slice(8) + '"' : ORIGENS[o] || o}.`); }
   blocos.push('# Este cliente\n' + (sobre.join('\n') || 'Sem informações.'));
 
   blocos.push(`# Ferramentas
 - consultar_cardapio(busca): procura no cardápio (nome, ingrediente ou categoria; vazio = cardápio inteiro) e devolve descrição, tamanhos, acompanhamentos e o que está esgotado${perm.precos ? ', com preços' : ''}.
-- consultar_pedidos(codigo): pedidos deste número (o código, ex.: MN-0123, é opcional). Devolve status, itens e previsão.`);
+- consultar_pedidos(codigo): pedidos deste número (o código, ex.: MN-0123, é opcional). Devolve status, itens, previsão, o endereço de entrega e se já há alteração pedida.`);
 
   blocos.push(`# Formato da resposta (obrigatório)
 Responda SEMPRE e SOMENTE com um objeto JSON, sem nada fora dele:
 {"acao": "responder", "mensagens": ["primeira mensagem", "segunda mensagem"], "motivo": null, "resumo": null}
 - "responder": "mensagens" tem a sua resposta (1 a ${Number(ia.max_bolhas) || 3} mensagens).
 - "aguardar": SÓ quando a mensagem do cliente é apenas um agradecimento ou uma confirmação, sem mais nada (ex.: "ok", "obrigado", "valeu", "blz", 👍). "mensagens": []. Se ele comentou qualquer coisa além disso (ex.: "beleza, tô com fome", "ok, tô esperando", "show, já vou pagar"), responda com UMA mensagem curta e simpática.
-- "chamar_humano": "mensagens" = [um aviso curto ao cliente]; "motivo" = ${MOTIVOS_HUMANO.map((m) => `"${m}"`).join(', ')}; "resumo" = o que a equipe precisa saber.`);
+- "chamar_humano": "mensagens" = [um aviso curto ao cliente]; "motivo" = ${MOTIVOS_HUMANO.map((m) => `"${m}"`).join(', ')}; "resumo" = o que a equipe precisa saber; "pedido" = o código do pedido de que se trata (ex.: "MN-0123"), quando houver.`);
 
   const hist = historico.map((m) => linhaMensagem(m)).join('\n');
   const novas = lote.map((m) => linhaMensagem(m)).join('\n');

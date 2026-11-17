@@ -51,6 +51,7 @@ function toast(t, { ruim = false, botao = null, ms } = {}) {
 let modAberto = false, modSujo = false, focoAntes = null;
 function modal(titulo, corpo, pe = '', { tag = '' } = {}) {
   const m = $('#mod');
+  m.onclick = null; // cada folha põe o seu (itens, acrescentar); o da folha anterior não vale aqui
   m.innerHTML = `<div class="topo-m"><div class="puxa"></div><h2 id="mod-t">${titulo}${tag}<button type="button" class="x" aria-label="Fechar">×</button></h2></div><div class="corpo-m">${corpo}</div>${pe ? `<div class="pe-m">${pe}</div>` : ''}`;
   m.scrollTop = 0; modSujo = false;
   if (!modAberto) { focoAntes = document.activeElement; history.pushState({ mod: 1 }, ''); document.body.classList.add('travado'); }
@@ -248,13 +249,14 @@ function cardPedido(p, { hist = false, plano = false, cozinha = false } = {}) {
   const o = ORIG[p.origem] || ['', (p.origem || '').toUpperCase()];
   const ac = !hist && !plano && acaoDe(p);
   const mod = MODO[p.modo] || ['', p.modo];
-  return `<div class="card ${p.status === 'novo' && !plano ? 'novo' : ''}" ${plano ? 'style="box-shadow:none;cursor:default"' : `data-id="${p.id}"`}>
+  return `<div class="card ${p.status === 'novo' && !plano ? 'novo' : ''}${p.alteracao && !plano ? ' com-alt' : ''}" ${plano ? 'style="box-shadow:none;cursor:default"' : `data-id="${p.id}"`}>
     <div class="faixa ${p.modo}"><span>${mod[0]} ${p.modo === 'mesa' ? 'Mesa ' + esc(p.mesa) : mod[1]}${p.modo === 'entrega' && p.bairro ? ' · ' + esc(p.bairro) : ''}${p.modo === 'entrega' && p.distancia_km ? ' · ' + String(p.distancia_km).replace('.', ',') + ' km' : ''}${p.taxa_pendente ? ' · <b>taxa a confirmar</b>' : ''}</span><span class="cod">${esc(p.codigo)}</span></div>
     <div class="corpo">
     <div class="cab">${seloTempo(p)}${o[1] ? `<span class="tag ${o[0]}">${esc(o[1])}</span>` : ''}<span class="tag ${p.status === 'cancelado' ? 'cancel' : p.status === 'entregue' ? 'ok' : 'st'}">${ST[p.status]}</span>${hist ? `<span class="sub" style="margin-left:auto">${dataBr(p.dia)} ${hora(p.criado_em)}</span>` : ''}</div>
     ${cozinha ? '' : `<div class="quem">${esc(p.nome)} <span class="sub">${tel(p.cliente_tel)}</span></div>`}
     ${p.modo === 'entrega' && !cozinha ? `<div class="sub">${esc(p.endereco || '')}${p.complemento ? ', ' + esc(p.complemento) : ''}${p.referencia ? ' · ' + esc(p.referencia) : ''}${p.cep ? ' · CEP ' + esc(String(p.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')) : ''} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco, p.bairro, 'Guarujá - SP'].filter(Boolean).join(', '))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">mapa</a></div>` : ''}
-    <ul>${p.itens.map((i) => `<li>${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}</li>`).join('')}</ul>
+    ${p.alteracao ? `<div class="alt">✏️ <b>Cliente pediu alteração</b> <small>${esc(ha(p.alteracao_em))}</small><span>${esc(p.alteracao)}</span></div>` : ''}
+    <ul>${p.itens.map((i) => `<li${i.adicionado_em ? ' class="acresc"' : ''}>${i.adicionado_em ? `<b class="tag-acresc">➕ ${hora(i.adicionado_em)}</b> ` : ''}${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}</li>`).join('')}</ul>
     ${p.brinde ? `<div class="brinde">🎁 ${esc(p.brinde)}</div>` : ''}
     ${p.obs ? `<div class="obs">📝 ${esc(p.obs)}</div>` : ''}
     ${cozinha ? '' : `<div class="pe"><span class="tot">${brl(p.total)}</span><span class="sub">${esc(p.pagamento)}${p.troco_para ? ' · troco p/ ' + brl(p.troco_para) : ''}</span>${p.entregador ? `<span class="tag">🛵 ${esc(p.entregador)}</span>` : ''}<span class="wa ${p.whatsapp_status === 'erro' ? 'erro' : ''}" style="margin-left:auto">${{ enviado: '✅ zap', erro: '⚠️ zap falhou', indisponivel: '📵 zap manual', pendente: '⏳ zap', pulado: '' }[p.whatsapp_status] ?? ''}</span></div>`}
@@ -279,7 +281,7 @@ function desenharQuadro() {
   const filtra = (p) => !q || `${p.nome} ${p.cliente_tel} ${p.codigo}`.toLowerCase().includes(q);
   const grupos = [['andamento', 'Em andamento', ABERTOS], ['fim', 'Concluídos', ['entregue']], ['cancel', 'Cancelados', ['cancelado']]];
   const g = grupos.find((x) => x[0] === S.aba) || grupos[0];
-  const hash = S.pedidos.map((p) => p.id + p.status + p.previsao_min + p.entregador + p.whatsapp_status).join('|') + '#' + g[0] + q;
+  const hash = S.pedidos.map((p) => p.id + p.status + p.previsao_min + p.entregador + p.whatsapp_status + (p.alteracao || '') + p.itens.length + p.total + (p.endereco || '')).join('|') + '#' + g[0] + q;
   $('#abas').innerHTML = grupos.map(([k, n, sts]) => `<button type="button" data-aba="${k}" class="${k === g[0] ? 'on' : ''}">${n}<span class="n">${S.pedidos.filter((p) => sts.includes(p.status)).length}</span></button>`).join('') + '<button type="button" id="b-busca" class="' + (q ? 'on' : '') + '">🔎</button>';
   $('#b-busca').onclick = (e) => { e.stopPropagation(); const b = $('#busca-ped'); b.hidden = !b.hidden; if (!b.hidden) $('#q-ped').focus(); };
   if (hash === S.hashQuadro) { $$('.tempo', $('#quadro')).forEach((el) => { const id = el.closest('.card')?.dataset.id; const p = S.pedidos.find((x) => x.id === id); if (p) el.outerHTML = seloTempo(p); }); return; }
@@ -336,19 +338,27 @@ async function abrirPedido(id) {
       <a class="b zap" target="_blank" rel="noopener" href="https://wa.me/${p.cliente_tel}?text=${encodeURIComponent('Olá, ' + p.nome.split(' ')[0] + '! Sobre o seu pedido ' + p.codigo + ': ')}" ${p.cliente_tel ? '' : 'hidden'}>WhatsApp</a>
       <button class="b" id="imprimir">🖨️ Imprimir</button><button class="b" id="compartilhar">📤 Enviar cupom</button>
       ${p.cliente_tel ? '<button class="b" id="reenviar">Reenviar aviso</button>' : ''}
+      ${aberto && p.status !== 'saiu_entrega' ? '<button class="b" id="acrescentar">➕ Acrescentar item</button>' : ''}
+      ${aberto && p.modo === 'entrega' ? '<button class="b" id="mudar-end">📍 Mudar endereço</button>' : ''}
       ${aberto && dono() ? '<button class="b" id="editar">✏️ Itens</button>' : ''}
+      ${p.conversa_id ? '<button class="b" id="ver-conv">💬 Conversa</button>' : ''}
     </div>
+    ${p.alteracao ? '<div class="acoes-form" style="margin:-4px 0 10px"><button class="b v" id="alt-feita">✓ Alteração feita</button></div>' : ''}
     <p class="msg" id="pm"></p>
     <form class="f" id="obsf">${aberto && entregadores.length && p.modo === 'entrega' ? `<label>Entregador<select name="entregador"><option value="">—</option>${entregadores.map((e) => `<option ${p.entregador === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>` : ''}
       <label>Observação interna<textarea name="obs_interna" rows="2">${esc(p.obs_interna || '')}</textarea></label>${dono() && aberto ? `<label>Taxa de entrega (ajuste)<input name="taxa" inputmode="decimal" value="${moeda(p.taxa)}"></label>` : ''}<button class="b s">Salvar</button></form>
     ${p.cliente ? `<h3>Cliente</h3><div class="row"><div class="tx"><b>${esc(p.cliente.nome || p.nome)} · ${tel(p.cliente_tel)}</b><small>${p.cliente.pedidos} pedidos · ${brl(p.cliente.total_gasto)} · ${p.cliente.carimbos} carimbos</small>${p.cliente.obs_interna ? `<small style="color:var(--brasa)">📌 ${esc(p.cliente.obs_interna)}</small>` : ''}</div></div>` : ''}
-    <h3>Linha do tempo</h3><ul class="tl">${p.eventos.map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return `<li><span>${hora(e.criado_em)}</span>${e.tipo === 'criado' ? 'Pedido feito ' + (d.por ? 'por ' + esc(d.por) : 'pelo cardápio') : e.tipo === 'whatsapp' ? `WhatsApp (${esc(d.tipo)}): ${esc(d.status)}` : e.tipo === 'cancelado' ? `Cancelado por ${esc(d.por)}${d.motivo ? ': ' + esc(d.motivo) : ''}` : e.tipo === 'editado' ? `Itens editados por ${esc(d.por)} (${brl(d.de)} → ${brl(d.para)})` : `${esc(ST[d.para] || d.para)} por ${esc(d.por)}${d.desfez ? ' (desfez)' : ''}${d.previsao_min ? ' · ' + d.previsao_min + ' min' : ''}`}</li>`; }).join('')}</ul>`,
+    <h3>Linha do tempo</h3><ul class="tl">${p.eventos.map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return `<li><span>${hora(e.criado_em)}</span>${e.tipo === 'criado' ? 'Pedido feito ' + (d.por ? 'por ' + esc(d.por) : 'pelo cardápio') : e.tipo === 'whatsapp' ? `WhatsApp (${esc(d.tipo)}): ${esc(d.status)}` : e.tipo === 'cancelado' ? `Cancelado por ${esc(d.por)}${d.motivo ? ': ' + esc(d.motivo) : ''}` : e.tipo === 'editado' ? `Itens editados por ${esc(d.por)} (${brl(d.de)} → ${brl(d.para)})` : e.tipo === 'alteracao_pedida' ? `✏️ Cliente pediu alteração pelo WhatsApp: ${esc(d.resumo)}` : e.tipo === 'alteracao_feita' ? `Alteração feita, marcada por ${esc(d.por)}` : e.tipo === 'endereco' ? `Endereço mudado por ${esc(d.por)}: ${esc(d.para)}${d.taxa_de !== d.taxa_para ? ` (entrega ${brl(d.taxa_de)} → ${brl(d.taxa_para)})` : ''}` : e.tipo === 'acrescentado' ? `Acrescentado por ${esc(d.por)}: ${esc((d.itens || []).join(', '))} (${brl(d.de)} → ${brl(d.para)})` : `${esc(ST[d.para] || d.para)} por ${esc(d.por)}${d.desfez ? ' (desfez)' : ''}${d.previsao_min ? ' · ' + d.previsao_min + ' min' : ''}`}</li>`; }).join('')}</ul>`,
     aberto ? `${ac ? `<button class="b g ${ac[2]}" data-st="${ac[0]}">${ac[1]}</button>` : ''}<button class="b perigo" id="cancelar">Cancelar pedido</button>` : '', { tag: ` <span class="tag ${p.status === 'cancelado' ? 'cancel' : 'st'}">${ST[p.status]}</span>` });
   $$('[data-st]', $('#mod')).forEach((b) => b.onclick = () => mudarStatus(p, b.dataset.st, b));
   $('#imprimir').onclick = () => imprimirPedido(p.id);
   $('#compartilhar').onclick = () => compartilharCupom(p.id);
   const rv = $('#reenviar'); if (rv) rv.onclick = () => acao(async () => { const r = await api('/admin/pedidos/' + p.id + '/reenviar', { method: 'POST', body: {} }); if (r.whatsapp === 'enviado') $('#pm').textContent = 'Aviso reenviado ✅'; else { $('#pm').textContent = 'Envio automático desligado: abrindo o WhatsApp com a mensagem.'; window.open(`https://wa.me/${p.cliente_tel}?text=${encodeURIComponent(r.mensagem)}`, '_blank', 'noopener'); } });
   const ed = $('#editar'); if (ed) ed.onclick = () => editarItens(p);
+  const ac2 = $('#acrescentar'); if (ac2) ac2.onclick = () => acrescentarItens(p);
+  const me = $('#mudar-end'); if (me) me.onclick = () => mudarEndereco(p);
+  const vc = $('#ver-conv'); if (vc) vc.onclick = () => abrirConversa(p.conversa_id);
+  const af = $('#alt-feita'); if (af) af.onclick = () => acao(async () => { await api('/admin/pedidos/' + p.id + '/alteracao/feita', { method: 'POST', body: {} }); toast('Alteração marcada como feita'); fecharModal(false, true); pollPedidos(); });
   const cb = $('#cancelar'); if (cb) cb.onclick = () => folhaCancelar(p);
   $('#obsf').onsubmit = (e) => { e.preventDefault(); acao(async () => { const b = campo(e.target); if (b.taxa !== undefined) { const t = parseBRL(b.taxa); if (t == null) throw new Error('Taxa inválida'); b.taxa = t; } await api('/admin/pedidos/' + p.id, { method: 'PATCH', body: b }); modSujo = false; toast('Salvo'); pollPedidos(); }); };
 }
@@ -357,6 +367,74 @@ function editarItens(p) {
     '<button class="b p g" id="salvar-itens">Salvar itens</button>');
   $('#mod').onclick = (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const q = b.parentElement.querySelector('[data-q]'); q.textContent = Math.max(0, Math.min(50, +q.textContent + +b.dataset.d)); modSujo = true; };
   $('#salvar-itens').onclick = () => acao(async () => { const itens = $$('[data-item]').map((r) => ({ id: r.dataset.item, qtd: +r.querySelector('[data-q]').textContent })); const t = await api('/admin/pedidos/' + p.id + '/itens', { method: 'PUT', body: { itens } }); modSujo = false; fecharModal(false, true); toast(`Itens salvos · total ${brl(t.total)}`); pollPedidos(); });
+}
+
+/* ---------- alteração de pedido (17/11/2026): endereço novo e item a mais, pela equipe ---------- */
+const avisoAlterado = (p) => (p.status === 'novo' ? 'O cliente recebe o pedido já alterado na confirmação, quando você aceitar.' : 'O cliente recebe no WhatsApp o pedido alterado com o total novo (com o envio automático ligado).');
+async function mudarEndereco(p) {
+  const cfg = await acao(() => api('/cardapio')); if (!cfg) return;
+  const porKm = cfg.entrega?.por_distancia;
+  modal(`Endereço de ${esc(p.codigo)}`, `<form class="f" id="endf">
+      <label>Rua e número<input name="endereco" value="${esc(p.endereco || '')}" required></label>
+      <div class="l2"><label>Complemento<input name="complemento" value="${esc(p.complemento || '')}"></label><label>Referência<input name="referencia" value="${esc(p.referencia || '')}"></label></div>
+      <h3>Taxa de entrega (hoje ${brl(p.taxa)}${p.bairro ? ' · ' + esc(p.bairro) : ''})</h3>
+      <label class="chk"><input type="radio" name="taxa_por" value="manter" checked>Manter a taxa (mesmo bairro, só corrigiu o número ou o complemento)</label>
+      ${porKm ? `<label class="chk"><input type="radio" name="taxa_por" value="cep">Recalcular pelo CEP</label><label id="end-cep" hidden>CEP<input name="cep" inputmode="numeric" placeholder="11440-000" value="${esc(p.cep || '')}"></label>` : ''}
+      <label class="chk"><input type="radio" name="taxa_por" value="bairro">Bairro da lista</label>
+      <label id="end-bairro" hidden>Bairro<select name="bairro_id"><option value="">—</option>${(cfg.bairros || []).map((b) => `<option value="${esc(b.id)}">${esc(b.nome)} · ${brl(b.taxa)}</option>`).join('')}</select></label>
+      <p class="nota">${avisoAlterado(p)}</p><p class="msg ruim" id="end-erro"></p></form>`, '<button class="b p g" id="end-salvar">Salvar endereço</button>');
+  const f = $('#endf');
+  f.onchange = () => { const v = f.taxa_por.value; if ($('#end-cep')) $('#end-cep').hidden = v !== 'cep'; $('#end-bairro').hidden = v !== 'bairro'; modSujo = true; };
+  $('#end-salvar').onclick = () => acao(async () => {
+    const b = campo(f);
+    try { const r = await api('/admin/pedidos/' + p.id + '/endereco', { method: 'PUT', body: b }); modSujo = false; fecharModal(false, true); toast(`Endereço salvo${r.taxa !== p.taxa ? ' · entrega ' + brl(r.taxa) + ' · total ' + brl(r.total) : ''}`); pollPedidos(); }
+    catch (e) { $('#end-erro').textContent = e.message; }
+  });
+}
+async function acrescentarItens(p) {
+  const cat = await acao(() => api('/admin/catalogo')); if (!cat) return;
+  const prods = cat.categorias.filter((c) => c.ativo).flatMap((c) => c.produtos.filter((x) => x.ativo && !x.esgotado));
+  const linhas = [];
+  const precoBase = (x) => (x.preco_promo > 0 ? x.preco_promo : x.preco);
+  modal(`Acrescentar em ${esc(p.codigo)}`, `<div id="ac-linhas" class="lista"></div>
+    <div class="busca" style="margin-top:10px"><input id="ac-q" placeholder="Buscar produto" autocomplete="off"></div><div class="lista" id="ac-lista" style="max-height:42vh;overflow:auto"></div>
+    <p class="nota">${avisoAlterado(p)} Na cozinha, o que entrar agora aparece marcado com ➕.</p>`, '<button class="b p g" id="ac-salvar" disabled>Acrescentar</button>');
+  const desenhar = () => {
+    const tot = linhas.reduce((s, l) => s + l.preco * l.qtd, 0);
+    $('#ac-linhas').innerHTML = linhas.length ? '<h3>Vai entrar</h3>' + linhas.map((l, i) => `<div class="row"><div class="tx"><b>${esc(l.nome)}</b><small>${brl(l.preco)} cada</small></div><button type="button" class="ico" data-i="${i}" data-d="-1">−</button><b>${l.qtd}</b><button type="button" class="ico" data-i="${i}" data-d="1">+</button></div>`).join('') : '';
+    $('#ac-salvar').disabled = !linhas.length; $('#ac-salvar').textContent = linhas.length ? `Acrescentar · +${brl(tot)}` : 'Acrescentar';
+  };
+  const lista = () => { const q = ($('#ac-q').value || '').toLowerCase(); $('#ac-lista').innerHTML = prods.filter((x) => !q || x.nome.toLowerCase().includes(q)).slice(0, q ? 40 : 15).map((x) => `<div class="row clk" data-p="${x.id}"><div class="tx"><b>${esc(x.nome)}</b><small>${x.variacoes.length ? x.variacoes.map((v) => v.nome + ' ' + brl(v.preco)).join(' · ') : brl(precoBase(x))}</small></div><span class="ico">＋</span></div><div class="ac-op" data-op="${x.id}" hidden></div>`).join('') || '<p class="vazio">Nada com esse nome.</p>'; };
+  const opcoes = (x, el) => {
+    el.innerHTML = `${x.variacoes.length ? `<label>Tamanho<select name="variacao">${x.variacoes.map((v) => `<option value="${v.id}" data-p="${v.preco}">${esc(v.nome)} · ${brl(v.preco)}</option>`).join('')}</select></label>` : ''}
+      ${x.grupos.map((g) => `<div><b style="font-size:.85rem">${esc(g.nome)}${g.minimo ? ' (obrigatório)' : ''}</b>${g.opcoes.filter((o) => !o.esgotado).map((o) => `<label class="chk"><input type="${g.maximo > 1 ? 'checkbox' : 'radio'}" name="g-${g.id}" value="${o.id}" data-p="${o.preco_extra}">${esc(o.nome)}${o.preco_extra ? ' +' + brl(o.preco_extra) : ''}</label>`).join('')}</div>`).join('')}
+      <button type="button" class="b s v" data-add="${x.id}">Pôr no pedido</button>`;
+    el.hidden = false;
+  };
+  $('#ac-q').oninput = lista;
+  $('#mod').onclick = (e) => {
+    const d = e.target.closest('[data-d]');
+    if (d) { const l = linhas[+d.dataset.i]; l.qtd = Math.max(0, Math.min(50, l.qtd + +d.dataset.d)); if (!l.qtd) linhas.splice(+d.dataset.i, 1); return desenhar(); }
+    const add = e.target.closest('[data-add]');
+    if (add) {
+      const x = prods.find((y) => y.id === add.dataset.add), el = add.closest('.ac-op');
+      for (const g of x.grupos) if (el.querySelectorAll(`[name="g-${g.id}"]:checked`).length < g.minimo) return toast('Escolha ' + g.nome, { ruim: true });
+      const v = el.querySelector('[name="variacao"]')?.selectedOptions[0]; const ops = $$('input:checked', el);
+      linhas.push({ produto_id: x.id, variacao_id: v?.value || null, opcoes: ops.map((o) => o.value), qtd: 1, preco: (v ? +v.dataset.p : precoBase(x)) + ops.reduce((s, o) => s + +o.dataset.p, 0), nome: x.nome + (v ? ' ' + v.textContent.split(' ·')[0] : '') + (ops.length ? ' (' + ops.map((o) => o.parentElement.textContent.trim().split(' +')[0]).join(', ') + ')' : '') });
+      el.hidden = true; modSujo = true; return desenhar();
+    }
+    const r = e.target.closest('[data-p]');
+    if (r && r.classList.contains('row')) {
+      const x = prods.find((y) => y.id === r.dataset.p); if (!x) return;
+      if (!x.variacoes.length && !x.grupos.length) { const l = linhas.find((y) => y.produto_id === x.id && !y.variacao_id && !y.opcoes.length); if (l) l.qtd++; else linhas.push({ produto_id: x.id, nome: x.nome, qtd: 1, preco: precoBase(x), opcoes: [] }); modSujo = true; return desenhar(); }
+      const el = $(`[data-op="${x.id}"]`); if (el.hidden) opcoes(x, el); else el.hidden = true;
+    }
+  };
+  $('#ac-salvar').onclick = () => acao(async () => {
+    const r = await api('/admin/pedidos/' + p.id + '/itens', { method: 'POST', body: { itens: linhas.map((l) => ({ produto_id: l.produto_id, variacao_id: l.variacao_id || undefined, opcoes: l.opcoes, qtd: l.qtd })) } });
+    modSujo = false; fecharModal(false, true); toast(`Acrescentado · total ${brl(r.total)}`); pollPedidos();
+  });
+  lista(); desenhar();
 }
 
 /* ---------- impressão no próprio app e cupom por compartilhar ---------- */
@@ -654,7 +732,7 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       <div class="l2"><label>Testar um CEP<input name="cep_teste" inputmode="numeric" placeholder="11441-080"></label><button type="button" class="b s" id="testar-cep" style="align-self:end">Calcular</button></div><p class="msg" id="cep-teste-msg"></p>`, 'pelo CEP'); })()}
     ${sec('bairros', 'Bairros (para quem não sabe o CEP)', `<div class="bloco" id="bairros">${bairros.map((b) => `<div class="lin" data-bid="${b.id}" style="grid-template-columns:minmax(0,1fr) 80px 56px 44px"><input name="b_nome" value="${esc(b.nome)}"><input name="b_taxa" inputmode="decimal" value="${moeda(b.taxa)}"><label class="sw"><input type="checkbox" name="b_ativo" ${b.ativo ? 'checked' : ''} aria-label="ativo"></label><button type="button" class="rm" aria-label="Tirar">×</button></div>`).join('')}<button type="button" class="b s add" id="addb">+ bairro</button></div>`, 'desligue um bairro sem apagar')}
     ${sec('msgs', 'Mensagens no WhatsApp', `<small style="opacity:.75">Pode usar: {nome} {codigo} {itens} {total} {modo} {pagamento} {tempo} {loja} {motivo} {link}</small>
-      ${[['recebido', 'Pedido recebido (no ato, sem dados do pedido)'], ['confirmacao', 'Confirmação ao aceitar'], ['saiu_entrega', 'Saiu para entrega'], ['pronto_retirada', 'Pronto para retirar'], ['servido', 'Servido na mesa'], ['cancelado', 'Cancelado']].map(([k, n]) => `<div><div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:600">${n}<label class="sw"><input type="checkbox" name="env.${k}" ${c.mensagens.enviar[k] !== false ? 'checked' : ''}>enviar</label></div><textarea name="msg.${k}" rows="3" aria-label="${n}">${esc(c.mensagens[k])}</textarea></div>`).join('')}`, 'só valem com o envio automático ligado')}
+      ${[['recebido', 'Pedido recebido (no ato, sem dados do pedido)'], ['confirmacao', 'Confirmação ao aceitar'], ['saiu_entrega', 'Saiu para entrega'], ['pronto_retirada', 'Pronto para retirar'], ['servido', 'Servido na mesa'], ['cancelado', 'Cancelado'], ['alterado', 'Pedido alterado (endereço ou item a mais, depois de aceito)']].map(([k, n]) => `<div><div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:600">${n}<label class="sw"><input type="checkbox" name="env.${k}" ${c.mensagens.enviar[k] !== false ? 'checked' : ''}>enviar</label></div><textarea name="msg.${k}" rows="3" aria-label="${n}">${esc(c.mensagens[k])}</textarea></div>`).join('')}`, 'só valem com o envio automático ligado')}
     ${sec('clube', 'Clube Trem Bão', `<label class="chk"><input type="checkbox" name="ativo" ${c.clube.ativo ? 'checked' : ''}>Ativo</label><div class="l2"><label>Pedidos para ganhar<input name="meta" inputmode="numeric" value="${c.clube.meta}"></label><label>Prêmio<input name="premio" value="${esc(c.clube.premio)}"></label></div><label>Texto no cardápio<input name="texto" value="${esc(c.clube.texto)}"></label>`)}
     ${sec('qr', 'Link do cardápio nos QR codes', `<label>URL base (deixe vazio para usar este endereço)<input name="url_cardapio" value="${esc(c.loja.url_cardapio || '')}" placeholder="https://restaurantemineirao.com.br/cardapio/"></label><small style="opacity:.75">Mude antes de imprimir os QR das mesas: depois de plastificado não dá para trocar.</small>`)}`;
   $('#app').onclick = (e) => {
@@ -680,7 +758,7 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       if (id === 'horarios') { const horarios = {}; $$('.dia', f).forEach((d) => { horarios[d.dataset.dia] = $$('.turno', d).map((t) => [t.querySelector('[name=abre]').value, t.querySelector('[name=fecha]').value]).filter((t) => t[0] && t[1]); }); body = { horarios }; }
       if (id === 'pag') body = { loja: { pagamentos: $$('[name=pag]:checked', f).map((x) => x.value), modos: $$('[name=modo]:checked', f).map((x) => x.value) } };
       if (id === 'bairros') { await api('/admin/bairros', { method: 'PUT', body: $$('#bairros .lin').map((l) => ({ id: l.dataset.bid || '', nome: l.querySelector('[name=b_nome]').value, taxa: parseBRL(l.querySelector('[name=b_taxa]').value) || 0, ativo: l.querySelector('[name=b_ativo]').checked })) }); msg.className = 'msg bom'; msg.textContent = 'Bairros salvos ✅'; return; }
-      if (id === 'msgs') body = { mensagens: { ...Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].map((k) => [k, v('msg.' + k)])), enviar: Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].map((k) => [k, f.elements['env.' + k].checked])) } };
+      if (id === 'msgs') body = { mensagens: { ...Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado', 'alterado'].map((k) => [k, v('msg.' + k)])), enviar: Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado', 'alterado'].map((k) => [k, f.elements['env.' + k].checked])) } };
       if (id === 'clube') body = { clube: { ativo: f.elements.ativo.checked, meta: +v('meta'), premio: v('premio'), texto: v('texto') } };
       if (id === 'qr') body = { loja: { url_cardapio: v('url_cardapio').trim() } };
       if (id === 'entrega') {
@@ -815,7 +893,7 @@ VIEWS.mais = { fn: async () => {
 const MOTIVO_IA = {
   pediu_pessoa: 'pediu para falar com alguém', reclamacao: 'reclamação', problema_pedido: 'problema com pedido', cancelamento: 'cancelamento ou troca',
   pagamento: 'pagamento', comprovante: 'mandou comprovante', encomenda: 'encomenda grande ou evento', reserva: 'reserva', alergia: 'alergia ou restrição',
-  pedido: 'pedido para fechar', preco: 'quer saber o preço', outro: 'outro assunto', motivo_nao_informado: 'sem motivo informado',
+  alteracao_pedido: 'quer mudar o pedido', pedido: 'pedido para fechar', preco: 'quer saber o preço', outro: 'outro assunto', motivo_nao_informado: 'sem motivo informado',
   falha_tecnica: 'falha técnica', ia_indisponivel: 'a IA não conseguiu responder', ia_sem_chave: 'IA sem chave', limite_de_gasto: 'teto de gasto do dia',
   ia_resposta_ilegivel: 'resposta da IA ilegível', ia_acao_invalida: 'resposta da IA inválida', ia_ficou_em_silencio: 'a IA não soube responder', ia_sem_resposta: 'a IA não escreveu resposta',
 };
