@@ -132,6 +132,9 @@ legend small{font:600 .7rem var(--f-texto);letter-spacing:0;text-transform:none;
 .chip-cupom button{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:50%;width:28px;height:28px;font-size:1rem;line-height:1}
 .msg{font-size:.84rem;margin-top:6px;font-weight:600;color:var(--selo)}
 .msg.ruim{color:var(--brasa)}
+.mini-link{background:none;border:0;color:var(--brasa);text-decoration:underline;font:inherit;font-size:.86rem;font-weight:600;padding:8px 0;min-height:40px;cursor:pointer}
+.cep-info{font-size:.9rem;font-weight:600;margin:6px 0 0;color:var(--selo)}
+.cep-info.ruim{color:var(--brasa)}
 .tot{margin-top:14px;background:#fff;border-radius:18px;padding:12px 14px;display:grid;gap:6px;font-size:.92rem}
 .tot div{display:flex;justify-content:space-between}
 .tot .g{font-weight:800;font-size:1.1rem;border-top:1.5px dashed rgba(138,90,53,.3);padding-top:8px;margin-top:4px}
@@ -226,7 +229,16 @@ footer a{color:var(--brasa);font-weight:700}
     <label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required placeholder="Como a gente te chama?" enterkeyhint="next"><span class="err"></span></label>
     <label class="campo"><span>Seu WhatsApp <small id="tel-dica">(a confirmação chega nele)</small></span><input name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="(13) 99999-9999" enterkeyhint="next"><span class="err"></span></label>
     <div id="campo-entrega">
-      <label class="campo"><span>Bairro</span><select name="bairro_id"></select><span class="err"></span></label>
+      <div id="bloco-cep">
+        <label class="campo"><span>CEP</span><input name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" enterkeyhint="next"><span class="err"></span></label>
+        <p class="cep-info" id="cep-info" aria-live="polite" hidden></p>
+        <button type="button" class="mini-link" id="sem-cep">Não sei meu CEP</button>
+      </div>
+      <div id="bloco-bairro">
+        <label class="campo"><span>Bairro</span><select name="bairro_id"></select><span class="err"></span></label>
+        <label class="campo" id="campo-bairro-outro" hidden><span>Qual é o seu bairro?</span><input name="bairro_outro" autocomplete="off" placeholder="Ex.: Jardim Primavera" enterkeyhint="next"><span class="err"></span></label>
+        <button type="button" class="mini-link" id="com-cep" hidden>Usar o CEP</button>
+      </div>
       <div class="l2"><label class="campo"><span>Rua</span><input name="rua" autocomplete="address-line1" placeholder="Rua, avenida…" enterkeyhint="next"><span class="err"></span></label><label class="campo"><span>Número</span><input name="numero" inputmode="numeric" autocomplete="off" placeholder="Nº" enterkeyhint="next"><span class="err"></span></label></div>
       <div class="l2"><label class="campo"><span>Complemento</span><input name="complemento" autocomplete="address-line2" placeholder="Apto, bloco, casa" enterkeyhint="next"></label><label class="campo"><span>Referência</span><input name="referencia" placeholder="Perto de…" enterkeyhint="next"></label></div>
     </div>
@@ -273,6 +285,7 @@ const MESA_K = URLQ.get('k') || sessionStorage.getItem('mn_mesa_k') || '';
 if (URLQ.get('mesa')) { try { sessionStorage.setItem('mn_mesa', MESA); sessionStorage.setItem('mn_mesa_k', MESA_K); } catch {} }
 const lerLs = (k, def) => { try { return JSON.parse(MN.ls.get(k)) ?? def; } catch { return def; } };
 
+let semCep = false, cota = null, cepT = null, cepSeq = 0; // entrega pelo CEP (ver cotar)
 let DADOS = null, PROD = {}, carrinho = [], cupom = null, cliente = lerLs('mn_cliente', {}), idem = null, enviando = false, ultimoTel = '';
 { const salvo = lerLs('mn_carrinho3', null); if (salvo && Date.now() - (salvo.ts || 0) < 12 * 3600e3) carrinho = salvo.linhas || []; }
 // cadastro pelo link da IA: mesmo número salvo aqui só completa o que falta; outro número troca tudo
@@ -281,7 +294,7 @@ const preenchimento = !C_TOKEN ? null : fetch('../api/cliente/link?c=' + encodeU
   const d = String(j.telefone).slice(2), local = String(cliente.telefone || '').replace(/\D/g, '');
   const tel = '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4);
   const end = String(j.endereco || ''), i = end.lastIndexOf(',');
-  const doServidor = { nome: j.nome || '', telefone: tel, bairro_nome: j.bairro || '', rua: i > 0 ? end.slice(0, i).trim() : end.trim(), numero: i > 0 ? end.slice(i + 1).trim() : '', complemento: j.complemento || '', referencia: j.referencia || '' };
+  const doServidor = { nome: j.nome || '', telefone: tel, bairro_nome: j.bairro || '', rua: i > 0 ? end.slice(0, i).trim() : end.trim(), numero: i > 0 ? end.slice(i + 1).trim() : '', complemento: j.complemento || '', referencia: j.referencia || '', cep: j.cep ? String(j.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2') : '' };
   if (local && (local === d || local === '55' + d)) { for (const [k, v] of Object.entries(doServidor)) if (v && !cliente[k]) cliente[k] = v; }
   else cliente = Object.fromEntries(Object.entries(doServidor).filter(([, v]) => v));
   MN.ls.set('mn_cliente', JSON.stringify(cliente));
@@ -337,7 +350,7 @@ function renderLoja() {
   st.classList.toggle('fechado', !sit.aberto);
   st.querySelector('span').textContent = sit.texto;
   const entrega = L.modos.includes('entrega');
-  $('#meta').innerHTML = `<span>🕚 ${esc(L.horarios)}</span>${entrega ? `<span>🛵 ~${L.tempo_entrega} min · taxa ${L.taxa_minima ? 'a partir de ' + brl(L.taxa_minima) : 'grátis'}</span>` : ''}${L.pedido_minimo ? `<span>🧺 mínimo ${brl(L.pedido_minimo)}</span>` : ''}<span>⭐ 4,7 Google</span>`;
+  $('#meta').innerHTML = `<span>🕚 ${esc(L.horarios)}</span>${entrega ? `<span>🛵 ~${L.tempo_entrega} min · ${DADOS.entrega?.por_distancia && DADOS.entrega.faixas ? 'entrega ' + esc(DADOS.entrega.faixas) : 'taxa ' + (L.taxa_minima ? 'a partir de ' + brl(L.taxa_minima) : 'grátis')}</span>` : ''}${L.pedido_minimo && entrega ? `<span>🧺 mínimo pra entrega ${brl(L.pedido_minimo)}</span>` : ''}<span>⭐ 4,7 Google</span>`;
   $('#demo').hidden = !L.demonstrativo;
   const f = $('#faixa-fechado');
   f.hidden = sit.aberto && !L.aviso;
@@ -537,36 +550,77 @@ function renderForm() {
   const padrao = MESA && MESA_K && modos.includes('mesa') ? 'mesa' : (cliente.modo && modos.includes(cliente.modo) ? cliente.modo : modos[0]);
   $('#modos').innerHTML = modos.map((m) => `<label><input type="radio" name="modo" value="${m}" ${m === padrao ? 'checked' : ''}><span>${nomes[m]}</span></label>`).join('');
   $('#pagamentos').innerHTML = L.pagamentos.map((p, i) => `<label><input type="radio" name="pag" value="${esc(p)}" ${(cliente.pagamento ? cliente.pagamento === p : !i) ? 'checked' : ''}><span>${esc(p)}</span></label>`).join('');
-  form.bairro_id.innerHTML = '<option value="">Escolha o bairro</option>' + DADOS.bairros.map((b) => `<option value="${b.id}" data-taxa="${b.taxa}">${esc(b.nome)} · ${b.taxa ? 'entrega ' + brl(b.taxa) : 'entrega grátis'}</option>`).join('');
+  form.bairro_id.innerHTML = '<option value="">Escolha o bairro</option>' + DADOS.bairros.map((b) => `<option value="${b.id}" data-taxa="${b.taxa}">${esc(b.nome)} · ${b.taxa ? 'entrega ' + brl(b.taxa) : 'entrega grátis'}</option>`).join('')
+    + '<option value="outro">Meu bairro não está aqui (taxa a confirmar)</option>';
+  semCep = !DADOS.entrega?.por_distancia || Boolean(cliente.bairro_id && !cliente.cep);
   if (MESA) form.mesa.value = MESA;
   if (!cliente.bairro_id && cliente.bairro_nome) { const b = DADOS.bairros.find((x) => x.nome.toLowerCase() === cliente.bairro_nome.toLowerCase()); if (b) cliente.bairro_id = String(b.id); }
-  for (const k of ['nome', 'telefone', 'bairro_id', 'rua', 'numero', 'complemento', 'referencia']) if (cliente[k] && form[k]) form[k].value = cliente[k];
+  for (const k of ['nome', 'telefone', 'bairro_id', 'rua', 'numero', 'complemento', 'referencia', 'bairro_outro']) if (cliente[k] && form[k]) form[k].value = cliente[k];
+  if (cliente.cep) { form.cep.value = cliente.cep; mascaraCep(form.cep); cotar(); }
   ajustarForm();
 }
 function ajustarForm() {
   const modo = form.modo?.value;
   $('#campo-entrega').hidden = modo !== 'entrega';
+  $('#bloco-cep').hidden = semCep; $('#bloco-bairro').hidden = !semCep;
+  $('#com-cep').hidden = !DADOS?.entrega?.por_distancia;
+  $('#campo-bairro-outro').hidden = form.bairro_id.value !== 'outro';
   $('#campo-mesa').hidden = modo !== 'mesa';
   $('#campo-troco').hidden = form.pag?.value !== 'Dinheiro';
   $('#pag-dica').textContent = modo === 'entrega' ? 'na entrega' : modo === 'mesa' ? 'na mesa' : 'no balcão';
   $('#tel-dica').textContent = modo === 'mesa' ? '(opcional, pra receber os avisos)' : '(a confirmação chega nele)';
   form.telefone.required = modo !== 'mesa';
-  $('#nota-pe').textContent = modo === 'entrega' ? 'A confirmação do pedido chega no seu WhatsApp. A taxa de entrega já está no total; o tempo é uma previsão.' : modo === 'mesa' ? 'O pedido vai direto pra cozinha e chega na sua mesa.' : 'A confirmação chega no seu WhatsApp. Retire no balcão quando avisarmos.';
+  $('#nota-pe').textContent = modo === 'entrega' ? (semCep && form.bairro_id.value === 'outro' ? 'A confirmação do pedido chega no seu WhatsApp, já com a taxa de entrega do seu bairro e o total.' : 'A confirmação do pedido chega no seu WhatsApp. A taxa de entrega já está no total; o tempo é uma previsão.') : modo === 'mesa' ? 'O pedido vai direto pra cozinha e chega na sua mesa.' : 'A confirmação chega no seu WhatsApp. Retire no balcão quando avisarmos.';
   atualizar();
 }
 form.addEventListener('change', (e) => { ajustarForm(); if (['telefone'].includes(e.target.name)) revalidarCupom(); });
 form.telefone.addEventListener('input', () => mascaraTel(form.telefone));
+// entrega pelo CEP (api/entrega.js): rua, bairro, distância e taxa; o servidor refaz a conta no pedido
+function mascaraCep(el) { const d = digitos(el.value).slice(0, 8); el.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
+async function cotar() {
+  const d = digitos(form.cep.value), info = $('#cep-info');
+  cota = null;
+  if (d.length !== 8) { info.hidden = true; atualizar(); return; }
+  const seq = ++cepSeq;
+  info.hidden = false; info.className = 'cep-info'; info.textContent = 'Procurando o CEP…';
+  atualizar();
+  try {
+    const j = await (await fetch('../api/entrega/cep/' + d, { cache: 'no-store' })).json();
+    if (seq !== cepSeq) return;
+    if (!j.ok || j.fora_da_area) { info.className = 'cep-info ruim'; info.textContent = j.erro || j.motivo_fora; }
+    else {
+      cota = j;
+      if (j.rua && (!form.rua.value.trim() || form.rua.dataset.auto === '1')) { form.rua.value = j.rua; form.rua.dataset.auto = '1'; }
+      info.className = 'cep-info';
+      info.textContent = `📍 ${[j.rua, j.bairro].filter(Boolean).join(' · ')} · ~${String(j.km).replace('.', ',')} km · entrega ${j.taxa ? brl(j.taxa) : 'grátis'}`;
+    }
+  } catch { if (seq === cepSeq) { info.className = 'cep-info ruim'; info.textContent = 'Não consegui consultar o CEP. Tenta de novo ou toca em "Não sei meu CEP".'; } }
+  atualizar();
+}
+form.cep.addEventListener('input', () => { mascaraCep(form.cep); clearTimeout(cepT); cepT = setTimeout(cotar, 300); });
+form.rua.addEventListener('input', () => { form.rua.dataset.auto = ''; });
+$('#sem-cep').addEventListener('click', () => { semCep = true; ajustarForm(); form.bairro_id.focus(); });
+$('#com-cep').addEventListener('click', () => { semCep = false; ajustarForm(); form.cep.focus(); });
 form.telefone.addEventListener('blur', () => { if (digitos(form.telefone.value).length >= 10) carimbos(form.telefone.value); });
 form.cupom.addEventListener('input', () => { if (cupom) { cupom = null; $('#cupom-chip').innerHTML = ''; atualizar(); } $('#cupom-msg').textContent = ''; });
 form.cupom.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupom(); } });
 form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.name !== 'cupom') { e.preventDefault(); const campos = $$('input:not([hidden]):not([readonly]), select, textarea', form).filter((i) => !i.closest('[hidden]') && i.type !== 'radio'); const i = campos.indexOf(e.target); (campos[i + 1] || $('#enviar')).focus(); } });
 
-function taxaAtual() { if (form.modo?.value !== 'entrega') return 0; const o = form.bairro_id.selectedOptions[0]; return o ? Number(o.dataset.taxa || 0) : 0; }
+function taxaAtual() {
+  if (form.modo?.value !== 'entrega') return 0;
+  if (!semCep) return cota ? Number(cota.taxa || 0) : 0;
+  const o = form.bairro_id.selectedOptions[0];
+  return o && o.value !== 'outro' ? Number(o.dataset.taxa || 0) : 0;
+}
+function entregaTxt(taxa) {
+  if (!semCep) return cota ? brl(taxa) : 'coloque o CEP';
+  return form.bairro_id.value === 'outro' ? 'a confirmar' : form.bairro_id.value ? brl(taxa) : 'escolha o bairro';
+}
 function descontoAtual() { if (!cupom) return 0; if (cupom.tipo === 'percentual') return Math.round(subtotal() * cupom.valor) / 100; if (cupom.tipo === 'valor') return Math.min(cupom.valor, subtotal()); return 0; }
 function atualizar(avisos) {
   const n = carrinho.reduce((a, l) => a + l.qtd, 0);
   const sub = subtotal(), taxa = taxaAtual(), desc = descontoAtual(), L = DADOS?.loja;
-  const falta = L && L.pedido_minimo > sub ? L.pedido_minimo - sub : 0;
+  const falta = L && form.modo?.value === 'entrega' && L.pedido_minimo > sub ? L.pedido_minimo - sub : 0;
   $('#barra').hidden = !n;
   $('#bn').textContent = n; $('#bt').textContent = brl(sub);
   $('#bfalta').hidden = !falta; $('#bfalta').textContent = falta ? `faltam ${brl(falta)} pro mínimo` : '';
@@ -580,7 +634,7 @@ function atualizar(avisos) {
   $('#tot').innerHTML = `<div><span>Subtotal</span><span>${brl(sub)}</span></div>
     ${cupom?.brinde ? `<div style="color:var(--selo)"><span>🎁 ${esc(cupom.brinde)}</span><span>R$ 0,00</span></div>` : ''}
     ${desc ? `<div style="color:var(--selo)"><span>Desconto</span><span>− ${brl(desc)}</span></div>` : ''}
-    ${form.modo?.value === 'entrega' ? `<div><span>Entrega</span><span>${form.bairro_id?.value ? brl(taxa) : 'escolha o bairro'}</span></div>` : ''}
+    ${form.modo?.value === 'entrega' ? `<div><span>Entrega</span><span>${entregaTxt(taxa)}</span></div>` : ''}
     ${falta ? `<div style="color:var(--brasa)"><span>Pedido mínimo ${brl(L.pedido_minimo)}</span><span>faltam ${brl(falta)}</span></div>` : ''}
     <div class="g"><span>Total</span><span>${brl(sub - desc + taxa)}</span></div>`;
   $('#troco-total').textContent = `(total ${brl(sub - desc + taxa)})`;
@@ -609,7 +663,7 @@ async function aplicarCupom() {
 }
 $('#aplicar').addEventListener('click', aplicarCupom);
 
-const CAMPO = { bairro: 'bairro_id', pagamento: 'pag', endereco: 'rua', horario: null, itens: null, limite: null, mesa: 'mesa' };
+const CAMPO = { cep: 'cep', bairro_outro: 'bairro_outro', bairro: 'bairro_id', pagamento: 'pag', endereco: 'rua', horario: null, itens: null, limite: null, mesa: 'mesa' };
 function marcarErro(nome, msg) {
   const el = form[nome]; if (!el) return;
   const campo = el.closest?.('.campo') || el.closest?.('.seg')?.closest('fieldset');
@@ -625,7 +679,10 @@ function validar() {
   if (form.modo.value !== 'mesa' && (t.length < 10 || t.length > 11)) erros.push(['telefone', 'WhatsApp com DDD, ex.: (13) 99999-9999']);
   if (form.modo.value === 'mesa' && t && (t.length < 10 || t.length > 11)) erros.push(['telefone', 'WhatsApp com DDD']);
   if (form.modo.value === 'entrega') {
-    if (!form.bairro_id.value) erros.push(['bairro_id', 'Escolha o bairro']);
+    if (!semCep && digitos(form.cep.value).length !== 8) erros.push(['cep', 'Coloca o CEP (ou toca em "Não sei meu CEP")']);
+    else if (!semCep && !cota) erros.push(['cep', $('#cep-info').textContent || 'Confere o CEP']);
+    if (semCep && !form.bairro_id.value) erros.push(['bairro_id', 'Escolha o bairro']);
+    if (semCep && form.bairro_id.value === 'outro' && form.bairro_outro.value.trim().length < 2) erros.push(['bairro_outro', 'Qual é o seu bairro?']);
     if (form.rua.value.trim().length < 3) erros.push(['rua', 'Coloca a rua']);
     if (!form.numero.value.trim()) erros.push(['numero', 'Nº']);
   }
@@ -647,7 +704,7 @@ form.addEventListener('submit', async (e) => {
   if (!validar()) return;
   const endereco = form.modo.value === 'entrega' ? `${form.rua.value.trim()}, ${form.numero.value.trim()}` : '';
   const corpo = {
-    nome: form.nome.value.trim(), telefone: form.telefone.value, modo: form.modo.value, mesa: form.mesa.value, k: MESA_K, bairro_id: form.bairro_id.value, endereco, complemento: form.complemento.value.trim(), referencia: form.referencia.value.trim(),
+    nome: form.nome.value.trim(), telefone: form.telefone.value, modo: form.modo.value, mesa: form.mesa.value, k: MESA_K, bairro_id: semCep ? form.bairro_id.value : '', cep: digitos(form.cep.value), bairro_outro: semCep && form.bairro_id.value === 'outro' ? form.bairro_outro.value.trim() : '', endereco, complemento: form.complemento.value.trim(), referencia: form.referencia.value.trim(),
     pagamento: form.pag.value, troco_para: form.troco_para.value, obs: form.obs.value.trim(), cupom: cupom ? cupom.codigo : '', origem: MN.origem, origem_primeira: MN.ls.get('mn_origem_1') || MN.origem, idem,
     itens: carrinho.map((l) => ({ produto_id: l.produto_id, variacao_id: l.variacao_id, opcoes: l.opcoes, qtd: l.qtd })),
   };
@@ -664,7 +721,7 @@ form.addEventListener('submit', async (e) => {
       return;
     }
     MN.ev('whatsapp_order', { valor: j.total, itens: carrinho.length, cupom: corpo.cupom, pedido: j.codigo, origem: MN.origem });
-    cliente = { nome: corpo.nome, telefone: corpo.telefone, bairro_id: corpo.bairro_id, rua: form.rua.value.trim(), numero: form.numero.value.trim(), complemento: corpo.complemento, referencia: corpo.referencia, modo: corpo.modo, pagamento: corpo.pagamento, pedidos: (cliente.pedidos || 0) + 1 };
+    cliente = { nome: corpo.nome, telefone: corpo.telefone, bairro_id: corpo.bairro_id, cep: corpo.cep && !semCep ? form.cep.value : '', bairro_outro: corpo.bairro_outro, rua: form.rua.value.trim(), numero: form.numero.value.trim(), complemento: corpo.complemento, referencia: corpo.referencia, modo: corpo.modo, pagamento: corpo.pagamento, pedidos: (cliente.pedidos || 0) + 1 };
     MN.ls.set('mn_cliente', JSON.stringify(cliente));
     const k = new URLSearchParams(j.acompanhar.split('?')[1]).get('k');
     MN.ls.set('mn_ultimo_pedido', JSON.stringify({ codigo: j.codigo, k, ts: Date.now() }));
@@ -685,7 +742,7 @@ function mostrarOk(j) {
     ${j.brinde ? `<p>🎁 <b>${esc(j.brinde)}</b></p>` : ''}
     <p>${enviado ? '<b>A gente te avisa no WhatsApp</b> assim que a cozinha aceitar.' : 'O pedido já está no painel da cozinha. Pra receber as atualizações no WhatsApp, manda a mensagem já pronta:'}</p>
     ${enviado ? '' : `<a class="btn btn-zap" href="${MN.zap(j.mensagem)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Confirmar no WhatsApp</a>`}
-    <p style="margin-top:14px">Previsão: <b>${j.tempo} min</b>. Total <b>${brl(j.total)}</b>.</p>
+    <p style="margin-top:14px">Previsão: <b>${j.tempo} min</b>. Total <b>${brl(j.total)}</b>${j.taxa_pendente ? ' + a entrega, que a equipe confirma por aqui' : ''}.</p>
     ${j.pix ? `<div class="pixbox"><b>Chave Pix</b><div><code id="pix-chave">${esc(j.pix)}</code><button type="button" id="copiar-pix">Copiar</button></div></div>` : ''}
     <a class="btn btn-linha" href="${esc(j.acompanhar.replace('/pedido/', '../pedido/'))}">Acompanhar o pedido</a>
     ${DADOS.clube.ativo && j.carimbos != null ? `<p style="margin-top:14px;font-size:.85rem">Clube Trem Bão: <b>${j.carimbos} de ${j.meta}</b> carimbos.</p>` : ''}`;

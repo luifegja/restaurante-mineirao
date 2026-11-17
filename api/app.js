@@ -15,6 +15,7 @@ import { rotasWhatsapp } from './whatsapp.js';
 import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
 import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 import { lerTokenCliente } from './cliente-link.js';
+import { cotarEntrega, faixasTexto } from './entrega.js';
 
 export function criarApp(obterDb = (env) => d1(env.DB)) {
   const app = new Hono().basePath('/api');
@@ -89,7 +90,10 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const { semana } = diaHora();
     const { pausado: _p, pausa_motivo: _m, pausa_ate: _a, entregadores: _e, imprimir_ao_aceitar: _i, ...loja } = cfg.loja;
     return {
-      loja: { ...loja, situacao: situacao(cfg), horarios: horariosTexto(cfg), prato_do_dia: cfg.prato_do_dia[semana] || '', taxa_minima: bairros.length ? Math.min(...bairros.map((b) => b.taxa)) : 0 },
+      loja: { ...loja, situacao: situacao(cfg), horarios: horariosTexto(cfg), prato_do_dia: cfg.prato_do_dia[semana] || '',
+        taxa_minima: cfg.entrega.por_distancia ? Math.min(...cfg.entrega.faixas.map((f) => Number(f.taxa) || 0), Number(cfg.entrega.taxa_acima) || 0) : bairros.length ? Math.min(...bairros.map((b) => b.taxa)) : 0 },
+      // entrega por distância (api/entrega.js): o cardápio pede o CEP; a lista de bairros fica para quem não sabe
+      entrega: { por_distancia: Boolean(cfg.entrega.por_distancia), faixas: faixasTexto(cfg.entrega, (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',')) },
       clube: cfg.clube, bairros, cupom_destaque: destaque || null,
       categorias: cat.categorias.map((ct) => ({ id: ct.id, nome: ct.nome, descricao: ct.descricao, ativo: ct.ativo, produtos: ct.produtos })),
       whatsapp_automatico: whatsappAutomatico(c.env),
@@ -108,16 +112,24 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     return c.json(r || { erro: 'Informe o cupom.' }, r ? 200 : 400);
   });
 
+  // entrega pelo CEP (api/entrega.js): rua, bairro, distância e taxa. O pedido refaz a conta no servidor.
+  app.get('/entrega/cep/:cep', async (c) => {
+    await limitar(db(c), 'cep:' + ipDe(c), 40, 600);
+    const cfg = await lerConfig(db(c));
+    if (!cfg.entrega.por_distancia) return c.json({ ok: false, erro: 'Entrega por bairro: escolha na lista.' });
+    return c.json(await cotarEntrega(db(c), cfg, c.req.param('cep')), 200, { 'cache-control': 'no-store' });
+  });
+
   // link da IA (?c=…): o cadastro deste número para preencher o cardápio (api/cliente-link.js)
   app.get('/cliente/link', async (c) => {
     await limitar(db(c), 'clilink:' + ipDe(c), 30, 600);
     const tel = await lerTokenCliente(segredoMesa(c), c.req.query('c'));
     const semCache = { 'cache-control': 'no-store' };
     if (!tel) return c.json({ ok: false }, 200, semCache);
-    const cli = await db(c).get('SELECT nome, bairro, endereco, complemento, referencia FROM clientes WHERE telefone = ?', [tel]);
+    const cli = await db(c).get('SELECT nome, bairro, endereco, complemento, referencia, cep FROM clientes WHERE telefone = ?', [tel]);
     const conv = cli?.nome ? null : await db(c).get("SELECT nome FROM ia_conversas WHERE canal = 'whatsapp' AND telefone = ?", [tel]);
     return c.json({ ok: true, telefone: tel, nome: cli?.nome || conv?.nome || null, bairro: cli?.bairro || null, endereco: cli?.endereco || null,
-      complemento: cli?.complemento || null, referencia: cli?.referencia || null }, 200, semCache);
+      complemento: cli?.complemento || null, referencia: cli?.referencia || null, cep: cli?.cep || null }, 200, semCache);
   });
 
   app.get('/clube/:tel', async (c) => {
@@ -141,7 +153,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
       if (automatico && pedido.cliente_tel) rodarDepois(c, () => notificar(c.env, db(c), cfg, pedido, itens, 'recebido', { base: baseUrl(c) }));
       else await db(c).run("UPDATE pedidos SET whatsapp_status = ? WHERE id = ?", [pedido.cliente_tel ? 'indisponivel' : 'pulado', pedido.id]);
     }
-    return c.json({ codigo: pedido.codigo, numero: pedido.numero, total: pedido.total, brinde: pedido.brinde, repetido,
+    return c.json({ codigo: pedido.codigo, numero: pedido.numero, total: pedido.total, brinde: pedido.brinde, repetido, taxa_pendente: pedido.taxa_pendente ? 1 : 0,
       tempo: pedido.previsao_min || (pedido.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada),
       whatsapp: automatico && pedido.cliente_tel ? 'enviando' : 'indisponivel', mensagem: mensagemCliente(cfg, pedido, itens), carimbos, meta: cfg.clube.meta,
       pix: pedido.pagamento === 'Pix' ? cfg.loja.pix : '', acompanhar: `/pedido/?c=${pedido.codigo}&k=${pedido.token}` });
@@ -181,6 +193,14 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const usuario = c.get('usuario');
     const sets = ['status = ?', 'usuario_id = ?'], vals = [novo, usuario.id];
     if (['confirmado', 'preparando'].includes(novo) && !p.aceito_em) { sets.push('aceito_em = ?'); vals.push(t); }
+    let taxaDefinida = null;
+    if (novo === 'preparando' && p.taxa_pendente) {
+      // "meu bairro não está aqui": a equipe define a taxa ao aceitar, e a confirmação já sai com o total certo
+      taxaDefinida = dinheiro(extra.taxa);
+      if (taxaDefinida == null || taxaDefinida < 0 || taxaDefinida > 300) throw new ErroPedido(`Defina a taxa de entrega para ${p.bairro || 'o bairro do cliente'} antes de aceitar.`, 'taxa');
+      p.taxa = arred(taxaDefinida); p.total = arred(Number(p.subtotal) - Number(p.desconto || 0) + p.taxa); p.taxa_pendente = 0;
+      sets.push('taxa = ?', 'total = ?', 'taxa_pendente = 0'); vals.push(p.taxa, p.total);
+    }
     if (novo === 'preparando' && extra.previsao_min != null) { const pm = Math.max(5, Math.min(180, Math.round(Number(extra.previsao_min)) || 0)); if (pm) { sets.push('previsao_min = ?'); vals.push(pm); p.previsao_min = pm; } }
     if (['saiu_entrega', 'pronto_retirada', 'servido'].includes(novo) && !p.pronto_em) { sets.push('pronto_em = ?'); vals.push(t); }
     if (FECHADOS.includes(novo)) { sets.push('finalizado_em = ?'); vals.push(t); }
@@ -190,7 +210,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const ok = await db(c).run(`UPDATE pedidos SET ${sets.join(', ')} WHERE id = ? AND status = ?`, vals);
     if (!ok) throw new ErroPedido('Esse pedido acabou de ser alterado por outra pessoa. Atualize a tela.', 'status', 409);
     const ops = [['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)',
-      [uid(), p.id, novo === 'cancelado' ? 'cancelado' : 'status', JSON.stringify({ de: p.status, para: novo, por: usuario.nome, motivo, previsao_min: p.previsao_min || undefined }), t]]];
+      [uid(), p.id, novo === 'cancelado' ? 'cancelado' : 'status', JSON.stringify({ de: p.status, para: novo, por: usuario.nome, motivo, previsao_min: p.previsao_min || undefined, taxa_definida: taxaDefinida ?? undefined }), t]]];
+    if (taxaDefinida && p.cliente_tel) ops.push(['UPDATE clientes SET total_gasto = total_gasto + ? WHERE telefone = ?', [p.taxa, p.cliente_tel]]);
     if (novo === 'cancelado') ops.push(...ajustesCancelamento(p, -1));
     await db(c).batch(ops);
     const depois = { ...p, status: novo, cancelado_motivo: motivo || p.cancelado_motivo };
@@ -268,7 +289,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (b.impresso !== undefined) { sets.push('impresso = ?'); vals.push(b.impresso ? 1 : 0); }
     if (b.entregador !== undefined) { sets.push('entregador = ?'); vals.push(texto(b.entregador, 40) || null); }
     if (b.previsao_min !== undefined && !b.status && ABERTOS.includes(p.status)) { sets.push('previsao_min = ?'); vals.push(Math.max(5, Math.min(180, Math.round(Number(b.previsao_min)) || 0)) || null); }
-    if (b.taxa !== undefined && c.get('usuario').papel === 'dono' && ABERTOS.includes(p.status)) {
+    if (b.taxa !== undefined && !b.status && c.get('usuario').papel === 'dono' && ABERTOS.includes(p.status)) {
       const taxa = dinheiro(b.taxa);
       if (taxa == null || taxa < 0) throw new ErroPedido('Taxa inválida.', 'taxa');
       const total = arred(p.subtotal - p.desconto + taxa);
@@ -716,7 +737,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const p = await db(c).get('SELECT * FROM pedidos WHERE codigo = ?', [texto(c.req.param('codigo'), 12).toUpperCase()]);
     if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
     c.set('usuario', { id: 'api', nome: texto(b.por, 40) || 'Integração', papel: 'equipe' });
-    await mudarStatus(c, p, String(b.status || ''), { motivo: b.motivo, previsao_min: b.previsao_min });
+    await mudarStatus(c, p, String(b.status || ''), { motivo: b.motivo, previsao_min: b.previsao_min, taxa: b.taxa });
     return c.json({ ok: true });
   });
   v1.get('/clientes/:tel', async (c) => {

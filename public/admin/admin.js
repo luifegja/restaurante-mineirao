@@ -249,11 +249,11 @@ function cardPedido(p, { hist = false, plano = false, cozinha = false } = {}) {
   const ac = !hist && !plano && acaoDe(p);
   const mod = MODO[p.modo] || ['', p.modo];
   return `<div class="card ${p.status === 'novo' && !plano ? 'novo' : ''}" ${plano ? 'style="box-shadow:none;cursor:default"' : `data-id="${p.id}"`}>
-    <div class="faixa ${p.modo}"><span>${mod[0]} ${p.modo === 'mesa' ? 'Mesa ' + esc(p.mesa) : mod[1]}${p.modo === 'entrega' && p.bairro ? ' · ' + esc(p.bairro) : ''}</span><span class="cod">${esc(p.codigo)}</span></div>
+    <div class="faixa ${p.modo}"><span>${mod[0]} ${p.modo === 'mesa' ? 'Mesa ' + esc(p.mesa) : mod[1]}${p.modo === 'entrega' && p.bairro ? ' · ' + esc(p.bairro) : ''}${p.modo === 'entrega' && p.distancia_km ? ' · ' + String(p.distancia_km).replace('.', ',') + ' km' : ''}${p.taxa_pendente ? ' · <b>taxa a confirmar</b>' : ''}</span><span class="cod">${esc(p.codigo)}</span></div>
     <div class="corpo">
     <div class="cab">${seloTempo(p)}${o[1] ? `<span class="tag ${o[0]}">${esc(o[1])}</span>` : ''}<span class="tag ${p.status === 'cancelado' ? 'cancel' : p.status === 'entregue' ? 'ok' : 'st'}">${ST[p.status]}</span>${hist ? `<span class="sub" style="margin-left:auto">${dataBr(p.dia)} ${hora(p.criado_em)}</span>` : ''}</div>
     ${cozinha ? '' : `<div class="quem">${esc(p.nome)} <span class="sub">${tel(p.cliente_tel)}</span></div>`}
-    ${p.modo === 'entrega' && !cozinha ? `<div class="sub">${esc(p.endereco || '')}${p.complemento ? ', ' + esc(p.complemento) : ''}${p.referencia ? ' · ' + esc(p.referencia) : ''}</div>` : ''}
+    ${p.modo === 'entrega' && !cozinha ? `<div class="sub">${esc(p.endereco || '')}${p.complemento ? ', ' + esc(p.complemento) : ''}${p.referencia ? ' · ' + esc(p.referencia) : ''}${p.cep ? ' · CEP ' + esc(String(p.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')) : ''} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco, p.bairro, 'Guarujá - SP'].filter(Boolean).join(', '))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">mapa</a></div>` : ''}
     <ul>${p.itens.map((i) => `<li>${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}</li>`).join('')}</ul>
     ${p.brinde ? `<div class="brinde">🎁 ${esc(p.brinde)}</div>` : ''}
     ${p.obs ? `<div class="obs">📝 ${esc(p.obs)}</div>` : ''}
@@ -309,9 +309,14 @@ async function mudarStatus(p, novo, btn, extra = {}) {
 }
 function folhaPrevisao(p) {
   const padrao = p.modo === 'entrega' ? S.tempos.entrega : S.tempos.retirada;
-  modal(`Aceitar ${esc(p.codigo)}`, `<p style="font-size:.95rem;opacity:.85">Em quanto tempo fica pronto${p.modo === 'entrega' ? ' e chega' : ''}? O cliente recebe a confirmação com essa previsão.</p>
+  const pend = p.modo === 'entrega' && p.taxa_pendente;
+  modal(`Aceitar ${esc(p.codigo)}`, `${pend ? `<form class="f" onsubmit="return false"><label>Taxa de entrega para <b>${esc(p.bairro || 'o bairro do cliente')}</b> (R$)<input id="taxa-pend" inputmode="decimal" placeholder="Ex.: 10,00"></label><p class="nota">O cliente escolheu "meu bairro não está aqui". A confirmação já sai com o total com essa taxa.</p></form>` : ''}<p style="font-size:.95rem;opacity:.85">Em quanto tempo fica pronto${p.modo === 'entrega' ? ' e chega' : ''}? O cliente recebe a confirmação com essa previsão.</p>
     <div class="opcoes-rapidas" style="margin-top:10px">${[padrao, padrao + 10, padrao + 20, padrao + 40].map((m, i) => `<button type="button" class="b ${i ? '' : 'p'}" data-prev="${m}">${m} min${i ? '' : ' (padrão)'}</button>`).join('')}</div>`);
-  $$('[data-prev]').forEach((b) => b.onclick = () => { modSujo = false; mudarStatus(p, 'preparando', b, { previsao_min: +b.dataset.prev }); });
+  $$('[data-prev]').forEach((b) => b.onclick = () => {
+    const extra = { previsao_min: +b.dataset.prev };
+    if (pend) { const t = parseBRL($('#taxa-pend').value); if (t == null || t < 0) { toast('Coloque a taxa de entrega antes de aceitar'); $('#taxa-pend').focus(); return; } extra.taxa = t; }
+    modSujo = false; mudarStatus(p, 'preparando', b, extra);
+  });
 }
 function folhaCancelar(p) {
   const motivos = ['Acabou um item', 'Fora da área de entrega', 'Cliente pediu pra cancelar', 'Não conseguimos contato', 'Pedido de teste / engano'];
@@ -640,7 +645,14 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
     ${sec('horarios', 'Horários', `<div class="hor">${DIAS.map((n, i) => { const ts = c.horarios[i] || []; return `<div class="dia" data-dia="${i}"><b>${n}</b><div><div class="turnos">${ts.map(turno).join('')}</div>${ts.length ? '' : '<small style="opacity:.7">Fechado</small>'}<button type="button" class="b s addt" style="margin-top:6px">+ turno</button></div></div>`; }).join('')}</div><small style="opacity:.75">Sem turno = fechado. Turno que passa da meia-noite (ex.: 18:00–01:00) funciona.</small>`, 'quando a loja recebe pedidos')}
     ${sec('pag', 'Pagamento e modos', `<div>${PAG.map((p) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" name="pag" value="${p}" ${c.loja.pagamentos.includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div>
       <div>${[['entrega', 'Entrega'], ['retirada', 'Retirada'], ['mesa', 'Mesa (QR)']].map(([k, n]) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" name="modo" value="${k}" ${c.loja.modos.includes(k) ? 'checked' : ''}>${n}</label>`).join('')}</div>`)}
-    ${sec('bairros', 'Bairros e taxa de entrega', `<div class="bloco" id="bairros">${bairros.map((b) => `<div class="lin" data-bid="${b.id}" style="grid-template-columns:minmax(0,1fr) 80px 56px 44px"><input name="b_nome" value="${esc(b.nome)}"><input name="b_taxa" inputmode="decimal" value="${moeda(b.taxa)}"><label class="sw"><input type="checkbox" name="b_ativo" ${b.ativo ? 'checked' : ''} aria-label="ativo"></label><button type="button" class="rm" aria-label="Tirar">×</button></div>`).join('')}<button type="button" class="b s add" id="addb">+ bairro</button></div>`, 'desligue um bairro sem apagar')}
+    ${(() => { const E = c.entrega, fx = [...E.faixas, {}, {}, {}].slice(0, 3); return sec('entrega', 'Taxa de entrega por distância', `<label class="chk"><input type="checkbox" name="por_distancia" ${E.por_distancia ? 'checked' : ''}>Calcular a taxa pela distância: o cliente coloca o CEP no cardápio</label>
+      <p class="nota">Faixas em ordem: até tantos km, tal taxa. Depois da última faixa vale a taxa de cima. Quem não sabe o CEP escolhe o bairro na lista (seção Bairros) ou "meu bairro não está aqui", e aí a taxa é definida ao aceitar.</p>
+      ${fx.map((f, i) => `<div class="l2"><label>Até (km)<input name="fx_km_${i}" inputmode="decimal" value="${f.ate_km != null ? String(f.ate_km).replace('.', ',') : ''}"></label><label>Taxa (R$)<input name="fx_taxa_${i}" inputmode="decimal" value="${f.taxa != null ? moeda(f.taxa) : ''}"></label></div>`).join('')}
+      <div class="l3"><label>Acima da última faixa (R$)<input name="taxa_acima" inputmode="decimal" value="${moeda(E.taxa_acima)}"></label><label>Distância máxima (km; 0 = sem limite)<input name="raio_max_km" inputmode="decimal" value="${String(E.raio_max_km).replace('.', ',')}"></label><label>Cidades atendidas<input name="cidades" value="${esc((E.cidades || []).join(', '))}"></label></div>
+      <div class="l2"><label>Restaurante: latitude<input name="lat" inputmode="decimal" value="${E.origem.lat}"></label><label>Longitude<input name="lng" inputmode="decimal" value="${E.origem.lng}"></label></div>
+      <p class="nota"><a href="https://www.google.com/maps?q=${E.origem.lat},${E.origem.lng}" target="_blank" rel="noopener">Conferir o ponto no mapa</a>. Se não estiver em cima do restaurante: no Google Maps, toque e segure no restaurante e copie os dois números que aparecem (latitude, longitude).</p>
+      <div class="l2"><label>Testar um CEP<input name="cep_teste" inputmode="numeric" placeholder="11441-080"></label><button type="button" class="b s" id="testar-cep" style="align-self:end">Calcular</button></div><p class="msg" id="cep-teste-msg"></p>`, 'pelo CEP'); })()}
+    ${sec('bairros', 'Bairros (para quem não sabe o CEP)', `<div class="bloco" id="bairros">${bairros.map((b) => `<div class="lin" data-bid="${b.id}" style="grid-template-columns:minmax(0,1fr) 80px 56px 44px"><input name="b_nome" value="${esc(b.nome)}"><input name="b_taxa" inputmode="decimal" value="${moeda(b.taxa)}"><label class="sw"><input type="checkbox" name="b_ativo" ${b.ativo ? 'checked' : ''} aria-label="ativo"></label><button type="button" class="rm" aria-label="Tirar">×</button></div>`).join('')}<button type="button" class="b s add" id="addb">+ bairro</button></div>`, 'desligue um bairro sem apagar')}
     ${sec('msgs', 'Mensagens no WhatsApp', `<small style="opacity:.75">Pode usar: {nome} {codigo} {itens} {total} {modo} {pagamento} {tempo} {loja} {motivo} {link}</small>
       ${[['recebido', 'Pedido recebido (no ato, sem dados do pedido)'], ['confirmacao', 'Confirmação ao aceitar'], ['saiu_entrega', 'Saiu para entrega'], ['pronto_retirada', 'Pronto para retirar'], ['servido', 'Servido na mesa'], ['cancelado', 'Cancelado']].map(([k, n]) => `<div><div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:600">${n}<label class="sw"><input type="checkbox" name="env.${k}" ${c.mensagens.enviar[k] !== false ? 'checked' : ''}>enviar</label></div><textarea name="msg.${k}" rows="3" aria-label="${n}">${esc(c.mensagens[k])}</textarea></div>`).join('')}`, 'só valem com o envio automático ligado')}
     ${sec('clube', 'Clube Trem Bão', `<label class="chk"><input type="checkbox" name="ativo" ${c.clube.ativo ? 'checked' : ''}>Ativo</label><div class="l2"><label>Pedidos para ganhar<input name="meta" inputmode="numeric" value="${c.clube.meta}"></label><label>Prêmio<input name="premio" value="${esc(c.clube.premio)}"></label></div><label>Texto no cardápio<input name="texto" value="${esc(c.clube.texto)}"></label>`)}
@@ -648,6 +660,15 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
   $('#app').onclick = (e) => {
     if (e.target.classList.contains('addt')) { const dia = e.target.closest('.dia'); dia.querySelector('.turnos').insertAdjacentHTML('beforeend', turno()); dia.querySelector('small')?.remove(); }
     else if (e.target.classList.contains('rm')) e.target.closest('.turno, .lin')?.remove();
+    else if (e.target.id === 'testar-cep') {
+      // usa a configuração SALVA (salve antes de testar uma mudança)
+      const m = $('#cep-teste-msg'), d = String(e.target.closest('form').elements.cep_teste.value).replace(/\D/g, '');
+      m.className = 'msg'; m.textContent = 'Calculando…';
+      api('/entrega/cep/' + d).then((j) => {
+        m.className = j.ok && !j.fora_da_area ? 'msg bom' : 'msg ruim';
+        m.textContent = !j.ok ? j.erro : j.fora_da_area ? j.motivo_fora : `${[j.rua, j.bairro, j.cidade].filter(Boolean).join(' · ')} · ~${String(j.km).replace('.', ',')} km · taxa ${j.taxa ? 'R$ ' + moeda(j.taxa) : 'grátis'}${j.nivel === 'bairro' ? ' (ponto do bairro, não da rua)' : ''}`;
+      }).catch((err) => { m.className = 'msg ruim'; m.textContent = err?.message || 'Não deu para consultar agora'; });
+    }
     else if (e.target.id === 'addb') e.target.insertAdjacentHTML('beforebegin', '<div class="lin" style="grid-template-columns:minmax(0,1fr) 80px 56px 44px"><input name="b_nome" placeholder="Bairro"><input name="b_taxa" inputmode="decimal" placeholder="R$"><label class="sw"><input type="checkbox" name="b_ativo" checked aria-label="ativo"></label><button type="button" class="rm" aria-label="Tirar">×</button></div>');
   };
   $('#app').onsubmit = (e) => {
@@ -662,6 +683,11 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       if (id === 'msgs') body = { mensagens: { ...Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].map((k) => [k, v('msg.' + k)])), enviar: Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].map((k) => [k, f.elements['env.' + k].checked])) } };
       if (id === 'clube') body = { clube: { ativo: f.elements.ativo.checked, meta: +v('meta'), premio: v('premio'), texto: v('texto') } };
       if (id === 'qr') body = { loja: { url_cardapio: v('url_cardapio').trim() } };
+      if (id === 'entrega') {
+        const faixas = [0, 1, 2].map((i) => ({ ate_km: parseBRL(v('fx_km_' + i)), taxa: parseBRL(v('fx_taxa_' + i)) })).filter((x) => x.ate_km > 0 && x.taxa != null);
+        body = { entrega: { por_distancia: f.elements.por_distancia.checked, faixas, taxa_acima: parseBRL(v('taxa_acima')) ?? 0, raio_max_km: parseBRL(v('raio_max_km')) ?? 0,
+          cidades: v('cidades').split(',').map((x) => x.trim()).filter(Boolean), origem: { lat: Number(String(v('lat')).replace(',', '.')), lng: Number(String(v('lng')).replace(',', '.')) } } };
+      }
       const cfg = await api('/admin/config', { method: 'PUT', body });
       S.cfgEntregadores = cfg.loja.entregadores || [];
       msg.className = 'msg bom'; msg.textContent = 'Salvo ✅'; pollPedidos();
