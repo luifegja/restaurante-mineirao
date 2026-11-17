@@ -40,7 +40,8 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 - A regra de negócio fica na API: `api/ia/nucleo.js` (quem responde, eco da IA, equipe pelo celular pausa a IA, trava, espera, lote, vigia), `prompt.js` (o prompt, fonte única), `guardas.js` (preço barrado enquanto o cardápio for demonstrativo, links, formato), `modelo.js` (proxy OpenAI `/api/v1/llm`, uso e custo, teto diário, áudio e foto) e `rotas.js` (`/api/v1/ia/*` para o n8n; `/api/admin/ia/*` para o painel). Tabelas `ia_*`; configuração em `config.ia` (nasce desligada e em modo de teste; só muda pela tela, que guarda versão).
 - O n8n do prod-2 orquestra: 6 fluxos `mineirao - *` gerados por `python3 n8n/build/gera_exports.py` (nunca editar o JSON; spec em `n8n/specs/`). O n8n só guarda o `API_TOKEN`: a chave da OpenAI e a da Evolution ficam na API.
 - Mudou fluxo ou regra da IA: `npm test`, `npm run test:pg` e o ensaio `bash testes/n8n/roda.sh` (n8n 2.45.3 descartável, 13 cenários) verdes antes de subir.
-- Prod-2: `deploy/prod-2/ia-n8n.sh` (importar/atualizar; `--ativar`), `ia-webhook.sh` (WhatsApp → n8n), `ia-chave.sh` (OPENAI_API_KEY). Ordem para ligar em `docs/IA.md`. Nunca avisar a equipe pelo número do restaurante: a fila "pede atendente" é no painel.
+- Prod-2: `deploy/prod-2/ia-n8n.sh` (importar/atualizar; `--ativar`), `ia-webhook.sh` (WhatsApp → n8n), `ia-chave.sh` (OPENAI_API_KEY). Ordem para ligar em `docs/IA.md`. Aviso à equipe: painel e, se a dona ligar, **um grupo** do WhatsApp (`api/avisos.js`, tela Avisos no WhatsApp); nunca pessoas uma a uma pelo número do restaurante (regra 9 do imobtrack).
+- Alteração de pedido (17/11): motivo `alteracao_pedido` → faixa no pedido (`pedidos.alteracao`); a equipe muda endereço e acrescenta item no painel (`PUT /api/admin/pedidos/:id/endereco`, `POST .../itens`); o cliente aceito recebe a mensagem `alterado`. A equipe responde pelo painel (`POST /api/admin/ia/conversas/:id/enviar`). Pendências e ideias: `docs/ROADMAP.md`.
 
 ## Fonte única
 - Tokens/componentes: `public/assets/ds.css` (o render das peças e dos vídeos também usa).
@@ -65,7 +66,7 @@ Porta de entrada para quem chega: `README.md` e `docs/HANDOFF.md`.
 Brutos (reels baixados com yt-dlp), frames e saídas intermediárias ficam fora do git (ver .gitignore). Dependências Python em `requirements.txt` (+ ffmpeg); não são necessárias na VPS.
 
 ## Regras
-- Só foto/vídeo real do restaurante. Nunca banco de imagem ou IA de comida.
+- Só foto/vídeo real do restaurante no site e nas peças. Nunca banco de imagem. Exceção (17/11/2026, Luiz e Vítor): no **cardápio**, onde ainda não houver foto real, pode ir foto de IA, sempre com a caixa "Foto feita por IA" marcada (selo "imagem ilustrativa"), aprovada pela dona e trocada quando a real chegar.
 - Preços: os reais vêm das legendas do Instagram (2026). O cardápio online é **demonstrativo** até o restaurante validar.
 - Nada de depoimento inventado. Os comentários do site são comentários reais do Instagram, sem @.
 - Proposta: mensalidade de R$ 2.259 por R$ 1.259/mês, contrato mínimo de 3 meses. Cases: Elite Top Team, WFSA e Bom Beef (só entregas, sem métricas).

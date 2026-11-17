@@ -25,6 +25,47 @@ naquela conversa.
 O passo a passo de [Como ligar](#como-ligar-passo-a-passo) foi seguido até o passo 8. Falta o 9 (ligar para
 todos), quando os testes estiverem bons.
 
+## Novidades de 17/11/2026 (pedidos do Luiz no grupo)
+
+**Alteração de pedido** (endereço errado, item a mais no meio do preparo):
+- A IA tem um motivo novo para chamar a equipe, `alteracao_pedido`. Antes de chamar, ela junta o que a cozinha
+  precisa: o pedido, o endereço completo ou o item com tamanho. Ela nunca diz que já mudou e não fala o valor novo.
+- O pedido ganha a faixa vermelha **"✏️ Cliente pediu alteração"** no quadro e no modo cozinha, com o resumo, até
+  alguém tocar em **"✓ Alteração feita"**. A conversa entra na fila "Pedem atendente", como antes.
+- No pedido, a dona e a equipe têm:
+  - **📍 Mudar endereço**: manter a taxa, recalcular pelo CEP ou escolher o bairro da lista. A taxa é sempre do
+    servidor, e o cadastro do cliente fica com o endereço certo.
+  - **➕ Acrescentar item**: o preço vem do servidor, e o item aparece com ➕ na cozinha e no cupom impresso.
+  - **💬 Conversa**: abre a conversa do WhatsApp daquele cliente.
+- Pedido já aceito: o cliente recebe a mensagem **"pedido alterado"** com o que mudou e o total novo. O texto é
+  editável em Configurações → Mensagens. Pedido ainda "novo" não recebe essa mensagem, porque a confirmação ao
+  aceitar já vai com tudo.
+- Pedido que já saiu para entrega: o endereço ainda muda (é urgente, por causa do entregador), mas item a mais vira
+  pedido novo.
+
+**Conversar pelo painel:**
+- Na conversa há uma caixa **"Responder ao cliente"**. A mensagem sai pelo WhatsApp do restaurante, e o painel
+  mostra quem escreveu.
+- Responder conta como "a equipe respondeu": a conversa sai da fila e a IA para pelo tempo dos Ajustes.
+- O chat atualiza sozinho enquanto está aberto.
+- Novas pausas de **15 min, 30 min e 1 h**, além das de 2, 6, 12 e 24 h e de "até devolver". Valem nos Ajustes e no
+  "Assumir".
+- Quando a pausa vence, a IA volta lendo as últimas 30 mensagens: o que a equipe e o cliente falaram, inclusive pelo
+  celular.
+
+**Avisos da equipe no WhatsApp** (`api/avisos.js`; tela Mais → 📣 Avisos no WhatsApp, só a dona):
+- Os avisos vão para **um grupo** da equipe, criado pelo número do restaurante ou escolhido numa lista.
+- Avisos: cliente pede atendente, alteração de pedido, pedido novo parado sem aceitar há N min, e a IA parou (sem
+  crédito, teto do dia, erro). Pedido novo e cancelado são opcionais e começam desligados.
+- O mesmo assunto em 30 min vira um aviso só. Há um teto por hora (20). Aviso com mais de 3 h é descartado.
+- O aviso sai na hora, e o vigia de 1 minuto repete o que ficou na fila.
+- Nasce **desligado**. A decisão está em [Decisões](#decisões-e-por-quê), item 8.
+
+**Foto de IA no cardápio:** só com o selo "imagem ilustrativa". É uma caixa no produto, no painel.
+
+**Clube Trem Bão:** o lançamento é sem o clube (desmarcar em Configurações). O que falta para religar com prêmio em
+reais, e a IA respondendo "quantos faltam", está em [ROADMAP.md](ROADMAP.md).
+
 ## O que foi feito
 
 1. **Na API do Mineirão (`api/ia/`)**, a parte que decide:
@@ -85,7 +126,8 @@ envio. Assim a regra fica testada no `npm test`, e a chave da OpenAI e a da Evol
 |---|---|
 | Chave geral **desligada** | a mensagem fica registrada em Conversas; ninguém responde sozinho (a equipe, pelo celular, como hoje) |
 | **Modo de teste** ligado | a IA só responde os telefones da lista; os outros ficam como acima |
-| Alguém da **equipe responde pelo celular** | a IA fica quieta naquela conversa por 6 h (ajustável: 2, 6, 12, 24 h ou "até devolver"). Cada resposta da equipe renova o prazo |
+| Alguém da **equipe responde pelo celular ou pelo painel** | a IA fica quieta naquela conversa por 6 h (ajustável: 15 min, 30 min, 1, 2, 6, 12, 24 h ou "até devolver"). Cada resposta da equipe renova o prazo. Quando volta, a IA lê o que foi conversado |
+| Cliente quer **mudar um pedido** (endereço, item a mais) | a IA junta a mudança e chama a equipe; o pedido ganha a faixa "cliente pediu alteração" na cozinha; a equipe muda no painel e o cliente recebe "pedido alterado" com o total |
 | A IA **chama a equipe** | o cliente recebe um aviso curto ("Vou chamar alguém da equipe…"); a conversa entra na fila **Pedem atendente** e o painel toca em loop até alguém tocar na tela. A IA não responde mais ali até alguém devolver |
 | **Erro técnico** (n8n, OpenAI fora, teto de gasto do dia) | a conversa vai para a fila com o motivo "falha técnica" (o painel avisa que não foi decisão do atendimento). No erro do modelo, o cliente recebe o aviso de que a equipe vai responder |
 | **Fora do horário** | por padrão a IA responde e diz quando abre (desligável nos Ajustes) |
@@ -97,6 +139,7 @@ envio. Assim a regra fica testada no `npm test`, e a chave da OpenAI e a da Evol
 Quando a IA chama a equipe, os motivos são:
 - o cliente pediu uma pessoa;
 - reclamação ou problema com pedido;
+- **alteração de pedido** (endereço, acrescentar, tirar ou trocar item);
 - cancelamento;
 - pagamento ou comprovante;
 - encomenda grande ou reserva;
@@ -286,7 +329,11 @@ aba "Uso e custo" mostra o real.
    não pedida pelo número principal é o padrão que baniu número no imobtrack, por isso o limite: uma vez por link,
    loja aberta, link de até 3 h. Mora na API (`followupsDevidos` em `nucleo.js`, chamada pelo vigia a cada minuto),
    sem fluxo novo no n8n.
-8. **Aviso para a equipe só pelo painel**, nunca pelo WhatsApp do restaurante (regra 9 do imobtrack).
+8. **Aviso para a equipe: painel e um grupo do WhatsApp, nunca pessoas uma a uma.** Até 16/11 era só o painel (regra
+   9 do imobtrack: aviso a pessoas, uma a uma, pelo número de atendimento foi o gatilho do banimento da Garcia). Em
+   17/11 o Luiz pediu avisos no WhatsApp, e o Vítor escolheu um **grupo pelo número do restaurante**, ciente do
+   risco. É o mesmo desenho do Beach Club (WF-26): só grupo, poucos tipos, um aviso por assunto em 30 min, teto por
+   hora e descarte do que estiver velho. O mais seguro seria um chip só de avisos ([ROADMAP.md](ROADMAP.md)).
 9. **Erro vira atendimento humano na hora** (WF-ERR), em vez de esperar o cliente mandar outra mensagem.
 10. **Fluxos importados desativados.** A primeira importação é pela CLI do n8n, que mantém os ids fixos. As
     atualizações vão pela API do n8n, porque a CLI desativaria tudo.
