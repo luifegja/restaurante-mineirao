@@ -142,6 +142,31 @@ async function evolution(env, caminho, init) {
   return j;
 }
 
+/** Telefone (com o 9) → número como o WhatsApp conhece (sem o 9 nas contas antigas); sem WhatsApp fica de fora. */
+async function numerosReais(env, tels) {
+  const j = await evolution(env, '/chat/whatsappNumbers/{i}', { method: 'POST', body: JSON.stringify({ numbers: tels }) }).catch(() => null);
+  if (!Array.isArray(j)) return Object.fromEntries(tels.map((t) => [t, t])); // sem a consulta, tenta como está
+  const out = {};
+  for (const t of tels) {
+    const x = j.find((y) => String(y?.number || '').replace(/\D/g, '') === t) || j[tels.indexOf(t)];
+    if (x?.exists && typeof x.jid === 'string') out[t] = x.jid.split('@')[0];
+  }
+  return out;
+}
+
+/** Quem foi pedido e não está no grupo (devolve os números como pedidos). */
+async function foraDoGrupo(env, jid, numeros) {
+  const g = await evolution(env, `/group/findGroupInfos/{i}?groupJid=${encodeURIComponent(jid)}`, { method: 'GET' }).catch(() => null);
+  if (!g || !Array.isArray(g.participants)) return [];
+  const dentro = new Set(g.participants.flatMap((p) => [p.phoneNumber, p.jid, p.id]).filter(Boolean).map((x) => String(x).split('@')[0]));
+  return numeros.filter((n) => !dentro.has(n));
+}
+
+async function convite(env, jid) {
+  const j = await evolution(env, `/group/inviteCode/{i}?groupJid=${encodeURIComponent(jid)}`, { method: 'GET' }).catch(() => null);
+  return typeof j?.inviteUrl === 'string' ? j.inviteUrl : j?.inviteCode ? 'https://chat.whatsapp.com/' + j.inviteCode : null;
+}
+
 export function rotasAvisos({ auditar }) {
   const r = new Hono();
   const db = (c) => c.get('db');
@@ -177,18 +202,31 @@ export function rotasAvisos({ auditar }) {
     return c.json(lista.sort((a, b) => a.nome.localeCompare(b.nome)));
   });
 
-  // cria o grupo pelo número do restaurante com a equipe que vai receber os avisos
+  // cria o grupo pelo número do restaurante com a equipe que vai receber os avisos. Antes, pergunta ao WhatsApp o
+  // número REAL de cada um (conta antiga não tem o nono dígito: 17/11, o (49) 99822-2592 é 554998222592 lá e ficou
+  // de fora). Quem não entra (privacidade "quem pode me adicionar em grupos") volta na resposta, com o link de convite.
   r.post('/grupo', async (c) => {
     const b = await corpo(c);
     const nome = texto(b.nome, 60) || 'Avisos Mineirão';
     const tels = [...new Set((Array.isArray(b.telefones) ? b.telefones : String(b.telefones || '').split(/[\n,;]+/)).map((t) => normalizarTel(t)).filter(Boolean))].slice(0, 20);
     if (!tels.length) throw new ErroPedido('Coloque pelo menos um telefone da equipe.', 'telefones');
-    const j = await evolution(c.env, '/group/create/{i}', { method: 'POST', body: JSON.stringify({ subject: nome, description: 'Avisos automáticos do sistema do Mineirão (pedidos e atendimento). Só a equipe.', participants: tels }) });
+    const reais = await numerosReais(c.env, tels);
+    const comZap = tels.filter((t) => reais[t]);
+    if (!comZap.length) throw new ErroPedido('Nenhum desses telefones tem WhatsApp.', 'telefones');
+    const j = await evolution(c.env, '/group/create/{i}', { method: 'POST', body: JSON.stringify({ subject: nome, description: 'Avisos automáticos do sistema do Mineirão (pedidos e atendimento). Só a equipe.', participants: comZap.map((t) => reais[t]) }) });
     const jid = j?.id || j?.groupJid || j?.gid || j?.groupMetadata?.id;
     if (typeof jid !== 'string' || !jid.endsWith('@g.us')) throw new ErroPedido('O grupo foi pedido, mas a Evolution não devolveu o endereço dele. Use "Escolher grupo".', 'whatsapp', 502);
     const cfg = await gravarConfig(db(c), { avisos: { grupo_jid: jid, grupo_nome: nome } });
-    await auditar(c, 'criou o grupo de avisos', 'avisos', null, { nome, membros: tels.length });
-    return c.json(cfg.avisos);
+    const fora = [...tels.filter((t) => !reais[t]), ...(await foraDoGrupo(c.env, jid, comZap.map((t) => reais[t])))];
+    await auditar(c, 'criou o grupo de avisos', 'avisos', null, { nome, pedidos: tels.length, fora: fora.length });
+    return c.json({ ...cfg.avisos, fora: fora.map((t) => telBonito(t)), convite: fora.length ? await convite(c.env, jid) : null });
+  });
+
+  // link de convite do grupo escolhido (para quem não pôde ser adicionado)
+  r.get('/convite', async (c) => {
+    const cfg = (await lerConfig(db(c))).avisos;
+    if (!cfg.grupo_jid) throw new ErroPedido('Escolha ou crie o grupo primeiro.', 'grupo_jid');
+    return c.json({ convite: await convite(c.env, cfg.grupo_jid) });
   });
 
   // aviso de teste: sai na hora, mesmo com os avisos desligados (só precisa do grupo)

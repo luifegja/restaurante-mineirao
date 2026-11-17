@@ -844,6 +844,10 @@ test('avisos da equipe: só grupo, criado pelo número; chamada, alteração e p
     const u = String(url);
     if (u.includes('/group/fetchAllGroups/')) { chamadas.push({ url: u }); return Promise.resolve(new Response(JSON.stringify([{ id: '120363001@g.us', subject: 'Cozinha', size: 4 }, { id: '5513@s.whatsapp.net' }]), { status: 200 })); }
     if (u.includes('/group/create/')) { grupoCriado = JSON.parse(init.body); return Promise.resolve(new Response(JSON.stringify({ id: '120363999@g.us', subject: grupoCriado.subject }), { status: 201 })); }
+    // conta antiga sem o nono dígito (17/11: o (49) 99822-2592 é 554998222592 no WhatsApp); o outro barra convite
+    if (u.includes('/chat/whatsappNumbers/')) return Promise.resolve(new Response(JSON.stringify(JSON.parse(init.body).numbers.map((n) => ({ number: n, exists: true, jid: (n === '5513991112222' ? '551391112222' : n) + '@s.whatsapp.net' }))), { status: 200 }));
+    if (u.includes('/group/findGroupInfos/')) return Promise.resolve(new Response(JSON.stringify({ id: '120363999@g.us', participants: [{ id: '1@lid', phoneNumber: '551391112222@s.whatsapp.net' }, { id: '2@lid', phoneNumber: '5513981919888@s.whatsapp.net' }] }), { status: 200 }));
+    if (u.includes('/group/inviteCode/')) return Promise.resolve(new Response(JSON.stringify({ inviteUrl: 'https://chat.whatsapp.com/ABC', inviteCode: 'ABC' }), { status: 200 }));
     return base(url, init);
   };
   // desligado e sem grupo: nada entra na fila; não liga sem grupo
@@ -855,7 +859,9 @@ test('avisos da equipe: só grupo, criado pelo número; chamada, alteração e p
   assert.deepEqual(gs.body.map((g) => g.jid), ['120363001@g.us']);
   const cg = await json('/api/admin/avisos/grupo', { method: 'POST', body: JSON.stringify({ nome: 'Avisos Mineirão', telefones: '(13) 99111-2222\n13 98888-7777\nlixo' }) }, ENVD);
   assert.equal(cg.status, 200, JSON.stringify(cg.body)); assert.equal(cg.body.grupo_jid, '120363999@g.us');
-  assert.deepEqual(grupoCriado.participants, ['5513991112222', '5513988887777']);
+  assert.deepEqual(grupoCriado.participants, ['551391112222', '5513988887777'], 'o número como o WhatsApp conhece');
+  assert.deepEqual(cg.body.fora, ['(13) 98888-7777']); assert.equal(cg.body.convite, 'https://chat.whatsapp.com/ABC');
+  assert.equal((await json('/api/admin/avisos/convite', {}, ENVD)).body.convite, 'https://chat.whatsapp.com/ABC');
   assert.equal((await adm('/avisos', 'PUT', { ativo: true, tipos: { novo_pedido: false } })).status, 200);
 
   // a IA chama a equipe: um aviso, com o link do painel; a mesma conversa de novo em 30 min não repete
