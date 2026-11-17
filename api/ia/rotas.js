@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { lerConfig, gravarConfig, validarIa, MODELOS_IA, PADRAO } from '../config.js';
 import { carregarCatalogo, resetarEsgotados } from '../pedidos.js';
 import { linkAcompanhar } from '../notificar.js';
-import { estadoWhatsapp } from '../whatsapp.js';
+import { configEvolution, estadoWhatsapp } from '../whatsapp.js';
 import { STATUS_NOME, agora, diaHora, normalizarTel, somarDias, texto, uid, ErroPedido } from '../util.js';
 import {
   chamarHumano, concluir, conferirPausa, decidir, devolverLote, espera, evento, followupsDevidos, inserirMensagem, lerConversa, lerEstado,
@@ -334,11 +334,31 @@ export function rotasIaAdmin({ auditar }) {
   r.get('/conversas/:id', async (c) => {
     const conv = await lerConversa(db(c), c.req.param('id'));
     if (!conv || conv.canal !== 'whatsapp') return c.json({ erro: 'Conversa não encontrada' }, 404);
-    const msgs = (await db(c).all('SELECT id, autor, tipo, texto, texto_ia, estado, criado_em FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 300', [conv.id])).reverse();
+    const msgs = (await db(c).all('SELECT id, autor, tipo, texto, texto_ia, estado, criado_em, por FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 300', [conv.id])).reverse();
     const eventos = await db(c).all('SELECT tipo, nivel, dados, criado_em FROM ia_eventos WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 30', [conv.id]);
     const tel = normalizarTel(conv.telefone);
     const pedidos = tel ? await db(c).all('SELECT id, codigo, status, total, criado_em FROM pedidos WHERE cliente_tel = ? ORDER BY criado_em DESC LIMIT 5', [tel]) : [];
-    return c.json({ conversa: conversaPublica(conv), mensagens: msgs, eventos, pedidos });
+    return c.json({ conversa: conversaPublica(conv), mensagens: msgs, eventos, pedidos, pode_enviar: Boolean(configEvolution(env(c))), pausa_equipe_h: Number((await lerConfig(db(c))).ia.pausa_equipe_h) || 0 });
+  });
+
+  // Responder pelo painel (17/11/2026, pedido do Luiz): sai pelo WhatsApp do restaurante com o nome de quem escreveu e
+  // vale como "a equipe respondeu": a IA para pelo tempo dos Ajustes (pausa "até devolver" continua até devolver).
+  // A IA lê essas mensagens como "Equipe do restaurante" quando volta a atender. Grava ANTES de enviar (eco).
+  r.post('/conversas/:id/enviar', async (c) => {
+    const conv = await lerConversa(db(c), c.req.param('id'));
+    if (!conv || conv.canal !== 'whatsapp') return c.json({ erro: 'Conversa não encontrada' }, 404);
+    const txt = String((await corpo(c)).texto ?? '').replace(/\r/g, '').trim().slice(0, 2000);
+    if (!txt) return c.json({ erro: 'Escreva a mensagem.' }, 400);
+    if (!configEvolution(env(c))) return c.json({ erro: 'O WhatsApp do restaurante não está ligado no servidor: responda pelo celular.' }, 409);
+    const u = c.get('usuario'), cfg = await lerConfig(db(c));
+    await pausar(db(c), conv, 'equipe', Number(cfg.ia.pausa_equipe_h) || 0, { por: u.nome });
+    const id = await inserirMensagem(db(c), conv, { autor: 'equipe', texto: txt, estado: 'enviando', por: texto(u.nome, 60) });
+    const r2 = await enviarTextoEvolution(env(c), conv, txt, 600);
+    try { await db(c).run('UPDATE ia_mensagens SET estado = ?, externo_id = COALESCE(externo_id, ?) WHERE id = ?', [r2.ok ? 'enviada' : 'falhou', r2.id, id]); }
+    catch { await db(c).run('UPDATE ia_mensagens SET estado = ? WHERE id = ?', [r2.ok ? 'enviada' : 'falhou', id]); }
+    await evento(db(c), r2.ok ? 'equipe.respondeu_painel' : 'ia.envio_falhou', { conversa_id: conv.id, nivel: r2.ok ? 'info' : 'erro', dados: { por: u.nome, status: r2.ok ? undefined : r2.status } });
+    if (!r2.ok) return c.json({ erro: 'A mensagem não saiu pelo WhatsApp (o número está conectado?). Tente de novo ou responda pelo celular.', id }, 502);
+    return c.json({ ok: true, id, conversa: conversaPublica(await lerConversa(db(c), conv.id)) });
   });
 
   r.post('/conversas/:id/pausar', async (c) => {

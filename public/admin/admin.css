@@ -219,7 +219,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .banner-ia{border-radius:12px;padding:10px 12px;margin:4px 0 10px;font-size:.88rem;background:#fff;border-left:4px solid var(--selo)}
 .banner-ia.humano{border-left-color:var(--brasa)}.banner-ia.equipe{border-left-color:#e08a1e}
 .banner-ia p{margin:6px 0;font-weight:600}.banner-ia small{display:block;opacity:.8;margin-top:4px}
-.chat{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;padding:10px;background:#efe6d6;border-radius:14px;overscroll-behavior:contain}
+.chat{display:flex;flex-direction:column;gap:6px;max-height:45vh;overflow-y:auto;padding:10px;background:#efe6d6;border-radius:14px;overscroll-behavior:contain}
 .bolha{max-width:85%;padding:7px 10px 5px;border-radius:12px;font-size:.92rem;line-height:1.35;background:#fff;align-self:flex-start;box-shadow:0 1px 0 rgba(0,0,0,.06);overflow-wrap:anywhere}
 .bolha.ia{align-self:flex-end;background:#dcf5d6}.bolha.eq{align-self:flex-end;background:#ffe9cf}.bolha.sis{align-self:center;background:#f3efe8;font-size:.8rem;max-width:92%}
 .bolha .quem{display:block;font-size:.68rem;font-weight:800;opacity:.75;margin-bottom:2px}
@@ -234,6 +234,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .checklist li b{display:block;font-size:.9rem}.checklist li small{font-size:.8rem;opacity:.8}
 .checklist li.falta{background:#fff4d6}
 .zap-passos{padding-left:1.2em;display:grid;gap:6px;font-size:.9rem}
+.responder{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.responder textarea{flex:1;min-width:0;font-size:16px;border-radius:12px;padding:.6em .8em;resize:vertical}
 .teste-ia .chat{min-height:220px;margin:10px 0 4px}
 .t-envio{display:flex;gap:8px;margin-top:6px}
 .t-envio input{flex:1;min-width:0;border:1.5px solid rgba(62,39,24,.18);border-radius:12px;padding:.7em .9em;background:#fff;font-size:16px;min-height:46px}

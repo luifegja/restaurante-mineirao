@@ -317,6 +317,8 @@ export const MIGRACOES = [
   ['020_pedidos_alteracao', 'ALTER TABLE pedidos ADD COLUMN alteracao TEXT'],
   ['021_pedidos_alteracao_em', 'ALTER TABLE pedidos ADD COLUMN alteracao_em TEXT'],
   ['022_pedido_itens_adicionado_em', 'ALTER TABLE pedido_itens ADD COLUMN adicionado_em TEXT'],
+  // resposta pelo painel (17/11/2026): quem da equipe escreveu
+  ['023_ia_mensagens_por', 'ALTER TABLE ia_mensagens ADD COLUMN por TEXT'],
 ];
 
 export async function instalar(db) {
