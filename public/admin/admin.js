@@ -857,7 +857,7 @@ VIEWS.avisos = { dono: 1, fn: async (_, tok) => {
     <div class="estado-ia ${a.ativo ? 'on' : 'off'}"><b>${a.ativo ? '🟢 Ligados' : '⚪ Desligados'}</b><p>${a.grupo_jid ? `Grupo: <b>${esc(a.grupo_nome || a.grupo_jid)}</b>` : 'Nenhum grupo escolhido ainda.'}</p>
       <div class="acoes-form">${a.ativo ? '<button class="b" id="av-off">Desligar</button>' : `<button class="b p" id="av-on" ${a.grupo_jid ? '' : 'disabled'}>Ligar os avisos</button>`}${a.grupo_jid ? '<button class="b" id="av-teste">🧪 Mandar um teste</button>' : ''}</div></div>
     <div class="graf"><h3>Grupo</h3><p class="nota">Crie um grupo novo com a equipe pelo número do restaurante, ou escolha um em que ele já está.</p>
-      <div class="acoes-form"><button class="b" id="av-escolher">Escolher grupo</button><button class="b" id="av-criar">Criar grupo</button></div><div id="av-grupos" class="lista" style="margin-top:8px"></div></div>
+      <div class="acoes-form"><button class="b" id="av-escolher">Escolher grupo</button><button class="b" id="av-criar">Criar grupo</button>${a.grupo_jid ? '<button class="b" id="av-convite">🔗 Link de convite</button>' : ''}</div><div id="av-grupos" class="lista" style="margin-top:8px"></div></div>
     <form class="graf f" id="av-f"><h3>O que avisar</h3>
       ${Object.entries(r.tipos).map(([k, n]) => `<label class="chk"><input type="checkbox" name="t.${k}" ${a.tipos[k] !== false ? 'checked' : ''}>${esc(n)}</label>`).join('')}
       <div class="l2"><label>Pedido parado: avisar depois de (min)<input name="parado_min" inputmode="numeric" value="${a.parado_min}"></label><label>Teto de avisos por hora<input name="teto_hora" inputmode="numeric" value="${a.teto_hora}"></label></div>
@@ -876,9 +876,19 @@ VIEWS.avisos = { dono: 1, fn: async (_, tok) => {
   $('#av-criar').onclick = () => {
     modal('Criar grupo de avisos', `<form class="f" id="av-novo"><label>Nome do grupo<input name="nome" value="Avisos Mineirão"></label>
       <label>Telefones da equipe (um por linha)<textarea name="telefones" rows="5" placeholder="(13) 99999-9999">${esc((r.testes || []).map(tel).join('\n'))}</textarea></label>
-      <p class="nota">O grupo nasce pelo número do restaurante, com essas pessoas. Só gente que tem o número do restaurante salvo.</p></form>`, '<button class="b p g" id="av-criar-ok">Criar grupo</button>');
-    $('#av-criar-ok').onclick = () => acao(async () => { const f = campo($('#av-novo')); await api('/admin/avisos/grupo', { method: 'POST', body: f }); modSujo = false; fecharModal(false, true); toast('Grupo criado'); VIEWS.avisos.fn(_, tok); });
+      <p class="nota">O grupo nasce pelo número do restaurante, com essas pessoas. Quem não puder ser adicionado (privacidade do WhatsApp) aparece no fim, com o link de convite.</p></form>`, '<button class="b p g" id="av-criar-ok">Criar grupo</button>');
+    $('#av-criar-ok').onclick = () => acao(async () => {
+      const f = campo($('#av-novo')); const g = await api('/admin/avisos/grupo', { method: 'POST', body: f }); modSujo = false;
+      if (g.fora?.length) mostrarConvite(g.convite, `Grupo criado, mas ${g.fora.length === 1 ? 'esta pessoa não entrou' : 'estas pessoas não entraram'}: <b>${g.fora.map(esc).join(', ')}</b>. O WhatsApp delas só deixa contatos adicionarem em grupo. Mande este link de convite para elas pelo seu celular:`);
+      else { fecharModal(false, true); toast('Grupo criado com todo mundo'); }
+      VIEWS.avisos.fn(_, tok);
+    });
   };
+  const cv = $('#av-convite'); if (cv) cv.onclick = () => acao(async () => { const r2 = await api('/admin/avisos/convite'); mostrarConvite(r2.convite, 'Quem não está no grupo entra por este link. Mande pelo seu celular (não pelo número do restaurante):'); });
+  function mostrarConvite(link, texto) {
+    modal('Link de convite do grupo', `<p style="font-size:.95rem">${texto}</p>${link ? `<p style="margin:12px 0;word-break:break-all"><b>${esc(link)}</b></p>` : '<p class="ruim">Não consegui o link agora. Tente "🔗 Link de convite" de novo.</p>'}`, link ? '<button class="b p g" id="av-copiar">Copiar o link</button>' : '');
+    const cp = $('#av-copiar'); if (cp) cp.onclick = () => navigator.clipboard.writeText(link).then(() => toast('Link copiado'), () => toast('Segure o link para copiar'));
+  }
   $('#av-f').onsubmit = (e) => { e.preventDefault(); const f = e.target; acao(() => salvar({ tipos: Object.fromEntries(Object.keys(r.tipos).map((k) => [k, f.elements['t.' + k].checked])), parado_min: +f.parado_min.value, teto_hora: +f.teto_hora.value }, 'Salvo')); };
 } };
 
