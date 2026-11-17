@@ -334,6 +334,7 @@ async function abrirPedido(id) {
   const ac = acaoDe(p), aberto = ABERTOS.includes(p.status);
   const entregadores = S.cfgEntregadores || [];
   modal(esc(p.codigo), `${cardPedido(p, { plano: true })}
+    ${p.alteracao ? '<button class="b v w" id="alt-feita" style="margin-top:8px">✓ Alteração feita (tirar a faixa)</button>' : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
       <a class="b zap" target="_blank" rel="noopener" href="https://wa.me/${p.cliente_tel}?text=${encodeURIComponent('Olá, ' + p.nome.split(' ')[0] + '! Sobre o seu pedido ' + p.codigo + ': ')}" ${p.cliente_tel ? '' : 'hidden'}>WhatsApp</a>
       <button class="b" id="imprimir">🖨️ Imprimir</button><button class="b" id="compartilhar">📤 Enviar cupom</button>
@@ -343,7 +344,7 @@ async function abrirPedido(id) {
       ${aberto && dono() ? '<button class="b" id="editar">✏️ Itens</button>' : ''}
       ${p.conversa_id ? '<button class="b" id="ver-conv">💬 Conversa</button>' : ''}
     </div>
-    ${p.alteracao ? '<div class="acoes-form" style="margin:-4px 0 10px"><button class="b v" id="alt-feita">✓ Alteração feita</button></div>' : ''}
+
     <p class="msg" id="pm"></p>
     <form class="f" id="obsf">${aberto && entregadores.length && p.modo === 'entrega' ? `<label>Entregador<select name="entregador"><option value="">—</option>${entregadores.map((e) => `<option ${p.entregador === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>` : ''}
       <label>Observação interna<textarea name="obs_interna" rows="2">${esc(p.obs_interna || '')}</textarea></label>${dono() && aberto ? `<label>Taxa de entrega (ajuste)<input name="taxa" inputmode="decimal" value="${moeda(p.taxa)}"></label>` : ''}<button class="b s">Salvar</button></form>
@@ -404,7 +405,7 @@ async function acrescentarItens(p) {
     $('#ac-linhas').innerHTML = linhas.length ? '<h3>Vai entrar</h3>' + linhas.map((l, i) => `<div class="row"><div class="tx"><b>${esc(l.nome)}</b><small>${brl(l.preco)} cada</small></div><button type="button" class="ico" data-i="${i}" data-d="-1">−</button><b>${l.qtd}</b><button type="button" class="ico" data-i="${i}" data-d="1">+</button></div>`).join('') : '';
     $('#ac-salvar').disabled = !linhas.length; $('#ac-salvar').textContent = linhas.length ? `Acrescentar · +${brl(tot)}` : 'Acrescentar';
   };
-  const lista = () => { const q = ($('#ac-q').value || '').toLowerCase(); $('#ac-lista').innerHTML = prods.filter((x) => !q || x.nome.toLowerCase().includes(q)).slice(0, q ? 40 : 15).map((x) => `<div class="row clk" data-p="${x.id}"><div class="tx"><b>${esc(x.nome)}</b><small>${x.variacoes.length ? x.variacoes.map((v) => v.nome + ' ' + brl(v.preco)).join(' · ') : brl(precoBase(x))}</small></div><span class="ico">＋</span></div><div class="ac-op" data-op="${x.id}" hidden></div>`).join('') || '<p class="vazio">Nada com esse nome.</p>'; };
+  const lista = () => { const q = ($('#ac-q').value || '').toLowerCase(); $('#ac-lista').innerHTML = prods.filter((x) => !q || x.nome.toLowerCase().includes(q)).slice(0, q ? 40 : 15).map((x) => `<div class="row clk" data-p="${x.id}"><div class="tx"><b>${esc(x.nome)}</b><small>${x.variacoes.length ? x.variacoes.map((v) => v.nome + ' ' + brl(v.preco)).join(' · ') : brl(precoBase(x))}</small></div><span class="ico">＋</span></div><div class="ac-op f" data-op="${x.id}" hidden></div>`).join('') || '<p class="vazio">Nada com esse nome.</p>'; };
   const opcoes = (x, el) => {
     el.innerHTML = `${x.variacoes.length ? `<label>Tamanho<select name="variacao">${x.variacoes.map((v) => `<option value="${v.id}" data-p="${v.preco}">${esc(v.nome)} · ${brl(v.preco)}</option>`).join('')}</select></label>` : ''}
       ${x.grupos.map((g) => `<div><b style="font-size:.85rem">${esc(g.nome)}${g.minimo ? ' (obrigatório)' : ''}</b>${g.opcoes.filter((o) => !o.esgotado).map((o) => `<label class="chk"><input type="${g.maximo > 1 ? 'checkbox' : 'radio'}" name="g-${g.id}" value="${o.id}" data-p="${o.preco_extra}">${esc(o.nome)}${o.preco_extra ? ' +' + brl(o.preco_extra) : ''}</label>`).join('')}</div>`).join('')}
