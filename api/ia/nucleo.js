@@ -5,6 +5,7 @@
 // a equipe responde pelo celular, e o que o celular manda chega aqui como `fromMe` não enviado pela IA.
 import { ABERTOS, agora, normalizarTel, texto as cortar, uid, variantesTel } from '../util.js';
 import { situacao } from '../config.js';
+import { avisoChamada } from '../avisos.js';
 
 export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução morta) vence em 10 min
 const ECO_MS = 3 * 60 * 1000;                    // eco do que a IA mandou, reconhecido pelo texto, por até 3 min
@@ -396,11 +397,12 @@ export async function registrarErroN8n(db, { execucao, workflow, no, mensagem })
 }
 
 /** A IA pediu (ou precisou de) gente: a conversa entra na fila "pedem atendente" do painel, com alerta. */
-export async function chamarHumano(db, conv, { motivo, resumo }) {
+export async function chamarHumano(db, conv, { motivo, resumo, pedido = null }) {
   const t = agora();
   await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = ?, humano_resumo = ?, humano_em = ?, pausa_motivo = NULL, pausada_ate = NULL WHERE id = ?",
     [cortar(motivo, 60) || 'motivo_nao_informado', cortar(resumo, 600) || null, t, conv.id]);
-  await evento(db, 'ia.chamou_humano', { conversa_id: conv.id, nivel: 'aviso', dados: { motivo, resumo: cortar(resumo, 300) } });
+  await evento(db, 'ia.chamou_humano', { conversa_id: conv.id, nivel: 'aviso', dados: { motivo, resumo: cortar(resumo, 300), pedido: pedido || undefined } });
+  await avisoChamada(db, conv, { motivo, resumo, pedido }); // grupo da equipe no WhatsApp, se ligado (só enfileira)
 }
 
 /**

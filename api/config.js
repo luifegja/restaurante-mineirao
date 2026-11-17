@@ -45,6 +45,15 @@ export const PADRAO = {
     alterado: '{nome}, seu pedido *{codigo}* foi alterado ✏️\n{mudanca}\n\n{itens}\n\n*Total: {total}*\n{modo}',
     enviar: { recebido: true, confirmacao: true, saiu_entrega: true, pronto_retirada: true, servido: false, cancelado: true, alterado: true },
   },
+  // avisos da equipe num grupo do WhatsApp (api/avisos.js; 17/11/2026). Nasce desligado; muda só pela tela própria.
+  avisos: {
+    ativo: false,
+    grupo_jid: '',
+    grupo_nome: '',
+    tipos: { atendente: true, alteracao: true, parado: true, ia_falha: true, novo_pedido: false, cancelado: false },
+    parado_min: 10,                   // pedido "novo" sem Aceitar há N min
+    teto_hora: 20,                    // no máximo N avisos por hora no grupo
+  },
   clube: { ativo: true, meta: 10, premio: 'Marmitex M por nossa conta', texto: 'A cada 10 pedidos diretos, o 11º marmitex é por nossa conta. A contagem é pelo seu telefone.' },
   // Atendente de IA do WhatsApp (docs/IA.md). Nasce DESLIGADA e em modo de teste: só responde cliente com a
   // chave geral ligada, e no modo de teste só os telefones da lista. Mudar só pela tela "Atendimento IA"
