@@ -7,7 +7,7 @@ import { TABELAS, instalar } from './schema.js';
 import { seed } from './seed.js';
 import { PADRAO, lerConfig, gravarConfig, situacao, horariosTexto, validarConfig, pausada } from './config.js';
 import { exigir, exigirToken, login, logout, usuarioDaSessao } from './auth.js';
-import { ErroPedido, abertosDe, carregarCatalogo, criarPedido, itensDe, resetarEsgotados, validarCupom } from './pedidos.js';
+import { ErroPedido, abertosDe, calcularItens, carregarCatalogo, criarPedido, itensDe, resetarEsgotados, validarCupom } from './pedidos.js';
 import { cupomTexto, integracoes, linkAcompanhar, mensagemCliente, montarMensagem, notificar, whatsappAutomatico } from './notificar.js';
 import { fechamento, relatorio } from './relatorios.js';
 import { ipDe, limitar } from './limites.js';
@@ -15,7 +15,7 @@ import { rotasWhatsapp } from './whatsapp.js';
 import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
 import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 import { lerTokenCliente } from './cliente-link.js';
-import { cotarEntrega, faixasTexto } from './entrega.js';
+import { cotarEntrega, faixasTexto, normalizarCep } from './entrega.js';
 
 export function criarApp(obterDb = (env) => d1(env.DB)) {
   const app = new Hono().basePath('/api');
@@ -168,7 +168,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
     const eventos = (await db(c).all("SELECT tipo, dados, criado_em FROM eventos WHERE pedido_id = ? AND tipo IN ('criado','status','cancelado') ORDER BY criado_em", [p.id]))
       .map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return { tipo: e.tipo, criado_em: e.criado_em, de: d.de, para: d.para }; });
-    const { id, usuario_id, obs_interna, impresso, idem, token, entregador, carimbo_delta, ...publico } = p;
+    const { id, usuario_id, obs_interna, impresso, idem, token, entregador, carimbo_delta, alteracao, alteracao_em, ...publico } = p;
     return c.json({ ...publico, status_nome: STATUS_NOME[p.status], itens, eventos, pix: p.pagamento === 'Pix' ? cfg.loja.pix : '',
       loja: { nome: cfg.loja.nome, telefone: cfg.loja.telefone, tempo: p.previsao_min || (p.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada) } });
   });
@@ -262,7 +262,9 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const eventos = await db(c).all('SELECT * FROM eventos WHERE pedido_id = ? ORDER BY criado_em', [p.id]);
     const cliente = p.cliente_tel ? await db(c).get('SELECT * FROM clientes WHERE telefone = ?', [p.cliente_tel]) : null;
     const cfg = await lerConfig(db(c));
-    return c.json({ ...p, itens, eventos, cliente, acompanhar: linkAcompanhar(cfg, p, baseUrl(c)) });
+    // a conversa do WhatsApp deste cliente (botão "Conversa" no pedido: ver o que ele pediu para mudar e responder)
+    const conv = p.cliente_tel ? await db(c).get("SELECT id FROM ia_conversas WHERE canal = 'whatsapp' AND telefone = ?", [p.cliente_tel]) : null;
+    return c.json({ ...p, itens, eventos, cliente, conversa_id: conv?.id || null, acompanhar: linkAcompanhar(cfg, p, baseUrl(c)) });
   });
 
   // pedido manual (balcão, telefone, WhatsApp): já nasce "em preparo", ignora horário e limites
@@ -357,6 +359,100 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     await db(c).batch(ops);
     await auditar(c, 'editou itens', 'pedido', p.id, { de: p.total, para: total });
     return c.json({ subtotal: arred(subtotal), desconto, total });
+  });
+
+  /* ----- alteração de pedido (17/11/2026, cenários do Luiz: endereço errado, item a mais no meio do preparo) -----
+     Dona e equipe: a cozinha resolve na hora. A taxa nova é sempre do servidor (CEP ou bairro da lista); "manter"
+     não mexe nela. Quem já recebeu a confirmação com o total recebe "pedido alterado" com o total novo. */
+  const aceito = (p) => ABERTOS.includes(p.status) && p.status !== 'novo';
+  const avisarAlteracao = async (c, id, mudanca) => {
+    const p = await db(c).get('SELECT * FROM pedidos WHERE id = ?', [id]);
+    if (!p?.cliente_tel || !aceito(p)) return; // "novo": a confirmação ao aceitar já sai com o pedido alterado
+    const cfg = await lerConfig(db(c));
+    const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
+    rodarDepois(c, () => notificar(c.env, db(c), cfg, p, itens, 'alterado', { mudanca, base: baseUrl(c) }));
+  };
+
+  adm.put('/pedidos/:id/endereco', async (c) => {
+    const b = await corpo(c);
+    const p = await db(c).get('SELECT * FROM pedidos WHERE id = ?', [texto(c.req.param('id'), 40)]);
+    if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
+    if (p.modo !== 'entrega') throw new ErroPedido('Só pedido de entrega tem endereço.', 'modo', 409);
+    if (!ABERTOS.includes(p.status)) throw new ErroPedido('Pedido fechado não pode ser alterado.', 'status', 409);
+    const endereco = texto(b.endereco, 200);
+    if (endereco.length < 5) throw new ErroPedido('Coloca o endereço com número.', 'endereco');
+    const complemento = texto(b.complemento, 80) || null, referencia = texto(b.referencia, 120) || null;
+    let { taxa, bairro, cep, distancia_km: km, taxa_pendente: pendente } = p;
+    const por = ['cep', 'bairro'].includes(b.taxa_por) ? b.taxa_por : 'manter';
+    if (por === 'cep') {
+      const n = normalizarCep(b.cep);
+      if (!n) throw new ErroPedido('CEP inválido.', 'cep');
+      const q = await cotarEntrega(db(c), await lerConfig(db(c)), n);
+      if (!q.ok) throw new ErroPedido(q.erro, 'cep');
+      if (q.fora_da_area) throw new ErroPedido(q.motivo_fora || 'Esse endereço fica fora da área de entrega.', 'cep');
+      taxa = q.taxa; bairro = q.bairro || bairro; cep = n; km = q.km; pendente = 0;
+    } else if (por === 'bairro') {
+      const bb = b.bairro_id && (await db(c).get('SELECT * FROM bairros WHERE id = ? AND ativo = 1', [texto(b.bairro_id, 40)]));
+      if (!bb) throw new ErroPedido('Escolha o bairro da lista.', 'bairro_id');
+      taxa = bb.taxa; bairro = bb.nome; km = null; pendente = 0; cep = normalizarCep(b.cep) || null;
+    } else {
+      if (texto(b.bairro, 60)) bairro = texto(b.bairro, 60);
+      if (b.cep !== undefined) cep = normalizarCep(b.cep) || cep;
+    }
+    taxa = arred(Number(taxa) || 0);
+    const total = arred(p.subtotal - (p.desconto || 0) + taxa);
+    const ok = await db(c).run('UPDATE pedidos SET endereco = ?, complemento = ?, referencia = ?, bairro = ?, cep = ?, distancia_km = ?, taxa = ?, taxa_pendente = ?, total = ? WHERE id = ? AND status = ?',
+      [endereco, complemento, referencia, bairro, cep, km, taxa, pendente ? 1 : 0, total, p.id, p.status]);
+    if (!ok) throw new ErroPedido('Esse pedido acabou de mudar. Atualize a tela.', 'status', 409);
+    const de = [p.endereco, p.complemento, p.bairro].filter(Boolean).join(', '), para = [endereco, complemento, bairro].filter(Boolean).join(', ');
+    const ops = [['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'endereco', JSON.stringify({ por: c.get('usuario').nome, de, para, taxa_de: p.taxa, taxa_para: taxa }), agora()]]];
+    // o endereço certo vale para o próximo pedido também
+    if (p.cliente_tel) ops.push(['UPDATE clientes SET endereco = ?, complemento = ?, referencia = ?, bairro = COALESCE(?, bairro), cep = COALESCE(?, cep), total_gasto = total_gasto + ? WHERE telefone = ?',
+      [endereco, complemento, referencia, bairro, cep, arred(total - p.total), p.cliente_tel]]);
+    await db(c).batch(ops);
+    await auditar(c, 'mudou o endereço', 'pedido', p.id, { de, para, taxa_de: p.taxa, taxa_para: taxa });
+    await avisarAlteracao(c, p.id, `Endereço novo: ${para}`);
+    return c.json(await db(c).get('SELECT * FROM pedidos WHERE id = ?', [p.id]));
+  });
+
+  // acrescentar itens a um pedido em andamento (preço do servidor, como no cardápio); a cozinha vê "acrescentado"
+  adm.post('/pedidos/:id/itens', async (c) => {
+    const b = await corpo(c);
+    const p = await db(c).get('SELECT * FROM pedidos WHERE id = ?', [texto(c.req.param('id'), 40)]);
+    if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
+    if (p.status === 'saiu_entrega') throw new ErroPedido('Esse pedido já saiu para entrega: o que faltou vai num pedido novo.', 'status', 409);
+    if (!ABERTOS.includes(p.status)) throw new ErroPedido('Pedido fechado não pode ser alterado.', 'status', 409);
+    await resetarEsgotados(db(c));
+    const novos = calcularItens(await carregarCatalogo(db(c)), b.itens);
+    const soma = arred(novos.reduce((s, i) => s + i.total, 0));
+    const t = agora();
+    // soma no banco (duas pessoas acrescentando juntas não perdem nada) e só se o pedido seguir aberto e na estrada certa
+    const ok = await db(c).run(`UPDATE pedidos SET subtotal = subtotal + ?, total = total + ?, impresso = 0 WHERE id = ? AND status IN (${ABERTOS.filter((s) => s !== 'saiu_entrega').map(() => '?').join(', ')})`,
+      [soma, soma, p.id, ...ABERTOS.filter((s) => s !== 'saiu_entrega')]);
+    if (!ok) throw new ErroPedido('Esse pedido acabou de mudar. Atualize a tela.', 'status', 409);
+    const nomes = novos.map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`);
+    const ops = novos.map((i) => ['INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, variacao, opcoes, qtd, preco_unit, total, adicionado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [uid(), p.id, i.produto_id, i.nome, i.variacao, JSON.stringify(i.opcoes), i.qtd, i.preco_unit, i.total, t]]);
+    ops.push(['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'acrescentado', JSON.stringify({ por: c.get('usuario').nome, itens: nomes, de: p.total, para: arred(p.total + soma) }), t]]);
+    if (p.cliente_tel) ops.push(['UPDATE clientes SET total_gasto = total_gasto + ? WHERE telefone = ?', [soma, p.cliente_tel]]);
+    await db(c).batch(ops);
+    await auditar(c, 'acrescentou itens', 'pedido', p.id, { itens: nomes, soma });
+    await avisarAlteracao(c, p.id, `Acrescentado: ${nomes.join(', ')}`);
+    const depois = await db(c).get('SELECT subtotal, total FROM pedidos WHERE id = ?', [p.id]);
+    return c.json({ ok: true, acrescentado: soma, subtotal: depois.subtotal, total: depois.total });
+  });
+
+  // a equipe resolveu o que o cliente pediu para mudar: a faixa sai do quadro e da cozinha
+  adm.post('/pedidos/:id/alteracao/feita', async (c) => {
+    const p = await db(c).get('SELECT id, alteracao FROM pedidos WHERE id = ?', [texto(c.req.param('id'), 40)]);
+    if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
+    if (!p.alteracao) return c.json({ ok: true });
+    await db(c).batch([
+      ['UPDATE pedidos SET alteracao = NULL, alteracao_em = NULL WHERE id = ?', [p.id]],
+      ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'alteracao_feita', JSON.stringify({ por: c.get('usuario').nome, resumo: p.alteracao }), agora()]],
+    ]);
+    await auditar(c, 'resolveu a alteração', 'pedido', p.id, { resumo: p.alteracao });
+    return c.json({ ok: true });
   });
 
   adm.post('/pedidos/:id/reenviar', async (c) => {

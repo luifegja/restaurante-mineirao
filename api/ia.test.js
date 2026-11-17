@@ -740,3 +740,50 @@ test('Testar IA: grava na conversa de teste e chama o n8n; sem fluxos ativos avi
   const sem = await json('/api/admin/ia/teste', { method: 'POST', body: JSON.stringify({ texto: 'x' }) }, { ...ENV, IA_WEBHOOK_TOKEN: '' });
   assert.match(sem.body.erro, /IA_WEBHOOK_TOKEN/);
 });
+
+test('alteração de pedido: a IA chama a equipe e o pedido em andamento ganha a faixa; código de outro número não marca nada', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991230777';
+  const agoraIso = new Date().toISOString();
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, endereco, bairro, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('alt1', 9911, 'MN-9911', 'preparando', 'entrega', ?, 'Bia', 'Rua Errada, 1', 'Enseada', 0, 30, 30, 'Pix', ?, '2026-11-17', 12)", [tel, agoraIso]);
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('alt2', 9912, 'MN-9912', 'novo', 'retirada', '5513000000000', 'Outro', 0, 30, 30, 'Pix', ?, '2026-11-17', 12)", [agoraIso]);
+  await entrada(upsert(tel, 'errei o endereço, é Rua Certa 100'));
+  const conv = await conversaDe(tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'a1' });
+  await envelhecer(conv.id, 20);
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 'a1' });
+  const ctx = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'a1' });
+  assert.match(ctx.body.system, /Mudança em pedido já feito/); assert.match(ctx.body.system, /"alteracao_pedido"/);
+  // a ferramenta mostra o endereço atual para conferir
+  const f = await v1get('/ia/ferramentas/pedidos?conversa_id=' + conv.id);
+  assert.match(f.body.pedidos[0].endereco, /Rua Errada/);
+  const t = await v1('/ia/turno', { conversa_id: conv.id, execucao: 'a1', saida: { output: '{"acao":"chamar_humano","mensagens":["Passei para a cozinha, já te confirmam por aqui!"],"motivo":"alteração","resumo":"MN-9911 (em preparo): trocar o endereço para Rua Certa, 100","pedido":"mn 9911"}' } });
+  assert.equal(t.body.acao, 'humano');
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'a1' });
+  const c2 = await conversaDe(tel);
+  assert.equal(c2.estado, 'humano'); assert.equal(c2.humano_motivo, 'alteracao_pedido');
+  const p = await db.get("SELECT alteracao, alteracao_em FROM pedidos WHERE id = 'alt1'");
+  assert.match(p.alteracao, /Rua Certa, 100/); assert.ok(p.alteracao_em);
+  assert.ok(await db.get("SELECT 1 AS x FROM eventos WHERE pedido_id = 'alt1' AND tipo = 'alteracao_pedida'"));
+  // o próximo contexto avisa a IA que a alteração já foi pedida
+  await db.run("UPDATE ia_conversas SET estado = 'ativa' WHERE id = ?", [conv.id]);
+  await entrada(upsert(tel, 'e aí, deu certo?'));
+  await envelhecer(conv.id, 20);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'a2' });
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 'a2' });
+  assert.match((await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'a2' })).body.system, /alteração já pedida/);
+  // código de pedido de outro número não marca (nem com um só em andamento deste número: o código não bate e cai nele)
+  const { pedirAlteracao } = await import('./ia/nucleo.js');
+  assert.equal(await pedirAlteracao(db, { canal: 'whatsapp', telefone: tel, id: conv.id }, { codigo: 'MN-9912', resumo: 'x' }), 'MN-9911');
+  assert.equal(await pedirAlteracao(db, { canal: 'whatsapp', telefone: '5513000000001', id: 'z' }, { codigo: 'MN-9912', resumo: 'x' }), null);
+  assert.equal((await db.get("SELECT alteracao FROM pedidos WHERE id = 'alt2'")).alteracao, null);
+  await db.run("DELETE FROM pedidos WHERE id IN ('alt1', 'alt2')");
+});
+
+test('guarda: código do pedido lido do campo ou do resumo', async () => {
+  const { codigoPedido } = await import('./ia/guardas.js');
+  assert.equal(codigoPedido('mn 123'), 'MN-0123'); assert.equal(codigoPedido('#MN0045 ok'), 'MN-0045'); assert.equal(codigoPedido('sem código'), null);
+  const v = validarTurno({ acao: 'chamar_humano', mensagens: ['já chamo'], motivo: 'alteracao_pedido', resumo: 'MN-0007: acrescentar 1 suco' }, { cfg: PADRAO, perm: { precos: false } });
+  assert.equal(v.motivo, 'alteracao_pedido'); assert.equal(v.pedido, 'MN-0007');
+});

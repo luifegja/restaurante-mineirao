@@ -10,7 +10,7 @@ import { estadoWhatsapp } from '../whatsapp.js';
 import { STATUS_NOME, agora, diaHora, normalizarTel, somarDias, texto, uid, ErroPedido } from '../util.js';
 import {
   chamarHumano, concluir, conferirPausa, decidir, devolverLote, espera, evento, followupsDevidos, inserirMensagem, lerConversa, lerEstado,
-  msgReset, obterConversa, pausar, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
+  msgReset, obterConversa, pausar, pedirAlteracao, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
 } from './nucleo.js';
 import { montarPrompt, permissoes, PEDIDO_ACEITO } from './prompt.js';
 import { tokenCliente } from '../cliente-link.js';
@@ -135,7 +135,7 @@ export function rotasIaV1() {
     const historico = (await db(c).all('SELECT * FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 40', [conv.id])).filter((m) => !ids.has(m.id)).slice(0, 30).reverse();
     const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
     const cliente = tel ? await db(c).get('SELECT pedidos, carimbos, ultimo_pedido_em FROM clientes WHERE telefone = ?', [tel]) : null;
-    const pedidos = tel ? await db(c).all('SELECT codigo, status, criado_em, total, taxa, modo FROM pedidos WHERE cliente_tel = ? ORDER BY criado_em DESC LIMIT 3', [tel]) : [];
+    const pedidos = tel ? await db(c).all('SELECT codigo, status, criado_em, total, taxa, modo, alteracao FROM pedidos WHERE cliente_tel = ? ORDER BY criado_em DESC LIMIT 3', [tel]) : [];
     await resetarEsgotados(db(c));
     const catalogo = await carregarCatalogo(db(c));
     const bairros = await db(c).all('SELECT nome, taxa FROM bairros WHERE ativo = 1 ORDER BY ordem, nome');
@@ -153,11 +153,14 @@ export function rotasIaV1() {
     const linkRecente = perm.linkCardapio ? Boolean(await db(c).get("SELECT 1 AS x FROM ia_mensagens WHERE conversa_id = ? AND autor = 'ia' AND criado_em >= ? AND texto LIKE ? LIMIT 1", [conv.id, desde, '%' + perm.linkCardapio.split('?')[0] + '%'])) : false;
     const v = validarTurno(b.saida, { cfg, perm, lote: lote.map((m) => `${m.texto || ''} ${m.texto_ia || ''}`), erro: b.erro || null, linkRecente });
     if (v.acao === 'humano') {
-      if (conv.canal === 'whatsapp') await chamarHumano(db(c), conv, { motivo: v.motivo, resumo: v.resumo });
-      else await evento(db(c), 'ia.chamou_humano', { conversa_id: conv.id, dados: { motivo: v.motivo, resumo: v.resumo, teste: true } });
+      if (conv.canal === 'whatsapp') {
+        await chamarHumano(db(c), conv, { motivo: v.motivo, resumo: v.resumo });
+        // alteração de pedido: o pedido em andamento ganha a faixa na cozinha (nucleo.js pedirAlteracao)
+        if (v.motivo === 'alteracao_pedido') v.pedido = await pedirAlteracao(db(c), conv, { codigo: v.pedido, resumo: v.resumo });
+      } else await evento(db(c), 'ia.chamou_humano', { conversa_id: conv.id, dados: { motivo: v.motivo, resumo: v.resumo, pedido: v.pedido || undefined, teste: true } });
     }
     const ferramentas = Array.isArray(b.ferramentas) ? b.ferramentas.slice(0, 10).map((f) => ({ nome: texto(f?.nome, 40), entrada: texto(typeof f?.entrada === 'string' ? f.entrada : JSON.stringify(f?.entrada ?? ''), 200) })) : [];
-    await evento(db(c), 'ia.respondeu', { conversa_id: conv.id, nivel: b.erro ? 'erro' : v.avisos.length ? 'aviso' : 'info', dados: { acao: v.acao, motivo: v.motivo, avisos: v.avisos, ferramentas, erro: b.erro ? texto(b.erro, 300) : undefined } });
+    await evento(db(c), 'ia.respondeu', { conversa_id: conv.id, nivel: b.erro ? 'erro' : v.avisos.length ? 'aviso' : 'info', dados: { acao: v.acao, motivo: v.motivo, pedido: v.pedido || undefined, avisos: v.avisos, ferramentas, erro: b.erro ? texto(b.erro, 300) : undefined } });
     return c.json({ acao: v.acao, mensagens: v.mensagens, motivo: v.motivo });
   });
 
@@ -267,6 +270,9 @@ export function rotasIaV1() {
       total: perm.precos || PEDIDO_ACEITO.includes(p.status) ? p.total : undefined,
       taxa_entrega: (perm.precos || PEDIDO_ACEITO.includes(p.status)) && p.modo === 'entrega' ? p.taxa : undefined,
       itens: itens.filter((i) => i.pedido_id === p.id).map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`),
+      // para conferir com o cliente uma troca de endereço (o pedido é deste número)
+      endereco: p.modo === 'entrega' ? [p.endereco, p.complemento, p.bairro].filter(Boolean).join(', ') : undefined,
+      alteracao_pedida: p.alteracao ? 'sim, esperando a equipe' : undefined,
       acompanhar: perm.linkCardapio ? linkAcompanhar(cfg, p) : undefined,
     })) });
   });

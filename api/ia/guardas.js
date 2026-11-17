@@ -11,6 +11,12 @@ const RE_PRECO = /R\$\s?\d{1,3}(?:\.?\d{3})*(?:,\d{1,2})?|\b\d{1,4}(?:,\d{1,2})?
 const RE_URL = /\bhttps?:\/\/[^\s<>"')\]]+/gi;
 const RE_WAME = /\b(?:wa\.me|api\.whatsapp\.com)\/[^\s]*/gi;
 
+/** "mn 123", "MN-0123", "#MN0123" → "MN-0123" (o código do pedido tem 4 dígitos no mínimo; ver criarPedido). */
+export function codigoPedido(t) {
+  const m = String(t || '').match(/\bMN\s*-?\s*(\d{1,6})\b/i);
+  return m ? 'MN-' + String(Number(m[1])).padStart(4, '0') : null;
+}
+
 /** Lê o que veio do n8n: `{output}` do agente, JSON em texto (às vezes dentro de ```), ou texto solto. */
 export function lerSaida(saida) {
   let s = saida;
@@ -89,8 +95,10 @@ export function validarTurno(saidaCrua, { cfg, perm, lote = [], erro = null, lin
   if (msgs.length > maxB) { msgs = [...msgs.slice(0, maxB - 1), msgs.slice(maxB - 1).join('\n\n')]; avisos.add('bolhas_juntadas'); }
 
   if (acao === 'chamar_humano') {
-    const motivo = MOTIVOS_HUMANO.includes(String(s.motivo || '')) ? s.motivo : (s.motivo ? 'outro' : 'motivo_nao_informado');
-    return humano(motivo, String(s.resumo || s.nota || '').trim().slice(0, 600) || null, msgs.slice(0, 1));
+    const m = String(s.motivo || '');
+    const motivo = MOTIVOS_HUMANO.includes(m) ? m : /altera/i.test(m) ? 'alteracao_pedido' : (m ? 'outro' : 'motivo_nao_informado');
+    const resumo = String(s.resumo || s.nota || '').trim().slice(0, 600) || null;
+    return { ...humano(motivo, resumo, msgs.slice(0, 1)), pedido: codigoPedido(s.pedido) || codigoPedido(resumo) };
   }
   if (acao === 'aguardar') {
     // silêncio diante de pergunta não vale: quem perguntou espera resposta

@@ -588,3 +588,63 @@ teste('entrega pelo CEP: taxa pelo servidor, cache, outra cidade, pedido mínimo
     if (lojaAntes) await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [lojaAntes.valor]);
   }
 });
+
+teste('alteração de pedido: equipe muda o endereço (taxa do servidor) e acrescenta item; aceito recebe "alterado"; faixa sai ao marcar feita', async () => {
+  cookie = (await post('/api/auth/login', { email: 'dona@x.com', senha: 'segredo1' })).r.headers.get('set-cookie').split(';')[0];
+  const card = await json('/api/cardapio');
+  const pagos = card.body.bairros.filter((b) => b.taxa > 0);
+  const b1 = pagos[0], b2 = pagos.find((b) => b.taxa !== b1.taxa);
+  const mm = await produto('Marmita M');
+  const suco = await produto('Suco natural');
+  const r = await post('/api/pedidos', { nome: 'Bia Altera', telefone: '13 99999-0777', modo: 'entrega', bairro_id: b1.id, endereco: 'Rua Errada, 1', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }], idem: 'alt-1' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = (await db.get('SELECT id FROM pedidos WHERE codigo = ?', [r.body.codigo])).id;
+  const salvo = cookie;
+  cookie = (await post('/api/auth/login', { email: 'caixa@x.com', senha: '123456' })).r.headers.get('set-cookie').split(';')[0]; // a equipe faz tudo
+
+  // manter a taxa (só corrigiu o número); bairro da lista refaz a taxa e o total; endereço curto é recusado
+  let e = await put(`/api/admin/pedidos/${id}/endereco`, { endereco: 'Rua Certa, 100', complemento: 'casa 2', taxa_por: 'manter' });
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.equal(e.body.endereco, 'Rua Certa, 100'); assert.equal(e.body.complemento, 'casa 2'); assert.equal(Number(e.body.taxa), b1.taxa);
+  e = await put(`/api/admin/pedidos/${id}/endereco`, { endereco: 'Rua Certa, 100', taxa_por: 'bairro', bairro_id: b2.id });
+  assert.equal(Number(e.body.taxa), b2.taxa); assert.equal(e.body.bairro, b2.nome); assert.equal(Number(e.body.total), Number(e.body.subtotal) + b2.taxa);
+  assert.equal((await put(`/api/admin/pedidos/${id}/endereco`, { endereco: 'x' })).status, 400);
+  assert.equal((await db.get("SELECT endereco FROM clientes WHERE telefone = '5513999990777'")).endereco, 'Rua Certa, 100', 'o próximo pedido já vem certo');
+
+  // acrescentar: preço do servidor, item marcado para a cozinha, total somado
+  const a = await post(`/api/admin/pedidos/${id}/itens`, { itens: [{ produto_id: suco.id, variacao_id: suco.variacoes[0].id, opcoes: [suco.grupos[0].opcoes[0].id], qtd: 2 }] });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  let det = await json(`/api/admin/pedidos/${id}`);
+  const novo = det.body.itens.find((i) => i.adicionado_em);
+  assert.equal(det.body.itens.length, 2); assert.equal(novo.qtd, 2);
+  assert.equal(Number(det.body.total), Number(det.body.subtotal) + b2.taxa); assert.equal(Number(a.body.total), Number(det.body.total));
+  assert.ok(det.body.eventos.some((x) => x.tipo === 'acrescentado'));
+  assert.match((await json(`/api/admin/pedidos/${id}/cupom?via=cozinha`)).body.texto, /ACRESCENTADO/);
+  assert.equal((await post(`/api/admin/pedidos/${id}/itens`, { itens: [{ produto_id: 'nao-existe', qtd: 1 }] })).status, 400);
+  let avisos = await db.all("SELECT dados FROM eventos WHERE pedido_id = ? AND tipo = 'whatsapp'", [id]);
+  assert.equal(avisos.length, 0, 'pedido "novo": a confirmação ao aceitar já leva o pedido alterado');
+
+  // depois de aceito: o cliente recebe "alterado" com a mudança e o total novo
+  assert.equal((await patch(`/api/admin/pedidos/${id}`, { status: 'preparando', previsao_min: 30 })).status, 200);
+  assert.equal((await post(`/api/admin/pedidos/${id}/itens`, { itens: [{ produto_id: mm.id, qtd: 1 }] })).status, 200);
+  await new Promise((ok) => setTimeout(ok, 50));
+  avisos = (await db.all("SELECT dados FROM eventos WHERE pedido_id = ? AND tipo = 'whatsapp'", [id])).map((x) => JSON.parse(x.dados));
+  const alterado = avisos.find((d) => d.tipo === 'alterado');
+  assert.ok(alterado, JSON.stringify(avisos)); assert.match(alterado.texto, /alterado/); assert.match(alterado.texto, /Acrescentado: 1x Marmita M/);
+
+  // saiu para entrega: item a mais vira pedido novo, mas o endereço ainda muda
+  assert.equal((await patch(`/api/admin/pedidos/${id}`, { status: 'saiu_entrega' })).status, 200);
+  const nao = await post(`/api/admin/pedidos/${id}/itens`, { itens: [{ produto_id: mm.id, qtd: 1 }] });
+  assert.equal(nao.status, 409); assert.match(nao.body.erro, /pedido novo/);
+  assert.equal((await put(`/api/admin/pedidos/${id}/endereco`, { endereco: 'Rua Certa, 101', taxa_por: 'manter' })).status, 200);
+
+  // faixa "cliente pediu alteração": aparece no quadro, não no acompanhamento público, e sai ao marcar feita
+  await db.run('UPDATE pedidos SET alteracao = ?, alteracao_em = ? WHERE id = ?', ['trocar o endereço', new Date().toISOString(), id]);
+  assert.equal((await json('/api/admin/pedidos')).body.pedidos.find((x) => x.id === id).alteracao, 'trocar o endereço');
+  const pub = await json(r.body.acompanhar.replace('/pedido/?c=', '/api/pedidos/').replace('&k=', '?k='));
+  assert.equal(pub.status, 200); assert.equal(pub.body.alteracao, undefined);
+  assert.equal((await post(`/api/admin/pedidos/${id}/alteracao/feita`, {})).status, 200);
+  det = await json(`/api/admin/pedidos/${id}`);
+  assert.equal(det.body.alteracao, null); assert.ok(det.body.eventos.some((x) => x.tipo === 'alteracao_feita'));
+  cookie = salvo;
+});

@@ -30,6 +30,7 @@ export function montarMensagem(cfg, pedido, itens, tipo, extra = {}) {
     tempo: pedido.previsao_min || (pedido.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada),
     status: STATUS_NOME[pedido.status] || pedido.status,
     motivo: extra.motivo || 'imprevisto na cozinha',
+    mudanca: extra.mudanca || '',
   };
   return template(cfg.mensagens[tipo], dados);
 }
@@ -55,7 +56,7 @@ export function cupomTexto(cfg, pedido, itens, { colunas = 32, cozinha = false }
   if (pedido.modo === 'entrega') L.push(...quebrar(`${pedido.endereco}${pedido.complemento ? ', ' + pedido.complemento : ''}`, colunas), pedido.bairro || '', pedido.referencia ? `Ref.: ${pedido.referencia}` : '');
   L.push(sep);
   for (const i of itens) {
-    const nome = `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`;
+    const nome = `${i.adicionado_em ? '+ ' : ''}${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}${i.adicionado_em && cozinha ? ' (ACRESCENTADO)' : ''}`;
     L.push(cozinha ? nome.toUpperCase() : linha(nome, brl(i.total)));
     const op = opcoesTxt(i).replace(/^ \(|\)$/g, '');
     if (op) L.push(...quebrar('  ' + op, colunas));

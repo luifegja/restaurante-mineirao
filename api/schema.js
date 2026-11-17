@@ -312,6 +312,11 @@ export const MIGRACOES = [
   ['017_pedidos_distancia', 'ALTER TABLE pedidos ADD COLUMN distancia_km REAL'],
   ['018_pedidos_taxa_pendente', 'ALTER TABLE pedidos ADD COLUMN taxa_pendente INTEGER NOT NULL DEFAULT 0'],
   ['019_clientes_cep', 'ALTER TABLE clientes ADD COLUMN cep TEXT'],
+  // alteração de pedido (17/11/2026, cenários do Luiz): o que o cliente pediu para mudar, até a equipe marcar "feita";
+  // item acrescentado depois do pedido aparece destacado na cozinha
+  ['020_pedidos_alteracao', 'ALTER TABLE pedidos ADD COLUMN alteracao TEXT'],
+  ['021_pedidos_alteracao_em', 'ALTER TABLE pedidos ADD COLUMN alteracao_em TEXT'],
+  ['022_pedido_itens_adicionado_em', 'ALTER TABLE pedido_itens ADD COLUMN adicionado_em TEXT'],
 ];
 
 export async function instalar(db) {
