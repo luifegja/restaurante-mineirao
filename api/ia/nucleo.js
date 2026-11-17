@@ -147,12 +147,12 @@ export const lerConversa = (db, id) => db.get('SELECT * FROM ia_conversas WHERE 
 const previaDe = (autor, tipo, txt) => cortar((autor === 'cliente' ? '' : autor === 'ia' ? 'IA: ' : autor === 'equipe' ? 'Equipe: ' : 'Sistema: ')
   + (txt || ({ audio: '🎤 áudio', imagem: '📷 foto', video: '🎬 vídeo', documento: '📄 documento', figurinha: 'figurinha' }[tipo] || '')), 140);
 
-export async function inserirMensagem(db, conv, { externo_id = null, autor, tipo = 'texto', texto: txt = '', texto_ia = null, midia = null, estado = 'ok', lote = null }) {
+export async function inserirMensagem(db, conv, { externo_id = null, autor, tipo = 'texto', texto: txt = '', texto_ia = null, midia = null, estado = 'ok', lote = null, por = null }) {
   const id = uid(), t = agora();
   const col = { cliente: 'ultima_cliente_em', ia: 'ultima_ia_em', equipe: 'ultima_equipe_em' }[autor];
   await db.batch([
-    ['INSERT INTO ia_mensagens (id, conversa_id, externo_id, autor, tipo, texto, texto_ia, midia, estado, lote, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, conv.id, externo_id, autor, tipo, txt, texto_ia, midia ? JSON.stringify(midia) : null, estado, lote, t]],
+    ['INSERT INTO ia_mensagens (id, conversa_id, externo_id, autor, tipo, texto, texto_ia, midia, estado, lote, criado_em, por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [id, conv.id, externo_id, autor, tipo, txt, texto_ia, midia ? JSON.stringify(midia) : null, estado, lote, t, por]],
     [`UPDATE ia_conversas SET ultima_em = ?, previa = ?${col ? `, ${col} = ?` : ''} WHERE id = ?`, col ? [t, previaDe(autor, tipo, txt), t, conv.id] : [t, previaDe(autor, tipo, txt), conv.id]],
   ]);
   return id;
@@ -231,10 +231,11 @@ async function registrarUma(db, cfg, m) {
   if (m.de_mim) {
     // eco da confirmação do #excluir@ (ela não fica gravada: a conversa recomeça vazia)
     if (String(m.texto || '').startsWith(MSG_RESET_INICIO)) return { acao: 'ignorar', motivo: 'eco', conversa_id: conv.id };
-    // Eco do que a IA (ou o aviso de pedido) mandou: o envio grava ANTES de chamar a Evolution, sem o id; se o
-    // webhook chegar antes da resposta do envio, o texto igual nos últimos 3 min prova que a mensagem é nossa.
+    // Eco do que a IA, o aviso de pedido ou a equipe pelo painel mandou: o envio grava ANTES de chamar a Evolution,
+    // sem o id; se o webhook chegar antes da resposta do envio, o texto igual nos últimos 3 min prova que a mensagem é
+    // nossa. (A equipe pelo celular chega sempre com o id do webhook: nunca tem externo_id vazio.)
     const desde = new Date(Date.now() - ECO_MS).toISOString();
-    const eco = await db.get("SELECT id FROM ia_mensagens WHERE conversa_id = ? AND autor IN ('ia', 'sistema') AND externo_id IS NULL AND texto = ? AND criado_em >= ? ORDER BY criado_em DESC LIMIT 1",
+    const eco = await db.get("SELECT id FROM ia_mensagens WHERE conversa_id = ? AND autor IN ('ia', 'sistema', 'equipe') AND externo_id IS NULL AND texto = ? AND criado_em >= ? ORDER BY criado_em DESC LIMIT 1",
       [conv.id, m.texto, desde]);
     if (eco && m.texto) {
       await db.run('UPDATE ia_mensagens SET externo_id = ? WHERE id = ?', [m.externo_id, eco.id]).catch(() => {});

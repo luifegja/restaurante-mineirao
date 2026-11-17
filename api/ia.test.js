@@ -787,3 +787,48 @@ test('guarda: código do pedido lido do campo ou do resumo', async () => {
   const v = validarTurno({ acao: 'chamar_humano', mensagens: ['já chamo'], motivo: 'alteracao_pedido', resumo: 'MN-0007: acrescentar 1 suco' }, { cfg: PADRAO, perm: { precos: false } });
   assert.equal(v.motivo, 'alteracao_pedido'); assert.equal(v.pedido, 'MN-0007');
 });
+
+test('responder pelo painel: sai pela Evolution com o nome de quem escreveu, pausa a IA, o eco não duplica e a IA lê depois', async () => {
+  await ligarIa({ pausa_equipe_h: 0.5 });
+  simular();
+  roteiro.envio = () => ({ key: { id: 'PAINEL' + Date.now(), fromMe: true } }); // id único (o externo_id é UNIQUE)
+  const tel = '5513991230888';
+  await entrada(upsert(tel, 'quero falar com alguém'));
+  const conv = await conversaDe(tel);
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'pediu_pessoa' WHERE id = ?", [conv.id]);
+  const r = await adm(`/ia/conversas/${conv.id}/enviar`, 'POST', { texto: 'Oi! Aqui é a Dona, pode falar 😊' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const envio = chamadas.find((x) => x.url.includes('/message/sendText/'));
+  assert.equal(envio.corpo.number, tel); assert.equal(envio.corpo.text, 'Oi! Aqui é a Dona, pode falar 😊');
+  let c = await conversaDe(tel);
+  assert.equal(c.estado, 'pausada', 'saiu da fila: alguém respondeu');
+  const min = (Date.parse(c.pausada_ate) - Date.now()) / 60000;
+  assert.ok(min > 25 && min <= 30, 'pausa dos Ajustes (30 min): ' + min);
+  let msgs = await msgsDe(tel);
+  const minha = msgs.find((m) => m.autor === 'equipe');
+  assert.equal(minha.por, 'Dona'); assert.equal(minha.estado, 'enviada'); assert.ok(minha.externo_id);
+  // eco pelo id da Evolution e eco pelo texto (webhook antes da resposta do envio) não viram outra mensagem
+  assert.equal((await entrada(upsert(tel, 'Oi! Aqui é a Dona, pode falar 😊', { fromMe: true, id: minha.externo_id }))).body.itens[0].motivo, 'eco');
+  await db.run('UPDATE ia_mensagens SET externo_id = NULL WHERE id = ?', [minha.id]);
+  assert.equal((await entrada(upsert(tel, 'Oi! Aqui é a Dona, pode falar 😊', { fromMe: true }))).body.itens[0].motivo, 'eco');
+  assert.equal((await msgsDe(tel)).filter((m) => m.autor === 'equipe').length, 1);
+  // a tela mostra quem escreveu e se dá para enviar
+  const tela = await adm(`/ia/conversas/${conv.id}`);
+  assert.equal(tela.body.pode_enviar, true); assert.equal(tela.body.mensagens.find((m) => m.autor === 'equipe').por, 'Dona');
+  // a pausa vence: a IA volta e lê o que a equipe falou
+  await db.run('UPDATE ia_conversas SET pausada_ate = ? WHERE id = ?', [new Date(Date.now() - 1000).toISOString(), conv.id]);
+  await entrada(upsert(tel, 'e o horário de domingo?'));
+  await envelhecer(conv.id, 20);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'p1' });
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 'p1' });
+  const ctx = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'p1' });
+  assert.equal(ctx.body.ok, true, JSON.stringify(ctx.body));
+  assert.match(ctx.body.entrada, /Equipe do restaurante: Oi! Aqui é a Dona/);
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'p1' });
+  // vazio e sem Evolution no servidor: recusa
+  assert.equal((await adm(`/ia/conversas/${conv.id}/enviar`, 'POST', { texto: '  ' })).status, 400);
+  const semEvo = await json(`/api/admin/ia/conversas/${conv.id}/enviar`, { method: 'POST', body: JSON.stringify({ texto: 'oi' }) }, { ...ENV, EVOLUTION_URL: '' });
+  assert.equal(semEvo.status, 409);
+  // pausa curta é aceita nos Ajustes
+  assert.equal((await adm('/ia/config', 'PUT', { ia: { pausa_equipe_h: 0.25 } })).status, 200);
+});
