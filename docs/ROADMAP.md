@@ -48,3 +48,10 @@ O que falta:
   chegar a próxima mensagem.
 - **Cliente acrescentar item pelo próprio cardápio.** Pela página de acompanhamento ("esqueceu algo?"), sem passar
   pela equipe. Hoje é a equipe que acrescenta, no painel, depois do pedido de alteração.
+
+## Acompanhamento do pedido
+
+- **Cliente confirmar que recebeu.** Pedido do Lucas no grupo (18/11/2026): na página de acompanhamento, um botão
+  "recebi" para o cliente. Hoje quem marca "entregue" é a equipe, no painel.
+- **Marmita G com duas vezes a mesma carne.** As duas misturas da G são caixas de marcar, então o cliente não
+  escolhe, por exemplo, 2× milanesa. Se a dona quiser isso, a opção precisa de quantidade.

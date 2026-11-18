@@ -53,7 +53,7 @@ r = await api('/auth/login', { method: 'POST', body: { email: 'dona@ensaio.com',
 confere(r.status === 200, 'login');
 const sempre = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [['00:00', '23:59']]]));
 await api('/admin/config', { method: 'PUT', body: { horarios: sempre } });
-const testes = [1, 2, 3, 4, 5, 6, 7, 8].map(TEL);
+const testes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(TEL);
 r = await api('/admin/ia/config', { method: 'PUT', body: { ligada: true, modo_teste: true, telefones_teste: testes, janela_s: 3, teto_s: 8 } });
 confere(r.status === 200, 'config da IA: ' + JSON.stringify(r.body));
 log('preparo ok: IA ligada em modo de teste com', testes.length, 'telefones; espera 3 s');
@@ -123,6 +123,17 @@ await cenario('equipe responde pelo celular: a IA pausa e não atropela', async 
   const c = await conversa(tel);
   confere(c.conversa.estado === 'pausada' && c.conversa.pausa_motivo === 'equipe', 'estado: ' + c.conversa.estado);
   confere(c.mensagens.some((m) => m.autor === 'equipe'), 'mensagem da equipe não ficou no histórico');
+});
+
+await cenario('envio em massa da equipe (cardápio do dia): não pausa, e o cliente que responde é atendido pela IA', async () => {
+  const [a, b] = [TEL(9), TEL(10)];
+  const CARDAPIO = 'OUTRAS OPÇÕES DO DIA: Frango à Milanesa, Sobrecoxa assada, Carne de panela. Marmitex G e M';
+  await zap(a, CARDAPIO, { fromMe: true });
+  await zap(b, CARDAPIO, { fromMe: true });
+  await dorme(800);
+  for (const t of [a, b]) { const c = await conversa(t); confere(c.conversa.estado === 'ativa', `estado de ${t}: ${c.conversa.estado}`); }
+  await zap(b, 'quero uma marmita de milanesa');
+  await esperar('resposta da IA', async () => { const e = await enviosPara(b); return e.length >= 1 && e; }, 30000);
 });
 
 await cenario('silêncio: "obrigado" não pede resposta', async () => {

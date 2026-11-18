@@ -14,7 +14,7 @@ naquela conversa.
 | Parte | Situação |
 |---|---|
 | Código (API, telas, fluxos do n8n) | na `main` e **publicado** no prod-2 desde 16/11 |
-| Testes | baterias verdes (49 no SQLite, 40 no Postgres) e ensaio de ponta a ponta num n8n de verdade (13 cenários) |
+| Testes | baterias verdes (49 no SQLite, 40 no Postgres) e ensaio de ponta a ponta num n8n de verdade (14 cenários) |
 | n8n do prod-2 | os 6 fluxos `mineirao - *` **ativos** |
 | Chave da OpenAI | gravada (por enquanto a do Vítor e a do Luiz; depois, uma conta do restaurante) |
 | WhatsApp → n8n (webhook da Evolution) | **ligado** |
@@ -127,6 +127,7 @@ envio. Assim a regra fica testada no `npm test`, e a chave da OpenAI e a da Evol
 | Chave geral **desligada** | a mensagem fica registrada em Conversas; ninguém responde sozinho (a equipe, pelo celular, como hoje) |
 | **Modo de teste** ligado | a IA só responde os telefones da lista; os outros ficam como acima |
 | Alguém da **equipe responde pelo celular ou pelo painel** | a IA fica quieta naquela conversa por 6 h (ajustável: 15 min, 30 min, 1, 2, 6, 12, 24 h ou "até devolver"). Cada resposta da equipe renova o prazo. Quando volta, a IA lê o que foi conversado |
+| A equipe faz um **envio em massa** pelo celular (o cardápio do dia que vai todo dia aos clientes fixos) | o mesmo texto (de 30 caracteres ou mais) em mais de uma conversa em até 3 h é envio em massa: fica no histórico e **não** pausa a IA. O primeiro destinatário chega a ser pausado, e a pausa é desfeita quando o texto aparece na segunda conversa (só se a conversa estava com a IA e ninguém escreveu depois). Se o cliente responder ao cardápio, a IA atende já sabendo o que foi mandado. Desde 18/11/2026; antes, cada envio calava a IA por 6 h com cada cliente da lista |
 | Cliente quer **mudar um pedido** (endereço, item a mais) | a IA junta a mudança e chama a equipe; o pedido ganha a faixa "cliente pediu alteração" na cozinha; a equipe muda no painel e o cliente recebe "pedido alterado" com o total |
 | A IA **chama a equipe** | o cliente recebe um aviso curto ("Vou chamar alguém da equipe…"); a conversa entra na fila **Pedem atendente** e o painel toca em loop até alguém tocar na tela. A IA não responde mais ali até alguém devolver |
 | **Erro técnico** (n8n, OpenAI fora, teto de gasto do dia) | a conversa vai para a fila com o motivo "falha técnica" (o painel avisa que não foi decisão do atendimento). No erro do modelo, o cliente recebe o aviso de que a equipe vai responder |
@@ -155,7 +156,7 @@ Em cada caso ela escreve um resumo para a equipe, que aparece na conversa.
 **Ela lê do sistema a cada resposta:**
 - horário e se está aberto agora;
 - endereço, modos de atendimento, pagamento e tempos;
-- bairros de entrega, prato do dia e aviso do dia;
+- bairros de entrega, prato do dia da semana inteira (hoje, amanhã e os outros dias; "N/A" no painel = sem prato naquele dia) e aviso do dia;
 - o Clube Trem Bão;
 - o cardápio inteiro, com o que **esgotou hoje**;
 - os pedidos daquele número.
@@ -279,7 +280,7 @@ tudo) e atualiza pela API do n8n, que precisa da `N8N_API_KEY`: crie em n8n → 
 | Ensaio de ponta a ponta | `bash testes/n8n/roda.sh` (~2 min) | n8n 2.45.3 de verdade + API + Evolution e OpenAI de mentira; ver a lista de cenários abaixo |
 | Telas | `MANTER=1 bash testes/n8n/roda.sh` e depois o comando no topo de `testes/n8n/telas.mjs` | navegador de verdade, dona e equipe, 375 px e computador: sem erro de console nem rolagem lateral; Testar IA respondendo |
 
-Os 13 cenários do ensaio:
+Os 14 cenários do ensaio:
 - resposta simples, com o eco que não pausa;
 - rajada de 3 mensagens virando uma resposta;
 - ferramenta com o preço barrado;
