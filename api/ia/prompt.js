@@ -5,6 +5,24 @@ import { horariosTexto, situacao } from '../config.js';
 import { faixasTexto } from '../entrega.js';
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** "N/A", "-", "não tem"… no painel querem dizer que não há prato do dia naquele dia. */
+const SEM_PRATO = /^(n\/?a|-+|nenhum|não tem|nao tem|sem)$/i;
+
+/**
+ * Prato do dia da semana inteira, a partir de hoje (18/11/2026, pedido do Luiz): sem isso a IA chamava a equipe
+ * quando o cliente perguntava o prato de amanhã, que já está cadastrado em Configurações.
+ */
+export function pratosDaSemana(pratos, semana) {
+  const linhas = [];
+  for (let i = 0; i < 7; i++) {
+    const d = (semana + i) % 7;
+    const p = String(pratos?.[d] ?? '').trim();
+    if (!p || SEM_PRATO.test(p)) continue;
+    linhas.push(`- ${DIAS[d]}${i === 0 ? ' (hoje)' : i === 1 ? ' (amanhã)' : ''}: ${p}`);
+  }
+  return linhas.length ? `Prato do dia (o programado; pode mudar, e nos dias fora da lista não há prato do dia):\n${linhas.join('\n')}` : '';
+}
 const ORIGENS = { ig: 'Instagram', ifood: 'iFood (QR na sacola)', gmn: 'Google', google: 'anúncio do Google', qr: 'QR code', site: 'site', tiktok: 'TikTok', zap: 'WhatsApp', indicacao: 'indicação', direto: 'direto' };
 // pedido que a equipe já aceitou (Aceitar no painel): o total dele foi confirmado por gente
 export const PEDIDO_ACEITO = ['preparando', 'saiu_entrega', 'pronto_retirada', 'servido', 'entregue'];
@@ -88,7 +106,8 @@ ${String(ia.tom || '').trim()}
       : `Bairros com entrega: ${listaBairros}.`];
   if (perm.precos && Number(L.pedido_minimo) > 0) loja.push(`Pedido mínimo para entrega: ${brl(L.pedido_minimo)}.`);
   if (L.aviso) loja.push(`Aviso do dia: ${L.aviso}.`);
-  if (cfg.prato_do_dia?.[semana]) loja.push(`Prato do dia de hoje: ${cfg.prato_do_dia[semana]}.`);
+  const pratos = pratosDaSemana(cfg.prato_do_dia, semana);
+  if (pratos) loja.push(pratos);
   if (cfg.clube?.ativo) loja.push(`Clube Trem Bão (fidelidade): ${cfg.clube.texto}`);
   blocos.push('# O restaurante\n' + loja.join('\n'));
 

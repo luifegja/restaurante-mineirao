@@ -11,6 +11,11 @@ export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução m
 const ECO_MS = 3 * 60 * 1000;                    // eco do que a IA mandou, reconhecido pelo texto, por até 3 min
 const PRESA_MS = 90 * 1000;                      // mensagem pendente sem ninguém cuidando há 90 s: o disparo se perdeu
 const FOLLOWUP_VELHO_MS = 3 * 3600e3;            // link mandado há mais de 3 h não puxa mais conversa
+// Envio em massa da equipe (o cardápio do dia que vai todo dia aos clientes fixos, por lista de transmissão): o mesmo
+// texto, de pelo menos 30 caracteres, em mais de uma conversa em até 3 h. Não é a equipe assumindo a conversa, então não
+// pausa a IA (18/11/2026: cada envio calava a IA por 6 h com cada cliente da lista).
+const DIFUSAO_MS = 3 * 3600e3;
+const DIFUSAO_MIN_CHARS = 30;
 // Comando de teste (como o #excluir@ do imobtrack): só telefone da lista de teste. Apaga a conversa e recomeça do zero.
 export const RESET_TESTE = /#excluir@/i;
 export const MSG_RESET_INICIO = '🧹 *Tudo apagado*';
@@ -191,7 +196,7 @@ export async function pausar(db, conv, motivo, horas, { evento: ev = true, por =
   // o que estava esperando resposta da IA fica com quem assumiu
   await db.run("UPDATE ia_mensagens SET estado = 'ignorada' WHERE conversa_id = ? AND autor = 'cliente' AND estado = 'pendente'", [conv.id]);
   const mudou = conv.estado !== 'pausada' || conv.pausa_motivo !== motivo;
-  if (ev && mudou) await evento(db, 'ia.pausada', { conversa_id: conv.id, dados: { motivo, ate, por } });
+  if (ev && mudou) await evento(db, 'ia.pausada', { conversa_id: conv.id, dados: { motivo, ate, por, antes: conv.estado } });
   return mudou;
 }
 
@@ -224,6 +229,33 @@ export async function registrarEntrada(db, env, cfg, corpo) {
   return out;
 }
 
+/**
+ * O texto que a equipe acabou de mandar pelo celular já foi para outra conversa há pouco? Então é envio em massa.
+ * O primeiro destinatário foi pausado antes de dar para saber: a pausa que esse texto causou é desfeita aqui (só se a
+ * conversa estava com a IA antes e ninguém escreveu depois).
+ */
+export async function tratarDifusao(db, conv, texto, msgId) {
+  const t = String(texto || '').trim();
+  if (t.length < DIFUSAO_MIN_CHARS) return false;
+  const desde = new Date(Date.now() - DIFUSAO_MS).toISOString();
+  const outras = await db.all("SELECT conversa_id, MAX(criado_em) AS em FROM ia_mensagens WHERE autor = 'equipe' AND texto = ? AND conversa_id <> ? AND criado_em >= ? GROUP BY conversa_id",
+    [texto, conv.id, desde]);
+  if (!outras.length) return false;
+  for (const o of outras) {
+    const c = await db.get("SELECT id, estado, pausa_motivo FROM ia_conversas WHERE id = ?", [o.conversa_id]);
+    if (!c || c.estado !== 'pausada' || c.pausa_motivo !== 'equipe') continue;
+    const depois = await db.get("SELECT id FROM ia_mensagens WHERE conversa_id = ? AND autor IN ('cliente', 'equipe') AND criado_em > ? LIMIT 1", [c.id, o.em]);
+    if (depois) continue; // a conversa andou depois do envio: quem cuida dela é a equipe
+    const ev = await db.get("SELECT dados FROM ia_eventos WHERE conversa_id = ? AND tipo = 'ia.pausada' AND criado_em >= ? ORDER BY criado_em DESC LIMIT 1", [c.id, o.em]);
+    let antes = null; try { antes = JSON.parse(ev?.dados || 'null')?.antes; } catch { /* evento antigo */ }
+    if (antes !== 'ativa') continue; // a pausa não nasceu desse envio
+    const n = await db.run("UPDATE ia_conversas SET estado = 'ativa', pausa_motivo = NULL, pausada_ate = NULL WHERE id = ? AND estado = 'pausada'", [c.id]);
+    if (n) await evento(db, 'ia.retomada', { conversa_id: c.id, dados: { motivo: 'envio em massa da equipe' } });
+  }
+  await evento(db, 'ia.difusao', { conversa_id: conv.id, dados: { mensagem: msgId, conversas: outras.length + 1 } });
+  return true;
+}
+
 async function registrarUma(db, cfg, m) {
   if (m.ignorar) return { acao: 'ignorar', motivo: m.ignorar };
   if (m.externo_id && (await db.get('SELECT id FROM ia_mensagens WHERE externo_id = ?', [m.externo_id]))) return { acao: 'ignorar', motivo: m.de_mim ? 'eco' : 'repetida' };
@@ -243,7 +275,10 @@ async function registrarUma(db, cfg, m) {
       return { acao: 'ignorar', motivo: 'eco', conversa_id: conv.id };
     }
     // Alguém da equipe respondeu pelo celular: a mensagem fica no histórico e a IA cala nessa conversa.
-    await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'equipe', tipo: m.tipo, texto: m.texto, texto_ia: m.texto_ia, midia: m.midia });
+    // Envio em massa (o mesmo texto em várias conversas, como o cardápio do dia) fica no histórico e não pausa:
+    // se o cliente responder, a IA atende já sabendo o que foi mandado.
+    const msgId = await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'equipe', tipo: m.tipo, texto: m.texto, texto_ia: m.texto_ia, midia: m.midia });
+    if (await tratarDifusao(db, conv, m.texto, msgId)) return { acao: 'registrada', motivo: 'equipe_difusao', conversa_id: conv.id };
     const mudou = await pausar(db, conv, 'equipe', Number(cfg.ia.pausa_equipe_h) || 0);
     return { acao: mudou ? 'pausou' : 'registrada', motivo: 'equipe', conversa_id: conv.id };
   }

@@ -325,6 +325,50 @@ test('ciclo: mensagem nova antes do envio reprocessa tudo junto; humano chamado 
   assert.equal(c.estado, 'ativa');
 });
 
+test('humano: envio em massa da equipe (cardápio do dia aos clientes fixos) não pausa; mensagem pessoal pausa', async () => {
+  await ligarIa();
+  simular();
+  const CARDAPIO = 'OUTRAS OPÇÕES DO DIA: Frango à Milanesa, Sobrecoxa assada, Carne de panela. Marmitex G R$ 40, M R$ 30';
+  const [a, b, c, d] = ['5513991230051', '5513991230052', '5513991230053', '5513991230054'];
+  // c estava conversando com a equipe antes do envio: continua com a equipe
+  await entrada(upsert(c, 'oi, tem feijoada?'));
+  await entrada(upsert(c, 'Tem sim! Já separo pra você', { fromMe: true }));
+  assert.equal((await conversaDe(c)).estado, 'pausada');
+  // o primeiro destinatário ainda parece mensagem pessoal: pausa...
+  let r = await entrada(upsert(a, CARDAPIO, { fromMe: true }));
+  assert.equal(r.body.itens[0].acao, 'pausou');
+  // ...e o mesmo texto chegando à segunda conversa mostra que é envio em massa: nenhuma das duas fica pausada
+  r = await entrada(upsert(b, CARDAPIO, { fromMe: true }));
+  assert.equal(r.body.itens[0].motivo, 'equipe_difusao');
+  assert.equal((await conversaDe(a)).estado, 'ativa'); assert.equal((await conversaDe(b)).estado, 'ativa');
+  r = await entrada(upsert(c, CARDAPIO, { fromMe: true }));
+  assert.equal(r.body.itens[0].motivo, 'equipe_difusao');
+  assert.equal((await conversaDe(c)).estado, 'pausada', 'a conversa que já estava com a equipe continua com ela');
+  assert.equal((await msgsDe(b)).at(-1).autor, 'equipe', 'o envio fica no histórico');
+  // o cliente responde ao cardápio: a IA atende
+  r = await entrada(upsert(b, 'quero uma M de milanesa'));
+  assert.deepEqual(r.body.processar, [(await conversaDe(b)).id]);
+  // mensagem curta repetida ("Bom dia!") não é envio em massa: segue pausando
+  await entrada(upsert(c, 'Bom dia!', { fromMe: true }));
+  r = await entrada(upsert(d, 'Bom dia!', { fromMe: true }));
+  assert.equal(r.body.itens[0].acao, 'pausou');
+});
+
+test('prompt: prato do dia da semana inteira a partir de hoje, com hoje e amanhã marcados e sem os "N/A"', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO));
+  cfg.prato_do_dia = { 0: 'N/A', 1: 'N/A', 2: 'Feijão tropeiro', 3: 'Feijoada', 4: 'Carne moída com quiabo', 5: 'Frango à parmegiana', 6: 'Feijoada' };
+  const conv = { canal: 'whatsapp', telefone: '5513991110000', nome: 'Ana' };
+  const agora = new Date('2026-11-18T16:00:00-03:00'); // quarta
+  const { system } = montarPrompt({ cfg, conv, agora });
+  assert.match(system, /- quarta-feira \(hoje\): Feijoada/);
+  assert.match(system, /- quinta-feira \(amanhã\): Carne moída com quiabo/);
+  assert.match(system, /- terça-feira: Feijão tropeiro/);
+  assert.doesNotMatch(system, /N\/A/); assert.doesNotMatch(system, /domingo:|segunda-feira:/);
+  assert.ok(system.indexOf('quarta-feira (hoje)') < system.indexOf('terça-feira: Feijão'), 'começa por hoje');
+  cfg.prato_do_dia = { 0: '', 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' };
+  assert.doesNotMatch(montarPrompt({ cfg, conv, agora }).system, /Prato do dia/);
+});
+
 test('ciclo: contexto recusa conversa pausada e solta a trava; envio para se a equipe assumir no meio', async () => {
   await ligarIa();
   simular();
