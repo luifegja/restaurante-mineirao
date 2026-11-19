@@ -670,3 +670,36 @@ teste('quadro do dia: pedido de ontem cancelado ou concluído hoje aparece (não
   assert.ok(!codigos.includes('MN-9942'), 'fechado em outro dia não');
   await db.run("DELETE FROM pedidos WHERE id IN ('ontem1', 'ontem2')");
 });
+
+teste('dias de venda (Kit Feijoada só qua e sáb) e observação por item ("sem macarrão") no pedido, na mensagem e na comanda', async () => {
+  const { diaHora, diasTexto } = await import('./util.js');
+  const hoje = diaHora().semana, outros = [0, 1, 2, 3, 4, 5, 6].filter((d) => d !== hoje);
+  await put('/api/admin/config', { horarios: abrirSempre });
+  const mm = await produto('Marmita M');
+  const base = { nome: mm.nome, preco: mm.preco, categoria_id: mm.categoria_id, ativo: true };
+  const doCardapio = async () => (await json('/api/cardapio')).body.categorias.flatMap((c) => c.produtos).find((x) => x.id === mm.id);
+  // fora do dia: o cardápio mostra os dias e o pedido do cliente é recusado
+  assert.equal((await put('/api/admin/produtos/' + mm.id, { ...base, dias: outros })).status, 200);
+  assert.deepEqual((await doCardapio()).dias, outros);
+  const pedido = { nome: 'Lu Teste', telefone: '13999990077', modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1, obs: '  sem   macarrão ' }] };
+  let r = await post('/api/pedidos', pedido);
+  assert.equal(r.status, 400); assert.match(r.body.erro, /só sai às/); assert.equal(r.body.campo, 'itens');
+  // editar sem mandar os dias não apaga os dias; os sete dias = todo dia (null)
+  await put('/api/admin/produtos/' + mm.id, { ...base });
+  assert.deepEqual((await doCardapio()).dias, outros);
+  await put('/api/admin/produtos/' + mm.id, { ...base, dias: [0, 1, 2, 3, 4, 5, 6] });
+  assert.equal((await doCardapio()).dias, null);
+  // no dia: passa, e a observação do item vai para o banco, a mensagem e a comanda da cozinha
+  await put('/api/admin/produtos/' + mm.id, { ...base, dias: [hoje] });
+  r = await post('/api/pedidos', pedido);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const item = await db.get('SELECT i.* FROM pedido_itens i JOIN pedidos p ON p.id = i.pedido_id WHERE p.codigo = ?', [r.body.codigo]);
+  assert.equal(item.obs, 'sem macarrão');
+  assert.match(r.body.mensagem, /Marmita M \(obs\.: sem macarrão\)/);
+  const p = await db.get('SELECT * FROM pedidos WHERE codigo = ?', [r.body.codigo]);
+  const cfg = await lerConfig(db);
+  assert.match(cupomTexto(cfg, p, [item], { cozinha: true }), /OBS: SEM MACARRÃO/);
+  assert.equal(diasTexto([3, 6]), 'às quartas e sábados'); assert.equal(diasTexto(null), 'todos os dias');
+  await put('/api/admin/produtos/' + mm.id, { ...base, dias: [] });
+  assert.equal((await doCardapio()).dias, null, 'sem dia marcado = todo dia');
+});

@@ -60,6 +60,15 @@ header h1{font:400 1.55rem/1.05 var(--f-display)}
 .item .preco{margin-top:8px;display:block;font-size:1.1rem}
 .item .preco s{font:500 .8rem var(--f-texto);color:var(--madeira);margin-left:6px}
 .item .preco small{font:600 .75rem var(--f-texto);opacity:.8}
+.item.esg.fora .thumb::after{content:attr(data-fora)}
+.dias-tag{display:block;font-size:.76rem;font-weight:700;color:var(--madeira);margin-top:3px}
+.repetir{margin:12px 0 0;background:#fff;border-radius:var(--r-m);padding:12px 14px;border-left:5px solid var(--brasa)}
+.repetir .rt{font-family:var(--f-marca);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--madeira);display:block}
+.repetir .ped{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1.5px dashed rgba(138,90,53,.22)}
+.repetir .ped:first-of-type{border-top:0}
+.repetir .ped small{display:block;opacity:.7;font-size:.75rem}
+.repetir .ped span{font-size:.88rem}
+.repetir .btn{flex:none;min-height:44px;padding:.5em 1.1em;font-size:.88rem}
 .item.esg{opacity:.6;cursor:default}.item.esg .thumb::after{content:'Esgotou hoje';position:absolute;inset:auto 0 0;background:var(--ferro);color:#fff;font-size:.72rem;font-weight:700;text-align:center;padding:4px;border-radius:0 0 18px 18px}
 .thumb{position:relative;width:104px;height:104px}
 /* foto feita por IA (17/11/2026): selo obrigatório, para não vender como foto do prato */
@@ -195,6 +204,7 @@ footer a{color:var(--brasa);font-weight:700}
 <main class="wrap">
   <div class="dia" id="dia" hidden><span class="ic">🍲</span><div><b>Prato do dia</b><span id="dia-txt"></span></div></div>
   <div class="banner" id="banner" hidden></div>
+  <div class="repetir" id="repetir" hidden></div>
   <div class="busca" id="busca" hidden><input type="search" id="q" placeholder="Buscar no cardápio" aria-label="Buscar no cardápio" autocomplete="off"></div>
   <div id="menu"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   <p class="vazio" id="falha" hidden>Não deu pra carregar o cardápio. <button class="btn btn-linha" id="tentar" type="button" style="margin-top:10px">Tentar de novo</button></p>
@@ -274,6 +284,13 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const URLQ = new URLSearchParams(location.search);
+/* dias de venda (18/11/2026: Kit Feijoada só às quartas e sábados). p.dias = [3, 6]; null = todo dia. */
+const SEMANA = () => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date()));
+const DIAS_PL = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'], DIAS_CUR = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const juntarE = (n) => (n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n.at(-1) : n[0]);
+const diasTxt = (d) => 'às ' + juntarE(d.map((x) => DIAS_PL[x]));
+const foraHoje = (p) => Array.isArray(p.dias) && !p.dias.includes(SEMANA());
+const indisp = (p) => p.esgotado || foraHoje(p);
 // em cardapio.<domínio> a raiz abre o próprio cardápio: "Voltar ao site" aponta para o domínio sem o subdomínio
 if (location.hostname.startsWith('cardapio.')) $$('a[href="../"]').forEach((a) => { a.href = location.protocol + '//' + location.hostname.slice(9) + '/'; });
 // ?esquecer=1 (link que o #excluir@ de teste manda): apaga o que este celular guardou do cliente, para testar do zero
@@ -319,7 +336,7 @@ async function carregar(primeira) {
   PROD = {};
   for (const c of DADOS.categorias) for (const p of c.produtos) PROD[p.id] = p;
   const avisos = revalidarCarrinho();
-  renderLoja(); renderMenu();
+  renderLoja(); renderMenu(); renderRepetir();
   if (primeira) { if (preenchimento) await preenchimento; renderForm(); faixaPedido(); carimbos(); MN.ev('view_menu', {}); }
   atualizar(avisos);
 }
@@ -334,6 +351,7 @@ function revalidarCarrinho() {
   carrinho = carrinho.filter((l) => {
     const p = PROD[l.produto_id];
     if (!p || p.esgotado) { avisos.push(`${l.nome} ${p ? 'esgotou hoje' : 'saiu do cardápio'} e foi tirado do pedido.`); return false; }
+    if (foraHoje(p)) { avisos.push(`${l.nome} só sai ${diasTxt(p.dias)} e foi tirado do pedido.`); return false; }
     const v = l.variacao_id ? p.variacoes.find((x) => x.id === l.variacao_id) : null;
     if ((p.variacoes.length && !v) || (!p.variacoes.length && l.variacao_id)) { avisos.push(`${l.nome}: o tamanho mudou, escolha de novo.`); return false; }
     const ops = p.grupos.flatMap((g) => g.opcoes).filter((o) => (l.opcoes || []).includes(o.id));
@@ -393,12 +411,12 @@ function precoDe(p) { return p.variacoes.length ? Math.min(...p.variacoes.map((v
 function renderMenu() {
   const q = ($('#q').value || '').trim().toLowerCase();
   const filtra = (p) => !q || (p.nome + ' ' + (p.descricao || '')).toLowerCase().includes(q);
-  const cats = DADOS.categorias.map((c) => ({ ...c, produtos: [...c.produtos.filter((p) => !p.esgotado), ...c.produtos.filter((p) => p.esgotado)].filter(filtra) })).filter((c) => c.produtos.length);
+  const cats = DADOS.categorias.map((c) => ({ ...c, produtos: [...c.produtos.filter((p) => !indisp(p)), ...c.produtos.filter((p) => indisp(p))].filter(filtra) })).filter((c) => c.produtos.length);
   $('#chips').innerHTML = cats.map((c, i) => `<button type="button" data-cat="c-${c.id}" aria-current="${i ? 'false' : 'true'}">${esc(c.nome)}</button>`).join('');
   $('#menu').innerHTML = cats.length ? cats.map((c) => `<section class="cat" id="c-${c.id}"><h2>${esc(c.nome)} <small>${c.produtos.length} itens</small></h2>${c.descricao ? `<p>${esc(c.descricao)}</p>` : ''}
-    ${c.produtos.map((p) => `<article class="item${p.esgotado ? ' esg' : ''}" data-id="${p.id}"><div><h3>${esc(p.nome)}${p.tag ? ` <span class="etiqueta etiqueta-brasa">${esc(p.tag)}</span>` : ''}${p.destaque ? ' <span class="etiqueta etiqueta-ouro">⭐</span>' : ''}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
+    ${c.produtos.map((p) => `<article class="item${p.esgotado ? ' esg' : foraHoje(p) ? ' esg fora' : ''}" data-id="${p.id}"><div><h3>${esc(p.nome)}${p.tag ? ` <span class="etiqueta etiqueta-brasa">${esc(p.tag)}</span>` : ''}${p.destaque ? ' <span class="etiqueta etiqueta-ouro">⭐</span>' : ''}</h3>${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}${p.dias ? `<span class="dias-tag">📅 Sai ${diasTxt(p.dias)}</span>` : ''}
       <span class="preco">${p.variacoes.length ? '<small>a partir de </small>' : ''}${brl(precoDe(p))}${p.preco_promo > 0 && !p.variacoes.length ? `<s>${brl(p.preco)}</s>` : ''}</span></div>
-      <div class="thumb" data-id="${p.id}">${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="" loading="lazy" decoding="async">${p.foto_ilustrativa ? '<span class="ilustrativa">imagem ilustrativa</span>' : ''}` : `<span class="emo" aria-hidden="true">🍽️</span>`}${ctl(p)}</div></article>`).join('')}</section>`).join('')
+      <div class="thumb" data-id="${p.id}"${p.dias ? ` data-fora="Só ${juntarE(p.dias.map((d) => DIAS_CUR[d]))}"` : ''}>${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="" loading="lazy" decoding="async">${p.foto_ilustrativa ? '<span class="ilustrativa">imagem ilustrativa</span>' : ''}` : `<span class="emo" aria-hidden="true">🍽️</span>`}${ctl(p)}</div></article>`).join('')}</section>`).join('')
     : '<p class="vazio">Nada com esse nome. Tenta outra palavra.</p>';
   if (observador) observador.disconnect();
   observador = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { $$('#chips button').forEach((a) => a.setAttribute('aria-current', a.dataset.cat === en.target.id ? 'true' : 'false')); const on = $('#chips button[aria-current="true"]'); on?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } }), { rootMargin: '-30% 0px -60% 0px' });
@@ -409,7 +427,7 @@ $('#chips').addEventListener('click', (e) => { const b = e.target.closest('[data
 
 function qtdDe(pid) { return carrinho.filter((l) => l.produto_id === pid).reduce((s, l) => s + l.qtd, 0); }
 function ctl(p) {
-  if (p.esgotado) return '';
+  if (indisp(p)) return '';
   const q = qtdDe(p.id), n = esc(p.nome), complexo = p.variacoes.length || p.grupos.length;
   if (q) return `<div class="qty"><button type="button" data-a="-" aria-label="Tirar um ${n}">−</button><span aria-live="polite">${q}</span><button type="button" data-a="${complexo ? 'repetir' : '+'}" aria-label="Mais um ${n}">+</button></div>`;
   return `<button type="button" class="add" data-a="${complexo ? 'folha' : '+'}" aria-label="Adicionar ${n}">+</button>`;
@@ -417,20 +435,22 @@ function ctl(p) {
 function refazerCtl(pid) { const t = $(`.thumb[data-id="${pid}"]`); if (t) { const c = t.querySelector('.add,.qty'); if (c) c.outerHTML = ctl(PROD[pid]); else t.insertAdjacentHTML('beforeend', ctl(PROD[pid])); } }
 
 /* ---------- carrinho ---------- */
-function chaveDe(pid, vid, ops) { return [pid, vid || '', ...(ops || []).slice().sort()].join('|'); }
-function adicionar(pid, vid, ops, qtd = 1) {
+function chaveDe(pid, vid, ops, obs) { return [pid, vid || '', ...(ops || []).slice().sort(), obs ? '#' + obs : ''].join('|'); }
+function adicionar(pid, vid, ops, qtd = 1, obs = '', quieto = false) {
   const p = PROD[pid];
-  if (DADOS && !DADOS.loja.situacao.aberto) toast(DADOS.loja.situacao.texto);
-  const chave = chaveDe(pid, vid, ops);
+  if (!quieto && DADOS && !DADOS.loja.situacao.aberto) toast(DADOS.loja.situacao.texto);
+  obs = String(obs || '').trim().replace(/\s+/g, ' ').slice(0, 140);
+  const chave = chaveDe(pid, vid, ops, obs);
   let l = carrinho.find((x) => x.chave === chave);
   if (l) l.qtd = Math.min(50, l.qtd + qtd);
   else {
     const v = p.variacoes.find((x) => x.id === vid);
     const escolhidas = p.grupos.flatMap((g) => g.opcoes.filter((o) => (ops || []).includes(o.id)));
     const preco = (v ? v.preco : (p.preco_promo > 0 ? p.preco_promo : p.preco)) + escolhidas.reduce((s, o) => s + o.preco_extra, 0);
-    l = { chave, produto_id: pid, variacao_id: vid || null, opcoes: ops || [], qtd, nome: p.nome, variacao: v ? v.nome : '', detalhes: escolhidas.map((o) => o.nome).join(', '), preco_unit: Math.round(preco * 100) / 100 };
+    l = { chave, produto_id: pid, variacao_id: vid || null, opcoes: ops || [], obs, qtd, nome: p.nome, variacao: v ? v.nome : '', detalhes: escolhidas.map((o) => o.nome).join(', '), preco_unit: Math.round(preco * 100) / 100 };
     carrinho.push(l);
   }
+  if (quieto) return;
   MN.ev('add_to_cart', { item: p.nome, valor: l.preco_unit });
   try { navigator.vibrate?.(10); } catch {}
   toast(`✓ ${p.nome} adicionado`);
@@ -445,7 +465,37 @@ function salvar() { MN.ls.set('mn_carrinho3', JSON.stringify({ ts: Date.now(), l
 const subtotal = () => carrinho.reduce((s, l) => s + l.preco_unit * l.qtd, 0);
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1800); }
 
+/* ---------- pedir de novo (18/11/2026, ideia do Luiz): os 3 últimos pedidos ficam neste aparelho (mn_ultimos) ---------- */
+function resumoLinhas(linhas) { return linhas.map((l) => `${l.qtd}x ${l.nome}${l.variacao ? ' ' + l.variacao : ''}${l.detalhes ? ' (' + l.detalhes + ')' : ''}`).join(', '); }
+function renderRepetir() {
+  const box = $('#repetir');
+  const ult = lerLs('mn_ultimos', []).filter((u) => Array.isArray(u?.linhas) && u.linhas.length).slice(0, 2);
+  if (!ult.length || MESA) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<b class="rt">🔁 Pedir de novo</b>' + ult.map((u, i) => `<div class="ped"><div><small>${esc(u.codigo || 'Pedido')} · ${new Date(u.ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small><span>${esc(resumoLinhas(u.linhas))}</span></div><button type="button" class="btn btn-linha" data-repetir="${i}" aria-label="Repetir o pedido ${esc(u.codigo || '')}">Repetir</button></div>`).join('');
+}
+function repetirPedido(i) {
+  const u = lerLs('mn_ultimos', []).filter((x) => Array.isArray(x?.linhas) && x.linhas.length)[i]; if (!u) return;
+  const fora = []; let n = 0;
+  for (const l of u.linhas) {
+    const p = PROD[l.produto_id];
+    const ops = l.opcoes || [];
+    const ok = p && !indisp(p) && (p.variacoes.length ? p.variacoes.some((v) => v.id === l.variacao_id) : !l.variacao_id)
+      && ops.every((id) => p.grupos.some((g) => g.opcoes.some((o) => o.id === id && !o.esgotado)))
+      && p.grupos.every((g) => { const k = ops.filter((id) => g.opcoes.some((o) => o.id === id)).length; return k >= g.minimo && k <= g.maximo; });
+    if (!ok) { fora.push(l.nome); continue; }
+    adicionar(p.id, l.variacao_id, ops, l.qtd, l.obs, true); n++;
+  }
+  salvar(); renderMenu(); atualizar(fora.length ? [`Não deu pra repetir: ${fora.join(', ')} (esgotou, mudou ou não sai hoje).`] : null);
+  MN.ev('repeat_order', { itens: n, fora: fora.length });
+  if (!n) { toast('Nenhum item desse pedido está disponível agora'); return; }
+  if (!idem) idem = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
+  abrirGav('#gav');
+}
+
 document.addEventListener('click', (e) => {
+  const rp = e.target.closest('[data-repetir]');
+  if (rp) return repetirPedido(+rp.dataset.repetir);
   const b = e.target.closest('[data-a]');
   if (b) {
     const box = b.closest('[data-id]');
@@ -472,6 +522,7 @@ function abrirFolha(pid, pre) {
     ${p.grupos.map((g) => `<fieldset><legend>${esc(g.nome)} <small>${g.minimo ? 'obrigatório · ' : ''}${g.maximo > 1 ? 'até ' + g.maximo : 'escolha 1'}</small></legend><div class="lista-op" data-g="${g.id}" data-max="${g.maximo}">
       ${g.maximo === 1 && !g.minimo ? `<label><input type="radio" name="g-${g.id}" value="" ${pre && !g.opcoes.some((o) => marcada(o.id)) ? 'checked' : !pre ? 'checked' : ''}><span>Sem</span></label>` : ''}
       ${g.opcoes.map((o) => `<label class="${o.esgotado ? 'esg' : ''}"><input type="${g.maximo > 1 ? 'checkbox' : 'radio'}" name="g-${g.id}" value="${o.id}" ${o.esgotado ? 'disabled' : ''} ${marcada(o.id) ? 'checked' : ''}><span>${esc(o.nome)}${o.esgotado ? ' · esgotou' : ''}</span>${o.preco_extra ? `<b>+ ${brl(o.preco_extra)}</b>` : ''}</label>`).join('')}</div><p class="msg ruim" data-erro-g="${g.id}" aria-live="polite"></p></fieldset>`).join('')}
+    <label class="campo"><span>Alguma observação? <small>(opcional)</small></span><textarea name="obs_item" rows="2" maxlength="140" placeholder="Ex.: sem macarrão, pouco arroz">${esc(pre?.obs || '')}</textarea></label>
     <div class="pe"><p class="msg ruim" id="folha-erro" aria-live="assertive"></p>
     <div class="qtd-folha"><div class="mini"><button type="button" id="f-menos" aria-label="Menos um">−</button><b id="f-qtd">1</b><button type="button" id="f-mais" aria-label="Mais um">+</button></div><button class="btn" type="submit"><span>Adicionar</span><span id="f-total"></span></button></div></div></form>`;
   const form = $('#folha-form');
@@ -497,7 +548,7 @@ function abrirFolha(pid, pre) {
       if (n < g.minimo) { $('#folha-erro').textContent = `Escolha ${g.nome.toLowerCase()}.`; form.querySelector(`[data-g="${g.id}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     }
     const ops = [...form.querySelectorAll('input:checked')].filter((i) => i.name.startsWith('g-') && i.value).map((i) => i.value);
-    adicionar(pid, form.variacao?.value || null, ops, folhaQtd);
+    adicionar(pid, form.variacao?.value || null, ops, folhaQtd, form.obs_item.value);
     fecharTudo();
   });
   calc(); abrirGav('#folha');
@@ -628,7 +679,7 @@ function atualizar(avisos) {
   $('#barra').hidden = !n;
   $('#bn').textContent = n; $('#bt').textContent = brl(sub);
   $('#bfalta').hidden = !falta; $('#bfalta').textContent = falta ? `faltam ${brl(falta)} pro mínimo` : '';
-  $('#linhas').innerHTML = n ? carrinho.map((l) => `<div class="linha" data-chave="${esc(l.chave)}"><div><b>${esc(l.nome)}${l.variacao ? ' · ' + esc(l.variacao) : ''}</b>${l.detalhes ? `<small>${esc(l.detalhes)}</small>` : ''}<small>${brl(l.preco_unit)} cada</small></div>
+  $('#linhas').innerHTML = n ? carrinho.map((l) => `<div class="linha" data-chave="${esc(l.chave)}"><div><b>${esc(l.nome)}${l.variacao ? ' · ' + esc(l.variacao) : ''}</b>${l.detalhes ? `<small>${esc(l.detalhes)}</small>` : ''}${l.obs ? `<small>📝 ${esc(l.obs)}</small>` : ''}<small>${brl(l.preco_unit)} cada</small></div>
     <div class="mini"><button type="button" data-a="-" aria-label="Tirar um ${esc(l.nome)}">−</button><b>${l.qtd}</b><button type="button" data-a="+" aria-label="Mais um ${esc(l.nome)}">+</button></div></div>`).join('')
     : '<p class="vazio">Seu pedido tá vazio. <button type="button" class="btn btn-linha js-fechar" style="margin-top:8px">Voltar ao cardápio</button></p>';
   if (avisos?.length) { $('#avisos').innerHTML = `<div class="erro-topo">${avisos.map(esc).join('<br>')}</div>`; if (gavAberta !== '#gav' && n) toast('Seu pedido mudou: ' + avisos.length + ' aviso(s)'); }
@@ -710,7 +761,7 @@ form.addEventListener('submit', async (e) => {
   const corpo = {
     nome: form.nome.value.trim(), telefone: form.telefone.value, modo: form.modo.value, mesa: form.mesa.value, k: MESA_K, bairro_id: semCep ? form.bairro_id.value : '', cep: digitos(form.cep.value), bairro_outro: semCep && form.bairro_id.value === 'outro' ? form.bairro_outro.value.trim() : '', endereco, complemento: form.complemento.value.trim(), referencia: form.referencia.value.trim(),
     pagamento: form.pag.value, troco_para: form.troco_para.value, obs: form.obs.value.trim(), cupom: cupom ? cupom.codigo : '', origem: MN.origem, origem_primeira: MN.ls.get('mn_origem_1') || MN.origem, idem,
-    itens: carrinho.map((l) => ({ produto_id: l.produto_id, variacao_id: l.variacao_id, opcoes: l.opcoes, qtd: l.qtd })),
+    itens: carrinho.map((l) => ({ produto_id: l.produto_id, variacao_id: l.variacao_id, opcoes: l.opcoes, obs: l.obs || '', qtd: l.qtd })),
   };
   enviando = true; atualizar();
   const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 20000);
@@ -731,7 +782,7 @@ form.addEventListener('submit', async (e) => {
     MN.ls.set('mn_ultimo_pedido', JSON.stringify({ codigo: j.codigo, k, ts: Date.now() }));
     const ultimos = lerLs('mn_ultimos', []); ultimos.unshift({ codigo: j.codigo, ts: Date.now(), linhas: carrinho }); MN.ls.set('mn_ultimos', JSON.stringify(ultimos.slice(0, 3)));
     carrinho = []; cupom = null; idem = null; salvar(); form.cupom.value = ''; form.obs.value = ''; form.troco_para.value = ''; $('#cupom-msg').textContent = ''; $('#avisos').innerHTML = '';
-    renderMenu(); renderBanner(); faixaPedido(); carimbos(corpo.telefone);
+    renderMenu(); renderRepetir(); renderBanner(); faixaPedido(); carimbos(corpo.telefone);
     mostrarOk(j);
   } catch (err) {
     $('#erro').hidden = false;

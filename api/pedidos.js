@@ -1,6 +1,6 @@
 // Regras do pedido: validação no servidor (preços, disponibilidade, horário, bairro, cupom, clube)
 // e gravação atômica. Independente de host.
-import { ErroPedido, agora, arred, diaHora, dinheiro, normalizarTel, texto, tokenAleatorio, uid, ABERTOS } from './util.js';
+import { ErroPedido, agora, arred, diaHora, diasDe, diasTexto, dinheiro, normalizarTel, texto, tokenAleatorio, uid, vendeNoDia, ABERTOS } from './util.js';
 import { situacao } from './config.js';
 import { cotarEntrega, normalizarCep } from './entrega.js';
 
@@ -29,6 +29,7 @@ export async function carregarCatalogo(db, { incluirInativos = false } = {}) {
   const opPorGrupo = opcoes.reduce((m, o) => ((m[o.grupo_id] ||= []).push(o), m), {});
   const vars = porProduto(variacoes), grs = porProduto(grupos);
   for (const p of produtos) {
+    p.dias = diasDe(p.dias);
     p.variacoes = vars[p.id] || [];
     p.grupos = (grs[p.id] || []).map((g) => ({ ...g, opcoes: opPorGrupo[g.id] || [] }));
   }
@@ -61,7 +62,8 @@ export async function validarCupom(db, cfg, { codigo, telefone, subtotal, origem
 }
 
 /** Calcula os itens do pedido a partir do catálogo (preço sempre do servidor). */
-export function calcularItens(cat, itens) {
+/** `semana` (0 = domingo): confere os dias de venda do produto; sem ela (equipe acrescentando item), vale qualquer dia. */
+export function calcularItens(cat, itens, { semana = null } = {}) {
   if (!Array.isArray(itens) || !itens.length) throw new ErroPedido('Seu pedido está vazio.', 'itens');
   if (itens.length > 50) throw new ErroPedido('Pedido grande demais. Divida em dois.', 'itens');
   const saida = [];
@@ -70,6 +72,7 @@ export function calcularItens(cat, itens) {
     const p = cat.porId[it.produto_id];
     if (!p || !p.ativo) throw new ErroPedido('Um item do pedido não está mais no cardápio.', 'itens');
     if (p.esgotado) throw new ErroPedido(`${p.nome} esgotou hoje. Tire do pedido pra continuar.`, 'itens');
+    if (semana != null && !vendeNoDia(p, semana)) throw new ErroPedido(`${p.nome} só sai ${diasTexto(p.dias)}. Tire do pedido pra continuar.`, 'itens');
     const qtd = Math.max(1, Math.min(50, Math.floor(Number(it.qtd)) || 1));
     let preco = p.preco_promo != null && p.preco_promo > 0 ? p.preco_promo : p.preco;
     let variacao = null;
@@ -92,7 +95,9 @@ export function calcularItens(cat, itens) {
       }
     }
     preco = arred(preco);
-    saida.push({ produto_id: p.id, nome: p.nome, variacao, opcoes: escolhidas, qtd, preco_unit: preco, total: arred(preco * qtd) });
+    // observação do item ("sem macarrão"), escrita pelo cliente na folha do produto
+    const obs = texto(it.obs, 140).replace(/\s+/g, ' ') || null;
+    saida.push({ produto_id: p.id, nome: p.nome, variacao, opcoes: escolhidas, obs, qtd, preco_unit: preco, total: arred(preco * qtd) });
   }
   return saida;
 }
@@ -124,7 +129,7 @@ export async function criarPedido(db, cfg, body, opts = {}) {
   if (!cfg.loja.pagamentos.includes(pagamento) && !(opts.ignorarHorario && pagamento)) throw new ErroPedido('Escolha a forma de pagamento.', 'pagamento');
 
   const cat = await carregarCatalogo(db);
-  const itens = calcularItens(cat, body.itens);
+  const itens = calcularItens(cat, body.itens, { semana: opts.ignorarHorario ? null : diaHora().semana });
   const subtotal = arred(itens.reduce((s, i) => s + i.total, 0));
   if (modo === 'entrega' && subtotal < (cfg.loja.pedido_minimo || 0) && !opts.ignorarHorario) throw new ErroPedido(`Pedido mínimo de R$ ${Number(cfg.loja.pedido_minimo).toFixed(2).replace('.', ',')}.`, 'itens');
 
@@ -199,8 +204,8 @@ export async function criarPedido(db, cfg, body, opts = {}) {
       [`INSERT INTO pedidos (id, numero, codigo, token, idem, status, modo, mesa, cliente_tel, nome, endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco_para, obs, cupom, brinde, carimbo_delta, origem, origem_primeira, criado_em, dia, hora, aceito_em, previsao_min, usuario_id, whatsapp_status, cep, distancia_km, taxa_pendente)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [pedido.id, numero, pedido.codigo, pedido.token, idem, status, modo, mesa, pedido.cliente_tel, nome, endereco, complemento, referencia, bairro, taxa, subtotal, desconto, total, pagamento, troco, pedido.obs, pedido.cupom, brinde, delta, pedido.origem, pedido.origem_primeira, criado, dia, hora, pedido.aceito_em, pedido.previsao_min, pedido.usuario_id, 'pendente', cep, distancia, taxaPendente]],
-      ...itens.map((i) => ['INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, variacao, opcoes, qtd, preco_unit, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [uid(), pedido.id, i.produto_id, i.nome, i.variacao, JSON.stringify(i.opcoes), i.qtd, i.preco_unit, i.total]]),
+      ...itens.map((i) => ['INSERT INTO pedido_itens (id, pedido_id, produto_id, nome, variacao, opcoes, obs, qtd, preco_unit, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [uid(), pedido.id, i.produto_id, i.nome, i.variacao, JSON.stringify(i.opcoes), i.obs, i.qtd, i.preco_unit, i.total]]),
       ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), pedido.id, 'criado', JSON.stringify({ origem: pedido.origem, por: opts.usuarioNome || null }), criado]],
     ];
     if (tel && cliente) {

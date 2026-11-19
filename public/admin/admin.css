@@ -244,3 +244,10 @@ pre.prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border-ra
 .row.ev.erro{border-left:4px solid var(--brasa)}.row.ev.aviso{border-left:4px solid var(--ouro)}
 details.evs{margin-top:10px;font-size:.88rem}details.evs summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center}
 .forte{font-weight:800}
+/* dias à venda do produto e observação por item (18/11/2026) */
+.f fieldset.dias-venda{border:0;padding:0;margin:0}
+.f .dias-venda legend{font-size:.82rem;font-weight:600;margin-bottom:4px;padding:0}
+.f .dias-venda legend small{font-weight:400;opacity:.75}
+.f .dias-chk{display:flex;flex-wrap:wrap;gap:0 14px}
+.f .dias-chk .chk{min-height:40px;gap:6px}
+.obs-item{display:block;color:var(--brasa);font-weight:700}

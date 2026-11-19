@@ -58,8 +58,9 @@ export function cupomTexto(cfg, pedido, itens, { colunas = 32, cozinha = false }
   for (const i of itens) {
     const nome = `${i.adicionado_em ? '+ ' : ''}${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}${i.adicionado_em && cozinha ? ' (ACRESCENTADO)' : ''}`;
     L.push(cozinha ? nome.toUpperCase() : linha(nome, brl(i.total)));
-    const op = opcoesTxt(i).replace(/^ \(|\)$/g, '');
+    const op = opcoesTxt(i, { obs: false }).replace(/^ \(|\)$/g, '');
     if (op) L.push(...quebrar('  ' + op, colunas));
+    if (i.obs) L.push(...quebrar('  OBS: ' + (cozinha ? i.obs.toUpperCase() : i.obs), colunas));
   }
   if (pedido.brinde) L.push(`* ${pedido.brinde}`);
   L.push(sep);
@@ -77,8 +78,12 @@ export function cupomTexto(cfg, pedido, itens, { colunas = 32, cozinha = false }
 const telTxt = (t) => { const m = String(t).match(/^55(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : t; };
 function quebrar(s, n) { const out = []; let t = String(s || ''); while (t.length > n) { let i = t.lastIndexOf(' ', n); if (i < n / 2) i = n; out.push(t.slice(0, i)); t = t.slice(i).trim(); } if (t) out.push(t); return out; }
 
-function opcoesTxt(i) {
-  try { const o = typeof i.opcoes === 'string' ? JSON.parse(i.opcoes || '[]') : (i.opcoes || []); return o.length ? ' (' + o.map((x) => x.nome).join(', ') + ')' : ''; } catch { return ''; }
+/** " (Frango à Milanesa; obs.: sem macarrão)": opções escolhidas e, com `obs`, a observação do item. */
+function opcoesTxt(i, { obs = true } = {}) {
+  let o = [];
+  try { o = (typeof i.opcoes === 'string' ? JSON.parse(i.opcoes || '[]') : (i.opcoes || [])).map((x) => x.nome); } catch { /* opções ilegíveis */ }
+  const partes = [o.join(', '), obs && i.obs ? 'obs.: ' + i.obs : ''].filter(Boolean);
+  return partes.length ? ' (' + partes.join('; ') + ')' : '';
 }
 
 /** Envia (ou registra que não dá) e devolve o whatsapp_status resultante. */

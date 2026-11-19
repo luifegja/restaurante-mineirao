@@ -7,7 +7,7 @@ import { lerConfig, gravarConfig, validarIa, MODELOS_IA, PADRAO } from '../confi
 import { carregarCatalogo, resetarEsgotados } from '../pedidos.js';
 import { linkAcompanhar } from '../notificar.js';
 import { configEvolution, estadoWhatsapp } from '../whatsapp.js';
-import { STATUS_NOME, agora, diaHora, normalizarTel, somarDias, texto, uid, ErroPedido } from '../util.js';
+import { STATUS_NOME, agora, diaHora, diasTexto, normalizarTel, somarDias, texto, uid, vendeNoDia, ErroPedido } from '../util.js';
 import {
   chamarHumano, concluir, conferirPausa, decidir, devolverLote, espera, evento, followupsDevidos, inserirMensagem, lerConversa, lerEstado,
   msgReset, obterConversa, pausar, pedirAlteracao, preEnvio, registrarEntrada, registrarErroN8n, reivindicar, soltar, travar, vigia,
@@ -239,8 +239,10 @@ export function rotasIaV1() {
     const alvo = ({ ct, p }) => semAcento([p.nome, p.descricao, ct.nome, p.tag, ...p.variacoes.map((v) => v.nome), ...p.grupos.flatMap((g) => [g.nome, ...g.opcoes.map((o) => o.nome)])].join(' '));
     let achados = palavras.length ? itens.filter((x) => palavras.every((w) => alvo(x).includes(w))) : itens;
     if (palavras.length && !achados.length) achados = itens.filter((x) => palavras.some((w) => alvo(x).includes(w)));
+    const semana = diaHora().semana;
     const ficha = ({ ct, p }) => ({
       nome: p.nome, categoria: ct.nome, descricao: p.descricao || null, esgotado_hoje: Boolean(p.esgotado),
+      dias_de_venda: p.dias ? diasTexto(p.dias) : undefined, sai_hoje: p.dias ? vendeNoDia(p, semana) : undefined,
       preco: perm.precos && !p.variacoes.length ? (p.preco_promo ?? p.preco) : undefined,
       tamanhos: p.variacoes.length ? p.variacoes.map((v) => ({ nome: v.nome, preco: perm.precos ? v.preco : undefined })) : undefined,
       escolhas: p.grupos.length ? p.grupos.map((g) => ({ grupo: g.nome, minimo: g.minimo, maximo: g.maximo, opcoes: g.opcoes.map((o) => o.nome + (o.esgotado ? ' (esgotado)' : '') + (perm.precos && o.preco_extra ? ` (+R$ ${Number(o.preco_extra).toFixed(2).replace('.', ',')})` : '')) })) : undefined,
@@ -266,7 +268,7 @@ export function rotasIaV1() {
     else if (conv.canal === 'teste' && codigo) lista = await db(c).all('SELECT * FROM pedidos WHERE codigo = ?', [codigo]);
     if (codigo) lista = lista.filter((p) => p.codigo === codigo);
     if (!lista.length) return c.json({ ok: true, pedidos: [], nota: codigo ? `Não achei o pedido ${codigo} neste número.` : 'Nenhum pedido deste número no sistema.' });
-    const itens = await db(c).all(`SELECT pedido_id, qtd, nome, variacao FROM pedido_itens WHERE pedido_id IN (${lista.map(() => '?').join(',')})`, lista.map((p) => p.id));
+    const itens = await db(c).all(`SELECT pedido_id, qtd, nome, variacao, obs FROM pedido_itens WHERE pedido_id IN (${lista.map(() => '?').join(',')})`, lista.map((p) => p.id));
     return c.json({ ok: true, pedidos: lista.map((p) => ({
       codigo: p.codigo, status: STATUS_NOME[p.status] || p.status, modo: p.modo,
       feito_em: new Date(p.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
@@ -274,7 +276,7 @@ export function rotasIaV1() {
       // pedido que a equipe já aceitou tem o total confirmado por gente: pode ser dito mesmo com o cardápio demonstrativo
       total: perm.precos || PEDIDO_ACEITO.includes(p.status) ? p.total : undefined,
       taxa_entrega: (perm.precos || PEDIDO_ACEITO.includes(p.status)) && p.modo === 'entrega' ? p.taxa : undefined,
-      itens: itens.filter((i) => i.pedido_id === p.id).map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`),
+      itens: itens.filter((i) => i.pedido_id === p.id).map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}${i.obs ? ` (obs.: ${i.obs})` : ''}`),
       // para conferir com o cliente uma troca de endereço (o pedido é deste número)
       endereco: p.modo === 'entrega' ? [p.endereco, p.complemento, p.bairro].filter(Boolean).join(', ') : undefined,
       alteracao_pedida: p.alteracao ? 'sim, esperando a equipe' : undefined,

@@ -107,7 +107,7 @@ function desenhar(p) {
     <a class="btn btn-linha" href="../cardapio/">Ver o cardápio</a></div>`;
   const cp = $('#cp'); if (cp) cp.onclick = () => navigator.clipboard?.writeText(p.pix).then(() => { cp.textContent = 'Copiado ✓'; });
 }
-function opcoes(i) { try { const o = JSON.parse(i.opcoes || '[]'); return o.length ? `<small>${esc(o.map((x) => x.nome).join(', '))}</small>` : ''; } catch { return ''; } }
+function opcoes(i) { let o = []; try { o = JSON.parse(i.opcoes || '[]').map((x) => x.nome); } catch { /* opções ilegíveis */ } return (o.length ? `<small>${esc(o.join(', '))}</small>` : '') + (i.obs ? `<small>Obs.: ${esc(i.obs)}</small>` : ''); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
 window.addEventListener('online', carregar);
 carregar();

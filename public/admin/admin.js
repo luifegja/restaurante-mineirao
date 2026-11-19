@@ -80,6 +80,7 @@ document.addEventListener('touchstart', (e) => { const t = e.target.closest('.mo
 document.addEventListener('touchend', (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) fecharModal(); y0 = null; }, { passive: true });
 const dono = () => S.eu?.papel === 'dono';
 const campo = (f) => Object.fromEntries(new FormData(f).entries());
+const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /* ---------- alerta sonoro que não depende de sorte ---------- */
 let audio = null, alerta = null;
@@ -256,7 +257,7 @@ function cardPedido(p, { hist = false, plano = false, cozinha = false } = {}) {
     ${cozinha ? '' : `<div class="quem">${esc(p.nome)} <span class="sub">${tel(p.cliente_tel)}</span></div>`}
     ${p.modo === 'entrega' && !cozinha ? `<div class="sub">${esc(p.endereco || '')}${p.complemento ? ', ' + esc(p.complemento) : ''}${p.referencia ? ' · ' + esc(p.referencia) : ''}${p.cep ? ' · CEP ' + esc(String(p.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')) : ''} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco, p.bairro, 'Guarujá - SP'].filter(Boolean).join(', '))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">mapa</a></div>` : ''}
     ${p.alteracao ? `<div class="alt">✏️ <b>Cliente pediu alteração</b> <small>${esc(ha(p.alteracao_em))}</small><span>${esc(p.alteracao)}</span></div>` : ''}
-    <ul>${p.itens.map((i) => `<li${i.adicionado_em ? ' class="acresc"' : ''}>${i.adicionado_em ? `<b class="tag-acresc">➕ ${hora(i.adicionado_em)}</b> ` : ''}${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}</li>`).join('')}</ul>
+    <ul>${p.itens.map((i) => `<li${i.adicionado_em ? ' class="acresc"' : ''}>${i.adicionado_em ? `<b class="tag-acresc">➕ ${hora(i.adicionado_em)}</b> ` : ''}${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}${i.obs ? `<small class="obs-item">📝 ${esc(i.obs)}</small>` : ''}</li>`).join('')}</ul>
     ${p.brinde ? `<div class="brinde">🎁 ${esc(p.brinde)}</div>` : ''}
     ${p.obs ? `<div class="obs">📝 ${esc(p.obs)}</div>` : ''}
     ${cozinha ? '' : `<div class="pe"><span class="tot">${brl(p.total)}</span><span class="sub">${esc(p.pagamento)}${p.troco_para ? ' · troco p/ ' + brl(p.troco_para) : ''}</span>${p.entregador ? `<span class="tag">🛵 ${esc(p.entregador)}</span>` : ''}<span class="wa ${p.whatsapp_status === 'erro' ? 'erro' : ''}" style="margin-left:auto">${{ enviado: '✅ zap', erro: '⚠️ zap falhou', indisponivel: '📵 zap manual', pendente: '⏳ zap', pulado: '' }[p.whatsapp_status] ?? ''}</span></div>`}
@@ -531,7 +532,7 @@ function desenharCat() {
   $('#cats').innerHTML = cats.map((c, ci) => `<div class="catbox ${c.ativo ? '' : 'off'}"><div class="cab"><b>${esc(c.nome)}${c.ativo ? '' : ' <span class="tag">oculta</span>'}</b>
       ${dono() && S.ordenando ? `<button class="ico" data-mv="${ci}:-1" aria-label="Subir categoria">⬆️</button><button class="ico" data-mv="${ci}:1" aria-label="Descer categoria">⬇️</button>` : ''}${dono() ? `<button class="ico" data-ecat="${c.id}" aria-label="Editar categoria">✏️</button>` : ''}</div>
     <div class="lista">${c.produtos.map((p, pi) => { const nOpEsg = p.grupos.reduce((s, g) => s + g.opcoes.filter((o) => o.esgotado).length, 0); return `<div class="row ${p.ativo ? '' : 'off'} ${dono() || p.grupos.length ? 'clk' : ''}" data-p="${p.id}">${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="">` : '<span class="emo">🍽️</span>'}
-      <div class="tx"><b>${esc(p.nome)}${p.destaque ? ' ⭐' : ''}${p.ativo ? '' : ' <span class="tag">oculto</span>'}</b><small>${p.variacoes.length ? p.variacoes.map((v) => v.nome + ' ' + brl(v.preco)).join(' · ') : brl(p.preco_promo > 0 ? p.preco_promo : p.preco) + (p.preco_promo > 0 ? ' (de ' + brl(p.preco) + ')' : '')}${nOpEsg ? ` · <span style="color:var(--brasa)">${nOpEsg} opção(ões) esgotada(s)</span>` : ''}</small></div>
+      <div class="tx"><b>${esc(p.nome)}${p.destaque ? ' ⭐' : ''}${p.ativo ? '' : ' <span class="tag">oculto</span>'}${p.dias ? ` <span class="tag">só ${p.dias.map((d) => DIAS_CURTOS[d].toLowerCase()).join(', ')}</span>` : ''}</b><small>${p.variacoes.length ? p.variacoes.map((v) => v.nome + ' ' + brl(v.preco)).join(' · ') : brl(p.preco_promo > 0 ? p.preco_promo : p.preco) + (p.preco_promo > 0 ? ' (de ' + brl(p.preco) + ')' : '')}${nOpEsg ? ` · <span style="color:var(--brasa)">${nOpEsg} opção(ões) esgotada(s)</span>` : ''}</small></div>
       ${S.ordenando && dono() ? `<button class="ico" data-mvp="${c.id}:${pi}:-1" aria-label="Subir">⬆️</button><button class="ico" data-mvp="${c.id}:${pi}:1" aria-label="Descer">⬇️</button>` : `<label class="sw brasa" title="Esgotou hoje"><input type="checkbox" data-esg="${p.id}" ${p.esgotado ? 'checked' : ''} aria-label="${esc(p.nome)} esgotado"><span>${p.esgotado ? 'Esgotado' : 'Tem'}</span></label>`}</div>`; }).join('') || '<p class="vazio" style="padding:10px">Sem produtos.</p>'}</div></div>`).join('') || '<p class="vazio">Nada encontrado.</p>';
   $('#cats').onchange = (e) => { const i = e.target.closest('[data-esg]'); if (!i) return; const span = i.nextElementSibling; span.textContent = i.checked ? 'Esgotado' : 'Tem'; acao(async () => { await api(`/admin/produtos/${i.dataset.esg}/esgotado`, { method: 'PATCH', body: { esgotado: i.checked } }); const p = S.cat.categorias.flatMap((c) => c.produtos).find((x) => x.id === i.dataset.esg); if (p) p.esgotado = i.checked ? 1 : 0; toast(i.checked ? 'Marcado como esgotado (volta amanhã)' : 'Voltou pro cardápio'); }, () => { i.checked = !i.checked; span.textContent = i.checked ? 'Esgotado' : 'Tem'; }); };
   $('#cats').onclick = (e) => {
@@ -572,6 +573,7 @@ function formProduto(id, copia) {
     <div id="prev" style="display:flex;gap:8px;align-items:center">${p.foto_url ? `<img src="${esc(p.foto_url)}" style="width:96px;height:96px;object-fit:cover;border-radius:12px"><button type="button" class="b s" id="rmfoto">Remover foto</button>` : ''}</div>
     <div class="l2"><label class="chk"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}>Visível</label><label class="chk"><input type="checkbox" name="destaque" ${p.destaque ? 'checked' : ''}>Destaque ⭐</label></div>
     <label class="chk"><input type="checkbox" name="foto_ilustrativa" ${p.foto_ilustrativa ? 'checked' : ''}>Foto feita por IA: mostrar "imagem ilustrativa" no cardápio (obrigatório para foto que não é do prato de verdade)</label>
+    <fieldset class="dias-venda"><legend>Dias à venda <small>(desmarque os dias em que não sai; ex.: kit feijoada só quarta e sábado)</small></legend><div class="dias-chk">${DIAS_CURTOS.map((d, i) => `<label class="chk"><input type="checkbox" data-dia="${i}" ${!p.dias || p.dias.includes(i) ? 'checked' : ''}>${d}</label>`).join('')}</div></fieldset>
     <h3>Tamanhos / variações <small style="font-weight:400;letter-spacing:0;text-transform:none">(se tiver, o preço vem daqui)</small></h3><div class="bloco" id="vars">${p.variacoes.map(linVar).join('')}<button type="button" class="b s add" id="addvar">+ tamanho</button></div>
     <h3>Grupos de opções <small style="font-weight:400;letter-spacing:0;text-transform:none">(sabor, ponto da carne, adicionais)</small></h3><p class="dica" style="margin:0 0 .5em;font-size:.82rem;opacity:.8"><b>Mín.</b> 1 = o cliente é obrigado a escolher (com 0 aparece a opção "Sem", já marcada). <b>Máx.</b> = quantas ele pode marcar (2 na marmita de duas misturas).</p><div id="grupos">${p.grupos.map(grupo).join('')}</div><button type="button" class="b s" id="addgrupo">+ grupo de opções</button>
     <p class="msg ruim" id="fpe"></p></form>`,
@@ -589,6 +591,8 @@ function formProduto(id, copia) {
   f.onsubmit = (e) => {
     e.preventDefault();
     const b = campo(f); b.ativo = !!b.ativo; b.destaque = !!b.destaque; b.foto_ilustrativa = !!b.foto_ilustrativa;
+    b.dias = $$('[data-dia]', f).filter((i) => i.checked).map((i) => +i.dataset.dia);
+    if (!b.dias.length) { $('#fpe').textContent = 'Marque pelo menos um dia à venda (ou deixe o produto oculto).'; return; }
     b.preco = parseBRL(b.preco); b.preco_promo = b.preco_promo ? parseBRL(b.preco_promo) : '';
     if (b.preco == null) { $('#fpe').textContent = 'Preço inválido. Ex.: 12,50'; return; }
     b.variacoes = $$('#vars .lin').map((l) => ({ id: l.dataset.vid, nome: l.querySelector('[name=v_nome]').value, preco: parseBRL(l.querySelector('[name=v_preco]').value) }));

@@ -13,6 +13,26 @@ export function diaHora(d = new Date()) {
   return { dia, hora: Number(p.hour) % 24, minuto: Number(p.minute), semana: new Date(dia + 'T12:00:00Z').getUTCDay() };
 }
 
+/*
+ * Dias de venda de um produto (18/11/2026: Kit Feijoada só às quartas e sábados). No banco, "3,6" (0 = domingo);
+ * vazio ou os sete dias = todo dia (null).
+ */
+const PLURAL_DIA = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
+export function diasDe(v) {
+  const lista = Array.isArray(v) ? v : String(v ?? '').split(',');
+  const d = [...new Set(lista.map((x) => String(x).trim()).filter((x) => /^[0-6]$/.test(x)).map(Number))].sort((a, b) => a - b);
+  return d.length && d.length < 7 ? d : null;
+}
+export const diasParaBanco = (v) => diasDe(v)?.join(',') || null;
+/** "às quartas e sábados" */
+export function diasTexto(dias) {
+  const d = diasDe(dias);
+  if (!d) return 'todos os dias';
+  const n = d.map((x) => PLURAL_DIA[x]);
+  return 'às ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n.at(-1) : n[0]);
+}
+export const vendeNoDia = (p, semana) => { const d = diasDe(p?.dias); return !d || d.includes(semana); };
+
 /** Soma dias a um YYYY-MM-DD. */
 export function somarDias(dia, n) {
   const d = new Date(dia + 'T12:00:00Z');
