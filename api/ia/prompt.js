@@ -1,6 +1,6 @@
 // Prompt da atendente (montado aqui, não no n8n: uma fonte só para o pipeline e para a prévia do painel).
 // O que não pode acontecer NÃO depende deste texto: guardas.js barra preço, link e formato em código.
-import { brl, diaHora, telBonito, STATUS_NOME } from '../util.js';
+import { brl, diaHora, diasTexto, telBonito, vendeNoDia, STATUS_NOME } from '../util.js';
 import { horariosTexto, situacao } from '../config.js';
 import { faixasTexto } from '../entrega.js';
 
@@ -59,11 +59,12 @@ export function linhaMensagem(m, { comHora = true } = {}) {
   return `${comHora ? `[${dataHora(m.criado_em)}] ` : ''}${quem}: ${corpo || '(vazio)'}`;
 }
 
-function resumoCardapio(catalogo, precos) {
+function resumoCardapio(catalogo, precos, semana) {
   return catalogo.categorias.filter((c) => c.ativo !== 0).map((c) => {
     const itens = (c.produtos || []).filter((p) => p.ativo !== 0).map((p) => {
       const tam = p.variacoes?.length ? ` (${p.variacoes.map((v) => v.nome + (precos ? ' ' + brl(v.preco) : '')).join(', ')})` : precos ? ` ${brl(p.preco_promo ?? p.preco)}` : '';
-      return `${p.nome}${tam}${p.esgotado ? ' [ESGOTADO HOJE]' : ''}`;
+      const dias = p.dias ? ` [só ${diasTexto(p.dias)}${vendeNoDia(p, semana) ? '' : '; NÃO SAI HOJE'}]` : '';
+      return `${p.nome}${tam}${dias}${p.esgotado ? ' [ESGOTADO HOJE]' : ''}`;
     });
     return itens.length ? `- ${c.nome}: ${itens.join('; ')}` : null;
   }).filter(Boolean).join('\n');
@@ -112,7 +113,8 @@ ${String(ia.tom || '').trim()}
   blocos.push('# O restaurante\n' + loja.join('\n'));
 
   blocos.push(`# Cardápio (resumo; detalhes, tamanhos e acompanhamentos pela ferramenta consultar_cardapio)
-${resumoCardapio(catalogo, perm.precos) || '(cardápio indisponível agora: chame a equipe se o cliente quiser pedir)'}`);
+${resumoCardapio(catalogo, perm.precos, semana) || '(cardápio indisponível agora: chame a equipe se o cliente quiser pedir)'}
+Item marcado "só às …" sai apenas nesses dias; marcado "NÃO SAI HOJE", diga em que dias sai e não ofereça para hoje.`);
 
   blocos.push(perm.precos
     ? `# Preços

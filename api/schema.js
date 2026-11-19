@@ -325,6 +325,9 @@ export const MIGRACOES = [
   ['026_avisos_estado', 'CREATE INDEX IF NOT EXISTS avisos_estado ON avisos (estado, criado_em)'],
   // foto de IA no cardápio só com o selo "imagem ilustrativa" (17/11/2026, decisão do Luiz e do Vítor)
   ['027_produtos_foto_ilustrativa', 'ALTER TABLE produtos ADD COLUMN foto_ilustrativa INTEGER NOT NULL DEFAULT 0'],
+  // dias de venda do produto ("3,6" = quartas e sábados; vazio = todo dia) e observação por item (18/11/2026, grupo)
+  ['028_produtos_dias', 'ALTER TABLE produtos ADD COLUMN dias TEXT'],
+  ['029_pedido_itens_obs', 'ALTER TABLE pedido_itens ADD COLUMN obs TEXT'],
 ];
 
 export async function instalar(db) {

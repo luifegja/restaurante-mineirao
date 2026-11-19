@@ -948,3 +948,12 @@ test('avisos da equipe: só grupo, criado pelo número; chamada, alteração e p
   assert.equal((await lerConfig(db)).avisos.grupo_jid, '120363999@g.us');
   await db.run("DELETE FROM config WHERE chave = 'avisos'"); await db.run("DELETE FROM pedidos WHERE id = 'par1'");
 });
+
+test('prompt: produto com dias de venda aparece com os dias, e "NÃO SAI HOJE" fora deles', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO));
+  const conv = { canal: 'whatsapp', telefone: '5513991110000', nome: 'Ana' };
+  const catalogo = { categorias: [{ nome: 'Feijoada', ativo: 1, produtos: [{ nome: 'Kit Feijoada M', ativo: 1, preco: 90, variacoes: [], dias: [3, 6] }] }] };
+  const quarta = new Date('2026-11-18T12:00:00-03:00'), quinta = new Date('2026-11-19T12:00:00-03:00');
+  assert.match(montarPrompt({ cfg, conv, catalogo, agora: quarta }).system, /Kit Feijoada M \[só às quartas e sábados\]/);
+  assert.match(montarPrompt({ cfg, conv, catalogo, agora: quinta }).system, /Kit Feijoada M \[só às quartas e sábados; NÃO SAI HOJE\]/);
+});
