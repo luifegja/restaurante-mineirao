@@ -14,7 +14,7 @@ import { ipDe, limitar } from './limites.js';
 import { rotasWhatsapp } from './whatsapp.js';
 import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
 import { avisoCancelado, avisoPedidoNovo, despachar, rotasAvisos } from './avisos.js';
-import { ABERTOS, FECHADOS, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, diasParaBanco, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
+import { ABERTOS, FECHADOS, MOTIVOS_CANCELAMENTO, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, diasParaBanco, tipoCancelamento, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 import { lerTokenCliente } from './cliente-link.js';
 import { cotarEntrega, faixasTexto, normalizarCep } from './entrega.js';
 
@@ -170,7 +170,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
     const eventos = (await db(c).all("SELECT tipo, dados, criado_em FROM eventos WHERE pedido_id = ? AND tipo IN ('criado','status','cancelado') ORDER BY criado_em", [p.id]))
       .map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return { tipo: e.tipo, criado_em: e.criado_em, de: d.de, para: d.para }; });
-    const { id, usuario_id, obs_interna, impresso, idem, token, entregador, carimbo_delta, alteracao, alteracao_em, ...publico } = p;
+    const { id, usuario_id, obs_interna, impresso, idem, token, entregador, carimbo_delta, alteracao, alteracao_em, cancelado_por, cancelado_tipo, cancelado_etapa, ...publico } = p;
     return c.json({ ...publico, status_nome: STATUS_NOME[p.status], itens, eventos, pix: p.pagamento === 'Pix' ? cfg.loja.pix : '',
       loja: { nome: cfg.loja.nome, telefone: cfg.loja.telefone, tempo: p.previsao_min || (p.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada) } });
   });
@@ -206,17 +206,22 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (novo === 'preparando' && extra.previsao_min != null) { const pm = Math.max(5, Math.min(180, Math.round(Number(extra.previsao_min)) || 0)); if (pm) { sets.push('previsao_min = ?'); vals.push(pm); p.previsao_min = pm; } }
     if (['saiu_entrega', 'pronto_retirada', 'servido'].includes(novo) && !p.pronto_em) { sets.push('pronto_em = ?'); vals.push(t); }
     if (FECHADOS.includes(novo)) { sets.push('finalizado_em = ?'); vals.push(t); }
-    const motivo = texto(extra.motivo, 200) || null;
-    if (novo === 'cancelado') { sets.push('cancelado_motivo = ?'); vals.push(motivo); }
+    let motivo = texto(extra.motivo, 200) || null, tipo = null;
+    if (novo === 'cancelado') {
+      // categoria para o relatório; sem detalhe escrito, o cliente lê o nome da categoria
+      tipo = tipoCancelamento(texto(extra.tipo, 30), motivo);
+      if (!motivo && tipo !== 'nao_informado') motivo = MOTIVOS_CANCELAMENTO[tipo];
+      sets.push('cancelado_motivo = ?', 'cancelado_tipo = ?', 'cancelado_por = ?', 'cancelado_etapa = ?'); vals.push(motivo, tipo, usuario.nome || null, p.status);
+    }
     vals.push(p.id, p.status);
     const ok = await db(c).run(`UPDATE pedidos SET ${sets.join(', ')} WHERE id = ? AND status = ?`, vals);
     if (!ok) throw new ErroPedido('Esse pedido acabou de ser alterado por outra pessoa. Atualize a tela.', 'status', 409);
     const ops = [['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)',
-      [uid(), p.id, novo === 'cancelado' ? 'cancelado' : 'status', JSON.stringify({ de: p.status, para: novo, por: usuario.nome, motivo, previsao_min: p.previsao_min || undefined, taxa_definida: taxaDefinida ?? undefined }), t]]];
+      [uid(), p.id, novo === 'cancelado' ? 'cancelado' : 'status', JSON.stringify({ de: p.status, para: novo, por: usuario.nome, motivo, tipo: tipo || undefined, previsao_min: p.previsao_min || undefined, taxa_definida: taxaDefinida ?? undefined }), t]]];
     if (taxaDefinida && p.cliente_tel) ops.push(['UPDATE clientes SET total_gasto = total_gasto + ? WHERE telefone = ?', [p.taxa, p.cliente_tel]]);
     if (novo === 'cancelado') ops.push(...ajustesCancelamento(p, -1));
     await db(c).batch(ops);
-    const depois = { ...p, status: novo, cancelado_motivo: motivo || p.cancelado_motivo };
+    const depois = { ...p, status: novo, cancelado_motivo: motivo || p.cancelado_motivo, ...(tipo ? { cancelado_tipo: tipo, cancelado_por: usuario.nome || null, cancelado_etapa: p.status } : {}) };
     if (novo === 'cancelado' && (await avisoCancelado(db(c), p, { por: usuario.nome, motivo }))) rodarDepois(c, () => despachar(db(c), c.env));
     if (['preparando', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].includes(novo) && p.cliente_tel) {
       const cfg = await lerConfig(db(c));
@@ -312,7 +317,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const b = await corpo(c);
     const p = await db(c).get('SELECT * FROM pedidos WHERE id = ?', [texto(c.req.param('id'), 40)]);
     if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
-    await mudarStatus(c, p, 'cancelado', { motivo: b.motivo });
+    await mudarStatus(c, p, 'cancelado', { motivo: b.motivo, tipo: b.tipo });
     return c.json({ ok: true });
   });
 
@@ -327,7 +332,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     if (!ev || d.para !== p.status || !d.de || Date.now() - Date.parse(ev.criado_em) > 10 * 60000) throw new ErroPedido('Não dá mais para desfazer essa mudança.', 'status', 409);
     const t = agora();
     const sets = ['status = ?'], vals = [d.de];
-    if (p.status === 'cancelado') { sets.push('cancelado_motivo = NULL', 'finalizado_em = NULL'); }
+    if (p.status === 'cancelado') { sets.push('cancelado_motivo = NULL', 'cancelado_tipo = NULL', 'cancelado_por = NULL', 'cancelado_etapa = NULL', 'finalizado_em = NULL'); }
     if (p.status === 'entregue') sets.push('finalizado_em = NULL');
     vals.push(p.id, p.status);
     const ok = await db(c).run(`UPDATE pedidos SET ${sets.join(', ')} WHERE id = ? AND status = ?`, vals);
@@ -734,8 +739,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const { periodoValido } = await import('./relatorios.js'); periodoValido(de, ate);
     const pedidos = await db(c).all('SELECT * FROM pedidos WHERE dia >= ? AND dia <= ? ORDER BY criado_em', [de, ate]);
     const itens = await itensDe(db(c), pedidos.map((p) => p.id));
-    const linhas = pedidos.map((p) => ({ ...p, telefone: telBonito(p.cliente_tel), itens: (itens[p.id] || []).map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`).join(' | ') }));
-    const txt = csv(linhas, ['codigo', 'dia', 'hora', 'status', 'modo', 'nome', 'telefone', 'bairro', 'itens', 'subtotal', 'desconto', 'taxa', 'total', 'pagamento', 'cupom', 'origem', 'entregador', 'cancelado_motivo']);
+    const linhas = pedidos.map((p) => ({ ...p, cancelado_tipo: p.status === 'cancelado' ? MOTIVOS_CANCELAMENTO[p.cancelado_tipo] || '' : '', cancelado_etapa: STATUS_NOME[p.cancelado_etapa] || '', telefone: telBonito(p.cliente_tel), itens: (itens[p.id] || []).map((i) => `${i.qtd}x ${i.nome}${i.variacao ? ' ' + i.variacao : ''}`).join(' | ') }));
+    const txt = csv(linhas, ['codigo', 'dia', 'hora', 'status', 'modo', 'nome', 'telefone', 'bairro', 'itens', 'subtotal', 'desconto', 'taxa', 'total', 'pagamento', 'cupom', 'origem', 'entregador', 'cancelado_tipo', 'cancelado_motivo', 'cancelado_por', 'cancelado_etapa']);
     return new Response(txt, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="pedidos-${de}-a-${ate}.csv"`, 'cache-control': 'no-store' } });
   });
   dono.get('/fechamento', async (c) => c.json(await fechamento(db(c), texto(c.req.query('dia'), 10) || diaHora().dia)));
@@ -842,7 +847,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const p = await db(c).get('SELECT * FROM pedidos WHERE codigo = ?', [texto(c.req.param('codigo'), 12).toUpperCase()]);
     if (!p) return c.json({ erro: 'Pedido não encontrado' }, 404);
     c.set('usuario', { id: 'api', nome: texto(b.por, 40) || 'Integração', papel: 'equipe' });
-    await mudarStatus(c, p, String(b.status || ''), { motivo: b.motivo, previsao_min: b.previsao_min, taxa: b.taxa });
+    await mudarStatus(c, p, String(b.status || ''), { motivo: b.motivo, tipo: b.tipo, previsao_min: b.previsao_min, taxa: b.taxa });
     return c.json({ ok: true });
   });
   v1.get('/clientes/:tel', async (c) => {

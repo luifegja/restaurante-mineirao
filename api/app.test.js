@@ -5,7 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { criarApp } from './app.js';
 import { sqlite } from './db.js';
 import { situacao, PADRAO, lerConfig } from './config.js';
-import { csv, dinheiro, normalizarTel } from './util.js';
+import { MOTIVOS_CANCELAMENTO, csv, dinheiro, normalizarTel, tipoCancelamento } from './util.js';
+import { instalar } from './schema.js';
+import { readFileSync } from 'node:fs';
 import { ipDe } from './limites.js';
 import { cupomTexto } from './notificar.js';
 import { distanciaKm, taxaPorDistancia, faixasTexto } from './entrega.js';
@@ -702,4 +704,63 @@ teste('dias de venda (Kit Feijoada só qua e sáb) e observação por item ("sem
   assert.equal(diasTexto([3, 6]), 'às quartas e sábados'); assert.equal(diasTexto(null), 'todos os dias');
   await put('/api/admin/produtos/' + mm.id, { ...base, dias: [] });
   assert.equal((await doCardapio()).dias, null, 'sem dia marcado = todo dia');
+});
+
+teste('cancelamento: motivo em categoria, quem e etapa; relatório agrupa; antigos classificados; painel com a mesma lista', async () => {
+  const mm = await produto('Marmita M');
+  const novo = async (nome) => (await post('/api/admin/pedidos', { nome, modo: 'retirada', pagamento: 'Pix', itens: [{ produto_id: mm.id, qtd: 1 }] })).body.id;
+  // categoria escolhida + detalhe: o detalhe é o que o cliente lê
+  const a = await novo('Cancel A');
+  assert.equal((await post(`/api/admin/pedidos/${a}/cancelar`, { tipo: 'acabou_item', motivo: 'acabou a bisteca' })).status, 200);
+  let p = await db.get('SELECT * FROM pedidos WHERE id = ?', [a]);
+  assert.equal(p.cancelado_tipo, 'acabou_item'); assert.equal(p.cancelado_motivo, 'acabou a bisteca');
+  assert.equal(p.cancelado_por, 'Dona'); assert.equal(p.cancelado_etapa, 'preparando');
+  // só a categoria: o texto vira o nome dela; desfazer limpa tudo
+  const b = await novo('Cancel B');
+  await post(`/api/admin/pedidos/${b}/cancelar`, { tipo: 'sem_contato' });
+  p = await db.get('SELECT * FROM pedidos WHERE id = ?', [b]);
+  assert.equal(p.cancelado_motivo, 'Não conseguimos contato');
+  await post(`/api/admin/pedidos/${b}/desfazer`, {});
+  p = await db.get('SELECT * FROM pedidos WHERE id = ?', [b]);
+  assert.equal(p.cancelado_tipo, null); assert.equal(p.cancelado_por, null); assert.equal(p.cancelado_motivo, null);
+  // sem categoria (integração antiga): classifica pelo texto; nada = "sem motivo informado"
+  await post(`/api/admin/pedidos/${b}/cancelar`, { motivo: 'cliente desistiu, demorou' });
+  assert.equal((await db.get('SELECT cancelado_tipo FROM pedidos WHERE id = ?', [b])).cancelado_tipo, 'cliente_desistiu');
+  const c = await novo('Cancel C');
+  await post(`/api/admin/pedidos/${c}/cancelar`, { tipo: 'inventado' });
+  assert.equal((await db.get('SELECT cancelado_tipo FROM pedidos WHERE id = ?', [c])).cancelado_tipo, 'nao_informado');
+  // a página pública de acompanhamento não mostra quem cancelou
+  p = await db.get('SELECT codigo, token FROM pedidos WHERE id = ?', [a]);
+  const pub = await json(`/api/pedidos/${p.codigo}?k=${p.token}`);
+  assert.equal(pub.body.cancelado_por, undefined);
+  // cancelado de antes da migration: preenchido pelo evento no próximo boot
+  await db.run("UPDATE pedidos SET cancelado_tipo = NULL, cancelado_por = NULL, cancelado_etapa = NULL, cancelado_motivo = 'Pedido de teste / engano' WHERE id = ?", [c]);
+  await db.run("UPDATE eventos SET dados = ? WHERE pedido_id = ? AND tipo = 'cancelado'", [JSON.stringify({ de: 'novo', para: 'cancelado', por: 'Luiz', motivo: 'Pedido de teste / engano' }), c]);
+  await instalar(db);
+  p = await db.get('SELECT * FROM pedidos WHERE id = ?', [c]);
+  assert.equal(p.cancelado_tipo, 'teste'); assert.equal(p.cancelado_por, 'Luiz'); assert.equal(p.cancelado_etapa, 'novo');
+  // relatório e fechamento: por motivo, etapa e quem, com o valor
+  const rel = (await json('/api/admin/relatorios')).body;
+  const acabou = rel.cancel.por_motivo.find((x) => x.nome === 'Acabou um item');
+  assert.ok(acabou && acabou.pedidos >= 1 && acabou.valor > 0);
+  assert.ok(rel.cancel.por_etapa.find((x) => x.nome === 'Em preparo'));
+  assert.ok(rel.cancel.por_quem.find((x) => x.nome === 'Luiz'));
+  const codA = (await db.get('SELECT codigo FROM pedidos WHERE id = ?', [a])).codigo;
+  const linha = rel.cancelamentos.find((x) => x.codigo === codA);
+  assert.equal(linha.tipo_nome, 'Acabou um item'); assert.equal(linha.motivo, 'acabou a bisteca'); assert.equal(typeof linha.minutos, 'number');
+  assert.ok(rel.cancel.valor > 0);
+  const f = (await json('/api/admin/fechamento')).body;
+  assert.ok(f.cancel.por_motivo.find((x) => x.nome === 'Acabou um item'));
+  const txt = await (await req('/api/admin/relatorios.csv')).text();
+  assert.match(txt.split('\r\n')[0], /cancelado_tipo;cancelado_motivo;cancelado_por;cancelado_etapa/);
+  assert.match(txt, /Acabou um item;acabou a bisteca;Dona;Em preparo/);
+  // classificador dos textos antigos
+  assert.equal(tipoCancelamento(null, 'sem motivo informado'), 'nao_informado');
+  assert.equal(tipoCancelamento(null, 'Fora da área de entrega'), 'fora_area');
+  assert.equal(tipoCancelamento(null, 'pix não caiu'), 'pagamento');
+  assert.equal(tipoCancelamento(null, 'qualquer coisa'), 'outro');
+  // o painel tem a mesma lista de motivos da API
+  const js = readFileSync(new URL('../public/admin/admin.js', import.meta.url), 'utf8');
+  const doPainel = JSON.parse(js.match(/const MOTIVOS_CANCEL = (\{.*?\});/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
+  assert.deepEqual(doPainel, MOTIVOS_CANCELAMENTO);
 });

@@ -100,8 +100,8 @@ with sync_playwright() as p:
     assert adm.locator('.secao.preparo .card', has_text=codigo).count() == 1, 'não foi para em preparo'
     adm.locator('.secao.preparo .card', has_text=codigo).click(); adm.wait_for_selector('#mod.on'); adm.wait_for_timeout(300)
     adm.screenshot(path=f'{OUT}/a-detalhe.png')
-    adm.click('#mod #cancelar'); adm.wait_for_selector('[data-motivo]'); adm.screenshot(path=f'{OUT}/a-cancelar.png')
-    adm.locator('[data-motivo]').first.click(); adm.wait_for_timeout(800)
+    adm.click('#mod #cancelar'); adm.wait_for_selector('#fcancel .motivo-op'); adm.screenshot(path=f'{OUT}/a-cancelar.png')
+    adm.locator('#fcancel .motivo-op').first.click(); adm.click('#fcancel button.perigo'); adm.wait_for_timeout(800)
     adm.locator('#toast button').click(); adm.wait_for_timeout(800)   # desfazer o cancelamento
     assert adm.locator('.secao.preparo .card', has_text=codigo).count() == 1, 'desfazer não voltou'
     # novo pedido manual

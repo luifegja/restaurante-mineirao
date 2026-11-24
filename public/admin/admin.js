@@ -256,6 +256,7 @@ function cardPedido(p, { hist = false, plano = false, cozinha = false } = {}) {
     <div class="cab">${seloTempo(p)}${o[1] ? `<span class="tag ${o[0]}">${esc(o[1])}</span>` : ''}<span class="tag ${p.status === 'cancelado' ? 'cancel' : p.status === 'entregue' ? 'ok' : 'st'}">${ST[p.status]}</span>${hist ? `<span class="sub" style="margin-left:auto">${dataBr(p.dia)} ${hora(p.criado_em)}</span>` : ''}</div>
     ${cozinha ? '' : `<div class="quem">${esc(p.nome)} <span class="sub">${tel(p.cliente_tel)}</span></div>`}
     ${p.modo === 'entrega' && !cozinha ? `<div class="sub">${esc(p.endereco || '')}${p.complemento ? ', ' + esc(p.complemento) : ''}${p.referencia ? ' · ' + esc(p.referencia) : ''}${p.cep ? ' · CEP ' + esc(String(p.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')) : ''} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco, p.bairro, 'Guarujá - SP'].filter(Boolean).join(', '))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">mapa</a></div>` : ''}
+    ${infoCancel(p)}
     ${p.alteracao ? `<div class="alt">✏️ <b>Cliente pediu alteração</b> <small>${esc(ha(p.alteracao_em))}</small><span>${esc(p.alteracao)}</span></div>` : ''}
     <ul>${p.itens.map((i) => `<li${i.adicionado_em ? ' class="acresc"' : ''}>${i.adicionado_em ? `<b class="tag-acresc">➕ ${hora(i.adicionado_em)}</b> ` : ''}${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}${i.obs ? `<small class="obs-item">📝 ${esc(i.obs)}</small>` : ''}</li>`).join('')}</ul>
     ${p.brinde ? `<div class="brinde">🎁 ${esc(p.brinde)}</div>` : ''}
@@ -321,14 +322,31 @@ function folhaPrevisao(p) {
     modSujo = false; mudarStatus(p, 'preparando', b, extra);
   });
 }
+// mesmos códigos de api/util.js MOTIVOS_CANCELAMENTO (o teste confere); 'nao_informado' só aparece nos antigos
+const MOTIVOS_CANCEL = { acabou_item: 'Acabou um item', fora_area: 'Fora da área de entrega', cliente_desistiu: 'Cliente pediu pra cancelar', sem_contato: 'Não conseguimos contato', pagamento: 'Problema no pagamento', cozinha: 'Cozinha lotada ou fechando', repetido: 'Pedido repetido', teste: 'Pedido de teste / engano', outro: 'Outro motivo', nao_informado: 'Sem motivo informado' };
 function folhaCancelar(p) {
-  const motivos = ['Acabou um item', 'Fora da área de entrega', 'Cliente pediu pra cancelar', 'Não conseguimos contato', 'Pedido de teste / engano'];
-  modal(`Cancelar ${esc(p.codigo)}`, `<p style="font-size:.95rem;opacity:.85">O cliente recebe o motivo no WhatsApp (quando o envio automático estiver ligado).</p>
-    <div class="lista" style="margin-top:10px">${motivos.map((m) => `<button type="button" class="b" data-motivo="${esc(m)}" style="justify-content:flex-start">${esc(m)}</button>`).join('')}</div>
-    <form class="f" id="fcancel" style="margin-top:10px"><label>Outro motivo<input name="motivo" placeholder="Escreva aqui"></label><button class="b perigo w">Cancelar com esse motivo</button></form>`);
-  const cancelar = (motivo) => acao(async () => { modSujo = false; await api('/admin/pedidos/' + p.id + '/cancelar', { method: 'POST', body: { motivo } }); fecharModal(false, true); toast(`${p.codigo} cancelado`, { botao: { rotulo: 'Desfazer', fn: () => acao(async () => { await api('/admin/pedidos/' + p.id + '/desfazer', { method: 'POST', body: {} }); toast('Cancelamento desfeito'); pollPedidos(); }) } }); pollPedidos(); });
-  $$('[data-motivo]').forEach((b) => b.onclick = () => cancelar(b.dataset.motivo));
-  $('#fcancel').onsubmit = (e) => { e.preventDefault(); cancelar(e.target.motivo.value.trim() || 'sem motivo informado'); };
+  const motivos = Object.entries(MOTIVOS_CANCEL).filter(([k]) => k !== 'nao_informado');
+  modal(`Cancelar ${esc(p.codigo)}`, `<p style="font-size:.95rem;opacity:.85">Escolha o motivo: ele vai para o relatório e o cliente recebe no WhatsApp (quando o envio automático estiver ligado).</p>
+    <form class="f" id="fcancel" style="margin-top:10px"><div class="motivos-cancel">${motivos.map(([k, n]) => `<label class="motivo-op"><input type="radio" name="tipo" value="${k}"><span>${esc(n)}</span></label>`).join('')}</div>
+    <label>Detalhe <small id="det-obrig">(opcional, o cliente lê)</small><input name="motivo" maxlength="200" placeholder="Ex.: acabou a bisteca; não atendeu 3 ligações"></label>
+    <button class="b perigo w">Cancelar pedido</button><p class="msg" id="cancel-msg"></p></form>`);
+  const f = $('#fcancel');
+  f.onchange = () => { const outro = f.tipo.value === 'outro'; $('#det-obrig').textContent = outro ? '(obrigatório em "Outro motivo")' : '(opcional, o cliente lê)'; $('#cancel-msg').textContent = ''; };
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const tipo = f.tipo.value, motivo = f.motivo.value.trim();
+    if (!tipo) { $('#cancel-msg').textContent = 'Escolha um motivo.'; return; }
+    if (tipo === 'outro' && !motivo) { $('#cancel-msg').textContent = 'Escreva o motivo.'; f.motivo.focus(); return; }
+    acao(async () => { modSujo = false; await api('/admin/pedidos/' + p.id + '/cancelar', { method: 'POST', body: { tipo, motivo } }); fecharModal(false, true); toast(`${p.codigo} cancelado`, { botao: { rotulo: 'Desfazer', fn: () => acao(async () => { await api('/admin/pedidos/' + p.id + '/desfazer', { method: 'POST', body: {} }); toast('Cancelamento desfeito'); pollPedidos(); }) } }); pollPedidos(); });
+  };
+}
+/** "Por que foi cancelado" no cartão e no detalhe do pedido. */
+function infoCancel(p) {
+  if (p.status !== 'cancelado') return '';
+  const nome = MOTIVOS_CANCEL[p.cancelado_tipo] || '';
+  const det = p.cancelado_motivo && p.cancelado_motivo !== nome ? p.cancelado_motivo : '';
+  const quem = [p.cancelado_por && 'por ' + esc(p.cancelado_por), p.finalizado_em && 'às ' + hora(p.finalizado_em), p.cancelado_etapa && 'estava ' + esc((ST[p.cancelado_etapa] || p.cancelado_etapa).toLowerCase())].filter(Boolean).join(' · ');
+  return `<div class="cancelinfo">❌ <b>${esc(nome || det || 'Sem motivo informado')}</b>${nome && det ? `<span>${esc(det)}</span>` : ''}${quem ? `<small>${quem}</small>` : ''}</div>`;
 }
 async function abrirPedido(id) {
   const p = await acao(() => api('/admin/pedidos/' + id)); if (!p) return;
@@ -661,6 +679,17 @@ async function baixar(path, nome) {
 
 /* ---------- relatórios ---------- */
 async function carregarChart() { if (window.Chart) return; await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }).catch(() => {}); }
+/** Relatório: por que os pedidos foram cancelados (motivo, etapa, quem) e a lista com o detalhe. */
+function secaoCancel(r) {
+  const c = r.cancel, n = r.cancelamentos.length;
+  if (!n) return '<div class="graf"><h3>Cancelamentos</h3><p class="vazio" style="padding:8px">Nenhum cancelamento no período.</p></div>';
+  const pct = (x) => Math.round(x.pedidos / n * 100);
+  const barras = (lista) => `<table class="cancel-res">${lista.map((x) => `<tr><td>${esc(x.nome)}<div class="barra"><i style="width:${pct(x)}%"></i></div></td><td class="n">${x.pedidos} <small>(${pct(x)}%)</small></td><td class="n">${brl(x.valor)}</td></tr>`).join('')}</table>`;
+  const tempo = (m) => m == null ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
+  return `<div class="graf" id="cancelamentos"><h3>Cancelamentos · ${n} pedidos · ${brl(c.valor)}</h3>
+    <div class="g2"><div><h4>Por motivo</h4>${barras(c.por_motivo)}</div><div><h4>Em que etapa estava</h4>${barras(c.por_etapa)}<h4>Quem cancelou</h4>${barras(c.por_quem)}</div></div>
+    <h4>Pedido por pedido</h4><div class="rolar"><table><tr><th>Pedido</th><th>Motivo</th><th>Etapa</th><th>Quem</th><th class="n">Depois de</th><th class="n">Total</th></tr>${r.cancelamentos.slice().reverse().map((x) => `<tr><td>${esc(x.codigo)}<br><small>${dataBr(x.dia)} · ${esc(x.nome || '')}</small></td><td><b>${esc(x.tipo_nome)}</b>${x.motivo && x.motivo !== x.tipo_nome ? '<br><small>' + esc(x.motivo) + '</small>' : ''}</td><td>${esc(x.etapa_nome || '—')}</td><td>${esc(x.por || '—')}</td><td class="n">${tempo(x.minutos)}</td><td class="n">${brl(x.total)}</td></tr>`).join('')}</table></div></div>`;
+}
 VIEWS.relatorios = { dono: 1, fn: async (_, tok) => {
   const hoje = hojeSP();
   const pre = [['Hoje', hoje, hoje], ['7 dias', somar(hoje, -6), hoje], ['30 dias', somar(hoje, -29), hoje], ['Este mês', hoje.slice(0, 8) + '01', hoje], ['Mês passado', somar(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01', somar(hoje.slice(0, 8) + '01', -1)]];
@@ -672,12 +701,13 @@ VIEWS.relatorios = { dono: 1, fn: async (_, tok) => {
     if (!vivo(tok)) return;
     const d = (a, b, fmt = num) => { if (!b) return ''; const v = Math.round((a - b) / b * 100); return `<span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}% <small style="opacity:.7">vs ${fmt(b)}</small></span>`; };
     const tab = (lista) => lista.length ? `<table><tr><th></th><th class="n">Pedidos</th><th class="n">Faturamento</th></tr>${lista.map((x) => `<tr><td>${esc(x.nome)}</td><td class="n">${x.pedidos}</td><td class="n">${brl(x.faturamento)}</td></tr>`).join('')}</table>` : '<p class="vazio" style="padding:8px">Sem dados.</p>';
-    $('#rel').innerHTML = `<div class="kpis"><div class="kpi"><small>Pedidos</small><b>${r.totais.pedidos}</b>${d(r.totais.pedidos, r.anterior.pedidos)}</div><div class="kpi"><small>Faturamento</small><b>${brl(r.totais.faturamento)}</b>${d(r.totais.faturamento, r.anterior.faturamento, brl)}</div><div class="kpi"><small>Ticket médio</small><b>${brl(r.totais.ticket)}</b>${d(r.totais.ticket, r.anterior.ticket, brl)}</div><div class="kpi"><small>Cancelados</small><b>${r.totais.cancelados}</b><span>${r.totais.pedidos + r.totais.cancelados ? Math.round(r.totais.cancelados / (r.totais.pedidos + r.totais.cancelados) * 100) : 0}% dos pedidos</span></div></div>
+    $('#rel').innerHTML = `<div class="kpis"><div class="kpi"><small>Pedidos</small><b>${r.totais.pedidos}</b>${d(r.totais.pedidos, r.anterior.pedidos)}</div><div class="kpi"><small>Faturamento</small><b>${brl(r.totais.faturamento)}</b>${d(r.totais.faturamento, r.anterior.faturamento, brl)}</div><div class="kpi"><small>Ticket médio</small><b>${brl(r.totais.ticket)}</b>${d(r.totais.ticket, r.anterior.ticket, brl)}</div><div class="kpi"><small>Cancelados</small><b>${r.totais.cancelados}</b><span>${r.totais.pedidos + r.totais.cancelados ? Math.round(r.totais.cancelados / (r.totais.pedidos + r.totais.cancelados) * 100) : 0}% dos pedidos${r.cancel.valor ? ' · ' + brl(r.cancel.valor) + ' perdidos' : ''}</span></div></div>
       <div class="kpis" style="margin-top:10px"><div class="kpi"><small>Clientes</small><b>${r.clientes.total}</b><span>${r.clientes.novos} novos · ${r.clientes.recorrentes} voltaram</span></div><div class="kpi"><small>Taxas de entrega</small><b>${brl(r.totais.taxas)}</b></div><div class="kpi"><small>Descontos</small><b>${brl(r.totais.descontos)}</b></div><div class="kpi"><small>Período anterior</small><b>${r.anterior.pedidos}</b><span>${brl(r.anterior.faturamento)}</span></div></div>
       <div class="graf"><h3>Pedidos por dia</h3><canvas id="g-dia" height="110"></canvas></div>
       <div class="g2"><div class="graf"><h3>Horário de pico</h3><canvas id="g-hora" height="160"></canvas></div><div class="graf"><h3>De onde vêm os pedidos</h3><canvas id="g-orig" height="160"></canvas></div></div>
       <div class="g2"><div class="graf"><h3>Mais vendidos</h3><canvas id="g-prod" height="${Math.max(160, r.produtos.length * 22)}"></canvas></div><div class="graf"><h3>Por canal</h3>${tab(r.por_origem)}<h3>Entrega × retirada × mesa</h3>${tab(r.por_modo)}</div></div>
-      <div class="g2"><div class="graf"><h3>Pagamento</h3>${tab(r.por_pagamento)}<h3>Bairros</h3>${tab(r.por_bairro)}${r.por_entregador.length ? '<h3>Entregadores</h3>' + tab(r.por_entregador) : ''}</div><div class="graf"><h3>Cupons</h3>${tab(r.cupons)}<h3>Cancelamentos</h3>${r.cancelamentos.length ? `<table>${r.cancelamentos.map((c) => `<tr><td>${esc(c.codigo)}<br><small>${dataBr(c.dia)}</small></td><td>${esc(c.motivo || '')}</td><td class="n">${brl(c.total)}</td></tr>`).join('')}</table>` : '<p class="vazio" style="padding:8px">Nenhum.</p>'}</div></div>`;
+      <div class="g2"><div class="graf"><h3>Pagamento</h3>${tab(r.por_pagamento)}<h3>Bairros</h3>${tab(r.por_bairro)}${r.por_entregador.length ? '<h3>Entregadores</h3>' + tab(r.por_entregador) : ''}</div><div class="graf"><h3>Cupons</h3>${tab(r.cupons)}</div></div>
+      ${secaoCancel(r)}`;
     if (!window.Chart) { $$('canvas').forEach((c) => c.replaceWith(Object.assign(document.createElement('p'), { className: 'vazio', textContent: 'Gráfico indisponível sem internet.' }))); return; }
     Chart.defaults.font.family = 'Work Sans, system-ui, sans-serif'; Chart.defaults.color = '#3E2718';
     const mk = (id, cfg) => S.graficos.push(new Chart($('#' + id), cfg));
@@ -702,8 +732,8 @@ VIEWS.fechamento = { dono: 1, fn: async (_, tok) => {
       <div class="g2"><div class="graf"><h3>Por pagamento</h3>${tab(f.por_pagamento, [['', (x) => esc(x.nome)], ['Pedidos', (x) => x.pedidos, 'n'], ['Total', (x) => brl(x.faturamento), 'n']])}<h3>Por modo</h3>${tab(f.por_modo, [['', (x) => esc(x.nome)], ['Pedidos', (x) => x.pedidos, 'n'], ['Total', (x) => brl(x.faturamento), 'n']])}</div>
       <div class="graf"><h3>Entregadores</h3>${tab(f.entregadores, [['', (x) => esc(x.nome)], ['Entregas', (x) => x.entregas, 'n'], ['Taxas', (x) => brl(x.taxas), 'n'], ['Dinheiro', (x) => brl(x.dinheiro), 'n']])}<h3>Canais</h3>${tab(f.por_origem, [['', (x) => esc(x.nome)], ['Pedidos', (x) => x.pedidos, 'n'], ['Total', (x) => brl(x.faturamento), 'n']])}</div></div>
       <div class="graf"><h3>Outros</h3><table><tr><td>Taxas de entrega</td><td class="n">${brl(f.taxas)}</td></tr><tr><td>Descontos (cupons)</td><td class="n">${brl(f.descontos)}</td></tr><tr><td>Clube: resgates</td><td class="n">${f.clube.resgates}</td></tr><tr><td>Brindes</td><td class="n">${f.clube.brindes}</td></tr></table>
-      ${f.cancelamentos.length ? '<h3>Cancelados</h3>' + tab(f.cancelamentos, [['', (x) => esc(x.codigo)], ['Motivo', (x) => esc(x.motivo || '')], ['Total', (x) => brl(x.total), 'n']]) : ''}</div>`;
-    const txt = () => [`FECHAMENTO ${dataBr(f.dia)}`, `Pedidos: ${f.pedidos} (${f.cancelados} cancelados)`, `Faturamento: ${brl(f.faturamento)} · ticket ${brl(f.ticket)}`, '', 'POR PAGAMENTO', ...f.por_pagamento.map((x) => `${x.nome}: ${x.pedidos} · ${brl(x.faturamento)}`), `Dinheiro em caixa: ${brl(f.dinheiro.total)} (troco dado ${brl(f.dinheiro.troco)})`, '', 'ENTREGADORES', ...f.entregadores.map((x) => `${x.nome}: ${x.entregas} entregas · taxas ${brl(x.taxas)} · dinheiro ${brl(x.dinheiro)}`), '', `Taxas: ${brl(f.taxas)} · Descontos: ${brl(f.descontos)} · Resgates do clube: ${f.clube.resgates}`].join('\n');
+      ${f.cancelamentos.length ? '<h3>Cancelados por motivo</h3>' + tab(f.cancel.por_motivo, [['', (x) => esc(x.nome)], ['Pedidos', (x) => x.pedidos, 'n'], ['Valor', (x) => brl(x.valor), 'n']]) + '<h3>Cancelados</h3>' + tab(f.cancelamentos, [['', (x) => esc(x.codigo)], ['Motivo', (x) => `<b>${esc(x.tipo_nome)}</b>${x.motivo && x.motivo !== x.tipo_nome ? '<br><small>' + esc(x.motivo) + '</small>' : ''}`], ['Quem', (x) => esc(x.por || '—')], ['Total', (x) => brl(x.total), 'n']]) : ''}</div>`;
+    const txt = () => [`FECHAMENTO ${dataBr(f.dia)}`, `Pedidos: ${f.pedidos} (${f.cancelados} cancelados${f.cancel.por_motivo.length ? ': ' + f.cancel.por_motivo.map((x) => `${x.nome} ${x.pedidos}`).join(', ') : ''})`, `Faturamento: ${brl(f.faturamento)} · ticket ${brl(f.ticket)}`, '', 'POR PAGAMENTO', ...f.por_pagamento.map((x) => `${x.nome}: ${x.pedidos} · ${brl(x.faturamento)}`), `Dinheiro em caixa: ${brl(f.dinheiro.total)} (troco dado ${brl(f.dinheiro.troco)})`, '', 'ENTREGADORES', ...f.entregadores.map((x) => `${x.nome}: ${x.entregas} entregas · taxas ${brl(x.taxas)} · dinheiro ${brl(x.dinheiro)}`), '', `Taxas: ${brl(f.taxas)} · Descontos: ${brl(f.descontos)} · Resgates do clube: ${f.clube.resgates}`].join('\n');
     $('#fimp').onclick = () => { const a = $('#print-area'); a.className = ''; a.textContent = txt(); setTimeout(() => window.print(), 50); };
     $('#fshare').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: 'Fechamento', text: txt() }); return; } catch {} } navigator.clipboard?.writeText(txt()).then(() => toast('Fechamento copiado')); };
   });

@@ -88,6 +88,14 @@ h3{font:700 .72rem var(--f-marca);letter-spacing:.16em;text-transform:uppercase;
 .card.com-alt{outline:3px solid var(--brasa);outline-offset:-3px}
 .card .alt{background:#FDE7E9;color:var(--brasa-2);border-left:5px solid var(--brasa);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .card .alt span{flex-basis:100%;color:var(--ferro);font-weight:600}
+.card .cancelinfo{background:#F4ECE6;border-left:5px solid var(--brasa);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.card .cancelinfo span{flex-basis:100%;color:var(--ferro)}.card .cancelinfo small{flex-basis:100%;opacity:.75}
+.motivos-cancel{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:6px}
+.f .motivo-op{display:flex;align-items:center;gap:10px;border:2px solid #E5D8CC;border-radius:12px;padding:10px 12px;cursor:pointer;font-size:.9rem;font-weight:600;background:#fff}
+.f .motivo-op:has(input:checked){border-color:var(--brasa);background:#FDE7E9}.f .motivo-op input{accent-color:var(--brasa);width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none;outline:none}
+.graf h4{margin:12px 0 4px;font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;color:var(--madeira)}
+.cancel-res .barra{height:6px;background:#F1E6DC;border-radius:4px;margin-top:3px}.cancel-res .barra i{display:block;height:100%;background:var(--brasa);border-radius:4px}
+.graf .rolar{overflow-x:auto}
 .card li.acresc{background:var(--milho);border-radius:6px;padding:0 4px}
 .tag-acresc{font-size:.75em;color:var(--brasa-2)}
 .ac-op{padding:8px 12px 12px;border-bottom:1px solid rgba(0,0,0,.08);display:grid;gap:6px}
