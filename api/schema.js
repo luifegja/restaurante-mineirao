@@ -2,6 +2,7 @@
 // Subconjunto comum de SQLite (D1, agora) e Postgres (servidor do cliente, depois):
 // ids TEXT gerados no código, datas em texto ISO, sem AUTOINCREMENT/json. BLOB vira BYTEA, REAL vira DOUBLE PRECISION.
 // Bancos já existentes recebem as colunas novas por MIGRACOES (rodadas em POST /api/setup e no boot do Node).
+import { tipoCancelamento } from './util.js';
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS usuarios (
   id TEXT PRIMARY KEY,
@@ -328,7 +329,23 @@ export const MIGRACOES = [
   // dias de venda do produto ("3,6" = quartas e sábados; vazio = todo dia) e observação por item (18/11/2026, grupo)
   ['028_produtos_dias', 'ALTER TABLE produtos ADD COLUMN dias TEXT'],
   ['029_pedido_itens_obs', 'ALTER TABLE pedido_itens ADD COLUMN obs TEXT'],
+  // motivo do cancelamento em categoria + quem cancelou + em que etapa estava (24/11/2026, pedido do Luiz);
+  // os cancelados de antes são preenchidos uma vez a partir do evento 'cancelado' (preencherCancelados)
+  ['030_pedidos_cancelado_tipo', 'ALTER TABLE pedidos ADD COLUMN cancelado_tipo TEXT'],
+  ['031_pedidos_cancelado_por', 'ALTER TABLE pedidos ADD COLUMN cancelado_por TEXT'],
+  ['032_pedidos_cancelado_etapa', 'ALTER TABLE pedidos ADD COLUMN cancelado_etapa TEXT'],
 ];
+
+/** Cancelados sem categoria (de antes da 030): categoria pelo texto, quem e a etapa pelo último evento 'cancelado'. */
+async function preencherCancelados(db) {
+  const ps = await db.all("SELECT id, cancelado_motivo FROM pedidos WHERE status = 'cancelado' AND cancelado_tipo IS NULL");
+  for (const p of ps) {
+    const ev = await db.get("SELECT dados FROM eventos WHERE pedido_id = ? AND tipo = 'cancelado' ORDER BY criado_em DESC LIMIT 1", [p.id]);
+    let d = {}; try { d = JSON.parse(ev?.dados || '{}'); } catch {}
+    await db.run('UPDATE pedidos SET cancelado_tipo = ?, cancelado_por = ?, cancelado_etapa = ? WHERE id = ?',
+      [tipoCancelamento(null, p.cancelado_motivo ?? d.motivo), d.por || null, d.de || null, p.id]);
+  }
+}
 
 export async function instalar(db) {
   await db.exec(SCHEMA);
@@ -339,6 +356,7 @@ export async function instalar(db) {
     await db.run('INSERT INTO migracoes (id, aplicado_em) VALUES (?, ?)', [id, new Date().toISOString()]);
   }
   await db.run("INSERT INTO contador (chave, n) SELECT 'pedido', 0 WHERE NOT EXISTS (SELECT 1 FROM contador WHERE chave = 'pedido')");
+  await preencherCancelados(db);
 }
 
 export const TABELAS = ['usuarios', 'config', 'contador', 'bairros', 'categorias', 'produtos', 'variacoes', 'grupos_opcoes', 'opcoes', 'fotos', 'cupons', 'clientes', 'pedidos', 'pedido_itens', 'eventos', 'auditoria'];

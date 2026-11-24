@@ -99,7 +99,40 @@ export const TRANSICOES = {
   entregue: [],
   cancelado: [],
 };
-export const prontoDe = (modo) => (modo === 'entrega' ? 'saiu_entrega' : modo === 'mesa' ? 'servido' : 'pronto_retirada');
+/**
+ * Motivos de cancelamento (24/11/2026, pedido do Luiz: "vários cancelados e não sei por quê").
+ * O código vai em pedidos.cancelado_tipo e agrupa o relatório; o texto livre (cancelado_motivo) é o detalhe
+ * e o que o cliente lê. A ordem é a dos botões do painel; o painel tem a mesma lista (o teste confere).
+ */
+export const MOTIVOS_CANCELAMENTO = {
+  acabou_item: 'Acabou um item',
+  fora_area: 'Fora da área de entrega',
+  cliente_desistiu: 'Cliente pediu pra cancelar',
+  sem_contato: 'Não conseguimos contato',
+  pagamento: 'Problema no pagamento',
+  cozinha: 'Cozinha lotada ou fechando',
+  repetido: 'Pedido repetido',
+  teste: 'Pedido de teste / engano',
+  outro: 'Outro motivo',
+  nao_informado: 'Sem motivo informado',
+};
+/** Código do motivo a partir do que veio (código válido ou o texto antigo dos botões); serve também para os cancelados de antes. */
+export function tipoCancelamento(tipo, motivo) {
+  if (tipo && MOTIVOS_CANCELAMENTO[tipo]) return tipo;
+  const m = String(motivo || '').trim().toLowerCase();
+  if (!m || m === 'sem motivo informado') return 'nao_informado';
+  for (const [k, nome] of Object.entries(MOTIVOS_CANCELAMENTO)) if (m === nome.toLowerCase()) return k;
+  if (/\btest|engano|errad/.test(m)) return 'teste';
+  if (/repetid|duplicad|duas vezes|em dobro/.test(m)) return 'repetido';
+  if (/acabou|esgot|faltou|sem estoque|não tem mais|nao tem mais/.test(m)) return 'acabou_item';
+  if (/fora d[ae] área|fora d[ae] area|não entrega|nao entrega|longe/.test(m)) return 'fora_area';
+  if (/desist|cliente (pediu|cancelou|quis)|não quer|nao quer|mudou de ideia/.test(m)) return 'cliente_desistiu';
+  if (/contato|não atend|nao atend|não respond|nao respond/.test(m)) return 'sem_contato';
+  if (/pix|pagamento|pagou|cartão|cartao|comprovante/.test(m)) return 'pagamento';
+  if (/lotad|cozinha|fechand|fechou|demor/.test(m)) return 'cozinha';
+  return 'outro';
+}
+export const prontoDe = (modo) =>(modo === 'entrega' ? 'saiu_entrega' : modo === 'mesa' ? 'servido' : 'pronto_retirada');
 
 /* --- senha (PBKDF2-SHA256 via WebCrypto) --- */
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
