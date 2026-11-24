@@ -257,11 +257,13 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     // quadro do dia: feitos hoje, em andamento e os FECHADOS hoje (17/11: o MN-0007, feito ontem e cancelado hoje,
     // sumia de "Cancelados"). Brasil sem horário de verão: meia-noite de São Paulo é 03:00 UTC.
     if (!q.de && !q.ate && !q.q && !q.status) { where.push(`(dia = ? OR status IN (${ABERTOS.map(() => '?').join(',')}) OR finalizado_em >= ?)`); vals.push(hoje, ...ABERTOS, new Date(hoje + 'T00:00:00-03:00').toISOString()); }
-    const lista = await db(c).all(`SELECT * FROM pedidos ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY criado_em DESC LIMIT 300`, vals);
+    // histórico (com filtro): até 1000; o painel avisa quando bate no limite (24/11/2026, "ver os pedidos anteriores")
+    const filtrado = Boolean(q.de || q.ate || q.q || q.status), limite = filtrado ? 1000 : 300;
+    const lista = await db(c).all(`SELECT * FROM pedidos ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY criado_em DESC LIMIT ${limite}`, vals);
     const itens = await itensDe(db(c), lista.map((p) => p.id));
     const cfg = await lerConfig(db(c));
     // ia: fila de "pedem atendente" e estado do WhatsApp, no mesmo polling de 8 s (sem requisição a mais)
-    return c.json({ agora: agora(), hoje, tempos: { entrega: cfg.loja.tempo_entrega, retirada: cfg.loja.tempo_retirada }, pedidos: lista.map((p) => ({ ...p, itens: itens[p.id] || [] })), ia: await resumoIa(db(c)) });
+    return c.json({ agora: agora(), hoje, tempos: { entrega: cfg.loja.tempo_entrega, retirada: cfg.loja.tempo_retirada }, pedidos: lista.map((p) => ({ ...p, itens: itens[p.id] || [] })), limitado: lista.length === limite, ia: await resumoIa(db(c)) });
   });
 
   adm.get('/pedidos/:id', async (c) => {

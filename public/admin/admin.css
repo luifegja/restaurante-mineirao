@@ -56,6 +56,8 @@ h3{font:700 .72rem var(--f-marca);letter-spacing:.16em;text-transform:uppercase;
 .abas button.on{background:var(--mata);color:var(--pano)}
 .abas button .n{background:rgba(0,0,0,.08);border-radius:999px;padding:0 .5em;margin-left:4px;font-size:.78rem}
 .abas button.on .n{background:rgba(255,255,255,.2)}
+.hist-dia h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:18px 0 8px;text-transform:capitalize}
+.hist-dia h3 .sub{text-transform:none;font-weight:600}
 /* quadro de pedidos */
 .quadro{display:grid;gap:14px}
 @media (min-width:900px){.quadro.kanban{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}}

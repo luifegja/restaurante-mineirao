@@ -181,7 +181,7 @@ function pausarLoja() {
 
 /* ---------- navegação ---------- */
 const ROTAS = [['pedidos', '🧾', 'Pedidos'], ['produtos', '🍲', 'Cardápio'], ['novo', '➕', 'Novo pedido'], ['relatorios', '📈', 'Relatórios', 1], ['mais', '☰', 'Mais']];
-const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Histórico de pedidos', 'buscar por data, nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['conversas', '💬', 'Conversas do WhatsApp', 'quem a IA atendeu e quem pede atendente'], ['ia', '🤖', 'Atendente de IA', 'ligar, ajustar, testar, gasto', 1], ['avisos', '📣', 'Avisos no WhatsApp', 'grupo da equipe: quem pede atendente, pedido parado', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
+const MAIS = [['fechamento', '💰', 'Fechar o dia', 'totais do dia por pagamento e entregador', 1], ['cozinha', '👨‍🍳', 'Modo cozinha', 'só o que está em preparo, letra grande'], ['historico', '🗂️', 'Pedidos de outros dias', 'ontem, semana, mês; buscar por nome ou telefone'], ['clientes', '👥', 'Clientes', 'ficha, carimbos e lista de transmissão', 1], ['cupons', '🎟️', 'Cupons', '', 1], ['config', '⚙️', 'Configurações', 'horários, taxas, mensagens, clube', 1], ['equipe', '🧑‍🍳', 'Equipe', '', 1], ['alertas', '🔔', 'Som e alertas', 'testar o som, manter a tela ligada'], ['qr', '▦', 'QR codes', 'mesas, balcão, sacola', 1], ['conversas', '💬', 'Conversas do WhatsApp', 'quem a IA atendeu e quem pede atendente'], ['ia', '🤖', 'Atendente de IA', 'ligar, ajustar, testar, gasto', 1], ['avisos', '📣', 'Avisos no WhatsApp', 'grupo da equipe: quem pede atendente, pedido parado', 1], ['whatsapp', '📱', 'Conectar WhatsApp', 'ler o QR code com o celular do restaurante', 1], ['integracoes', '🔌', 'Integrações', 'WhatsApp automático e API', 1], ['auditoria', '📜', 'Quem fez o quê', '', 1], ['backup', '💾', 'Backup', 'exportar tudo', 1]];
 function montarNav() {
   // "Conversas" vai para o menu de baixo quando a IA está ligada (antes disso fica em Mais)
   const rotas = S.ia?.ligada ? [...ROTAS.slice(0, -1), ['conversas', '💬', 'Conversas'], ROTAS.at(-1)] : ROTAS;
@@ -269,7 +269,7 @@ function opcoesTxt(i) { try { const o = JSON.parse(i.opcoes || '[]'); return o.l
 
 /* ---------- quadro de pedidos ---------- */
 VIEWS.pedidos = { fn: async (_, tok) => {
-  $('#app').innerHTML = `<h2>Pedidos <span class="acoes"><a class="b s" href="#/novo">➕ Novo</a><button class="b s" id="atualizar">↻</button></span></h2>
+  $('#app').innerHTML = `<h2>Pedidos <span class="acoes"><a class="b s" href="#/historico" title="Pedidos de outros dias">📅 Outros dias</a><a class="b s" href="#/novo">➕ Novo</a><button class="b s" id="atualizar">↻</button></span></h2>
     <div class="abas" id="abas"></div><div class="busca" id="busca-ped" hidden><input id="q-ped" placeholder="Nome, telefone ou código" autocomplete="off"></div><div id="quadro" class="quadro"></div>`;
   $('#atualizar').onclick = () => pollPedidos();
   $('#abas').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.aba = b.dataset.aba; S.hashQuadro = ''; desenharQuadro(); } };
@@ -289,7 +289,7 @@ function desenharQuadro() {
   if (hash === S.hashQuadro) { $$('.tempo', $('#quadro')).forEach((el) => { const id = el.closest('.card')?.dataset.id; const p = S.pedidos.find((x) => x.id === id); if (p) el.outerHTML = seloTempo(p); }); return; }
   S.hashQuadro = hash;
   const lista = S.pedidos.filter((p) => g[2].includes(p.status) && filtra(p));
-  if (g[0] !== 'andamento') { $('#quadro').className = 'quadro'; $('#quadro').innerHTML = `<div class="cards">${lista.length ? lista.map((p) => cardPedido(p, { hist: true })).join('') : `<p class="vazio">Nada em "${g[1]}" hoje.</p>`}</div>`; return; }
+  if (g[0] !== 'andamento') { $('#quadro').className = 'quadro'; $('#quadro').innerHTML = `<div class="cards">${lista.length ? lista.map((p) => cardPedido(p, { hist: true })).join('') : `<p class="vazio">Nada em "${g[1]}" hoje.</p>`}</div><p class="vazio"><a href="${linkHist(somar(hojeSP(), -6), hojeSP(), g[0] === 'cancel' ? 'cancelado' : g[0] === 'fim' ? 'entregue' : '')}">📅 Ver ${g[1].toLowerCase()} de outros dias</a></p>`; return; }
   const secoes = [['novos', 'Novos', ['novo', 'confirmado']], ['preparo', 'Em preparo', ['preparando']], ['prontos', 'Prontos · a caminho', ['saiu_entrega', 'pronto_retirada', 'servido']]];
   $('#quadro').className = 'quadro kanban';
   $('#quadro').innerHTML = secoes.map(([k, n, sts]) => { const ps = lista.filter((p) => sts.includes(p.status)).sort((a, b) => a.criado_em.localeCompare(b.criado_em)); return `<section class="secao ${k}"><h3>${n}<span class="n">${ps.length}</span></h3><div class="cards">${ps.length ? ps.map((p) => cardPedido(p)).join('') : '<p class="vazio" style="padding:14px">Nada aqui agora.</p>'}</div></section>`; }).join('');
@@ -473,12 +473,44 @@ async function compartilharCupom(id) {
   try { await navigator.clipboard.writeText(r.texto); toast('Cupom copiado: cole no app da impressora'); } catch { modal('Cupom', `<pre style="white-space:pre-wrap;font-family:monospace;font-size:.8rem">${esc(r.texto)}</pre>`); }
 }
 
-/* ---------- histórico ---------- */
-VIEWS.historico = { fn: async (_, tok) => {
-  const hoje = hojeSP();
-  $('#app').innerHTML = `<h2>Histórico de pedidos</h2><form class="periodo" id="hf"><input type="date" name="de" value="${somar(hoje, -6)}"><input type="date" name="ate" value="${hoje}"><select name="status"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input name="q" placeholder="Nome, telefone ou código" style="flex:1"><button class="b s m">Buscar</button></form><div class="cards" id="cards"></div>`;
-  const buscar = () => acao(async () => { const q = new URLSearchParams(campo($('#hf'))); const r = await api('/admin/pedidos?' + q); if (!vivo(tok)) return; $('#cards').innerHTML = r.pedidos.length ? r.pedidos.map((p) => cardPedido(p, { hist: true })).join('') : '<p class="vazio">Nenhum pedido nesse filtro.</p>'; });
-  $('#hf').onsubmit = (e) => { e.preventDefault(); buscar(); };
+/* ---------- histórico (pedidos de outros dias) ---------- */
+// #/historico/<de>/<ate>/<status>: o relatório e o fechamento abrem aqui já filtrado (24/11/2026, pedido do Luiz)
+const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const diaSemana = (d) => SEMANA[new Date(d + 'T12:00:00Z').getUTCDay()];
+const linkHist = (de, ate, status = '') => `#/historico/${de}/${ate}${status ? '/' + status : ''}`;
+VIEWS.historico = { fn: async (args, tok) => {
+  const hoje = hojeSP(), ontem = somar(hoje, -1), mes1 = hoje.slice(0, 8) + '01', mesAnt = somar(mes1, -1);
+  const dia = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '') ? x : '';
+  const de0 = dia(args[0]) || somar(hoje, -6), ate0 = dia(args[1]) || (args[0] && dia(args[0])) || hoje, st0 = ST[args[2]] ? args[2] : '';
+  const pre = [['Hoje', hoje, hoje], ['Ontem', ontem, ontem], ['7 dias', somar(hoje, -6), hoje], ['30 dias', somar(hoje, -29), hoje], ['Este mês', mes1, hoje], ['Mês passado', mesAnt.slice(0, 8) + '01', mesAnt]];
+  $('#app').innerHTML = `<h2>Pedidos de outros dias <span class="acoes">${dono() ? '<button class="b s" id="hcsv">⬇ CSV</button>' : ''}<a class="b s" href="#/pedidos">Hoje</a></span></h2>
+    <form class="periodo" id="hf">${pre.map((x) => `<button type="button" class="b s" data-de="${x[1]}" data-ate="${x[2]}">${x[0]}</button>`).join('')}
+      <input type="date" name="de" value="${de0}" aria-label="De"><input type="date" name="ate" value="${ate0}" aria-label="Até">
+      <select name="status" aria-label="Situação"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${k === st0 ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <input name="q" placeholder="Nome, telefone ou código" style="flex:1;min-width:160px"><button class="b s m">Buscar</button></form>
+    <div id="hres"></div><div id="cards"></div>`;
+  const f = $('#hf');
+  const buscar = () => acao(async () => {
+    if (f.ate.value < f.de.value) f.ate.value = f.de.value;
+    const q = new URLSearchParams(Object.entries(campo(f)).filter(([, v]) => v));
+    const r = await api('/admin/pedidos?' + q); if (!vivo(tok)) return;
+    history.replaceState(null, '', linkHist(f.de.value, f.ate.value, f.status.value));
+    $$('[data-de]', f).forEach((b) => b.classList.toggle('m', b.dataset.de === f.de.value && b.dataset.ate === f.ate.value));
+    const ps = r.pedidos, val = ps.filter((p) => p.status !== 'cancelado'), canc = ps.length - val.length;
+    const fat = val.reduce((t, p) => t + Number(p.total), 0);
+    $('#hres').innerHTML = ps.length ? `<div class="kpis"><div class="kpi"><small>Pedidos</small><b>${val.length}</b><span>${dataBr(f.de.value)}${f.ate.value !== f.de.value ? ' a ' + dataBr(f.ate.value) : ''}</span></div><div class="kpi"><small>Faturamento</small><b>${brl(fat)}</b><span>ticket ${brl(val.length ? fat / val.length : 0)}</span></div><div class="kpi"><small>Cancelados</small><b>${canc}</b>${canc ? `<span>${brl(ps.filter((p) => p.status === 'cancelado').reduce((t, p) => t + Number(p.total), 0))}</span>` : ''}</div></div>${r.limitado ? '<p class="msg">Mostrando só os 1.000 mais recentes: diminua o período para ver todos.</p>' : ''}` : '';
+    if (!ps.length) { $('#cards').innerHTML = '<p class="vazio">Nenhum pedido nesse filtro.</p>'; return; }
+    const dias = {};
+    for (const p of ps) (dias[p.dia] ||= []).push(p);
+    $('#cards').innerHTML = Object.entries(dias).map(([d, lista]) => {
+      const v = lista.filter((p) => p.status !== 'cancelado'), c = lista.length - v.length;
+      return `<section class="hist-dia"><h3>${diaSemana(d)}, ${dataBr(d)}<span class="sub">${v.length} pedido${v.length === 1 ? '' : 's'} · ${brl(v.reduce((t, p) => t + Number(p.total), 0))}${c ? ` · ${c} cancelado${c === 1 ? '' : 's'}` : ''}</span></h3><div class="cards">${lista.map((p) => cardPedido(p, { hist: true })).join('')}</div></section>`;
+    }).join('');
+  });
+  f.onsubmit = (e) => { e.preventDefault(); buscar(); };
+  f.onclick = (e) => { const b = e.target.closest('[data-de]'); if (b) { f.de.value = b.dataset.de; f.ate.value = b.dataset.ate; buscar(); } };
+  f.status.onchange = buscar;
+  const hc = $('#hcsv'); if (hc) hc.onclick = () => baixar(`/admin/relatorios.csv?de=${f.de.value}&ate=${f.ate.value}`, `pedidos-${f.de.value}-a-${f.ate.value}.csv`);
   $('#cards').onclick = (e) => { const c = e.target.closest('.card[data-id]'); if (c) abrirPedido(c.dataset.id); };
   buscar();
 } };
@@ -686,24 +718,25 @@ function secaoCancel(r) {
   const pct = (x) => Math.round(x.pedidos / n * 100);
   const barras = (lista) => `<table class="cancel-res">${lista.map((x) => `<tr><td>${esc(x.nome)}<div class="barra"><i style="width:${pct(x)}%"></i></div></td><td class="n">${x.pedidos} <small>(${pct(x)}%)</small></td><td class="n">${brl(x.valor)}</td></tr>`).join('')}</table>`;
   const tempo = (m) => m == null ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
-  return `<div class="graf" id="cancelamentos"><h3>Cancelamentos · ${n} pedidos · ${brl(c.valor)}</h3>
+  return `<div class="graf" id="cancelamentos"><h3>Cancelamentos · ${n} pedidos · ${brl(c.valor)} <a class="sub" href="${linkHist(r.de, r.ate, 'cancelado')}">ver os pedidos</a></h3>
     <div class="g2"><div><h4>Por motivo</h4>${barras(c.por_motivo)}</div><div><h4>Em que etapa estava</h4>${barras(c.por_etapa)}<h4>Quem cancelou</h4>${barras(c.por_quem)}</div></div>
     <h4>Pedido por pedido</h4><div class="rolar"><table><tr><th>Pedido</th><th>Motivo</th><th>Etapa</th><th>Quem</th><th class="n">Depois de</th><th class="n">Total</th></tr>${r.cancelamentos.slice().reverse().map((x) => `<tr><td>${esc(x.codigo)}<br><small>${dataBr(x.dia)} · ${esc(x.nome || '')}</small></td><td><b>${esc(x.tipo_nome)}</b>${x.motivo && x.motivo !== x.tipo_nome ? '<br><small>' + esc(x.motivo) + '</small>' : ''}</td><td>${esc(x.etapa_nome || '—')}</td><td>${esc(x.por || '—')}</td><td class="n">${tempo(x.minutos)}</td><td class="n">${brl(x.total)}</td></tr>`).join('')}</table></div></div>`;
 }
 VIEWS.relatorios = { dono: 1, fn: async (_, tok) => {
   const hoje = hojeSP();
   const pre = [['Hoje', hoje, hoje], ['7 dias', somar(hoje, -6), hoje], ['30 dias', somar(hoje, -29), hoje], ['Este mês', hoje.slice(0, 8) + '01', hoje], ['Mês passado', somar(hoje.slice(0, 8) + '01', -1).slice(0, 8) + '01', somar(hoje.slice(0, 8) + '01', -1)]];
-  $('#app').innerHTML = `<h2>Relatórios <span class="acoes"><button class="b s" id="csv">⬇ CSV</button></span></h2><form class="periodo" id="pf">${pre.map((p) => `<button type="button" class="b s" data-de="${p[1]}" data-ate="${p[2]}">${p[0]}</button>`).join('')}<input type="date" name="de" value="${somar(hoje, -29)}"><input type="date" name="ate" value="${hoje}"><button class="b s m">Ver</button></form><div id="rel"></div>`;
+  $('#app').innerHTML = `<h2>Relatórios <span class="acoes"><a class="b s" id="verpedidos" href="#/historico">🗂️ Ver os pedidos</a><button class="b s" id="csv">⬇ CSV</button></span></h2><form class="periodo" id="pf">${pre.map((p) => `<button type="button" class="b s" data-de="${p[1]}" data-ate="${p[2]}">${p[0]}</button>`).join('')}<input type="date" name="de" value="${somar(hoje, -29)}"><input type="date" name="ate" value="${hoje}"><button class="b s m">Ver</button></form><div id="rel"></div>`;
   const ver = () => acao(async () => {
     const de = $('#pf').de.value, ate = $('#pf').ate.value;
     $('#csv').onclick = () => baixar(`/admin/relatorios.csv?de=${de}&ate=${ate}`, `pedidos-${de}-a-${ate}.csv`);
+    $('#verpedidos').href = linkHist(de, ate);
     const [r] = await Promise.all([api(`/admin/relatorios?de=${de}&ate=${ate}`), carregarChart()]);
     if (!vivo(tok)) return;
     const d = (a, b, fmt = num) => { if (!b) return ''; const v = Math.round((a - b) / b * 100); return `<span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v)}% <small style="opacity:.7">vs ${fmt(b)}</small></span>`; };
     const tab = (lista) => lista.length ? `<table><tr><th></th><th class="n">Pedidos</th><th class="n">Faturamento</th></tr>${lista.map((x) => `<tr><td>${esc(x.nome)}</td><td class="n">${x.pedidos}</td><td class="n">${brl(x.faturamento)}</td></tr>`).join('')}</table>` : '<p class="vazio" style="padding:8px">Sem dados.</p>';
     $('#rel').innerHTML = `<div class="kpis"><div class="kpi"><small>Pedidos</small><b>${r.totais.pedidos}</b>${d(r.totais.pedidos, r.anterior.pedidos)}</div><div class="kpi"><small>Faturamento</small><b>${brl(r.totais.faturamento)}</b>${d(r.totais.faturamento, r.anterior.faturamento, brl)}</div><div class="kpi"><small>Ticket médio</small><b>${brl(r.totais.ticket)}</b>${d(r.totais.ticket, r.anterior.ticket, brl)}</div><div class="kpi"><small>Cancelados</small><b>${r.totais.cancelados}</b><span>${r.totais.pedidos + r.totais.cancelados ? Math.round(r.totais.cancelados / (r.totais.pedidos + r.totais.cancelados) * 100) : 0}% dos pedidos${r.cancel.valor ? ' · ' + brl(r.cancel.valor) + ' perdidos' : ''}</span></div></div>
       <div class="kpis" style="margin-top:10px"><div class="kpi"><small>Clientes</small><b>${r.clientes.total}</b><span>${r.clientes.novos} novos · ${r.clientes.recorrentes} voltaram</span></div><div class="kpi"><small>Taxas de entrega</small><b>${brl(r.totais.taxas)}</b></div><div class="kpi"><small>Descontos</small><b>${brl(r.totais.descontos)}</b></div><div class="kpi"><small>Período anterior</small><b>${r.anterior.pedidos}</b><span>${brl(r.anterior.faturamento)}</span></div></div>
-      <div class="graf"><h3>Pedidos por dia</h3><canvas id="g-dia" height="110"></canvas></div>
+      <div class="graf"><h3>Pedidos por dia <small class="sub">toque num dia para ver os pedidos</small></h3><canvas id="g-dia" height="110"></canvas></div>
       <div class="g2"><div class="graf"><h3>Horário de pico</h3><canvas id="g-hora" height="160"></canvas></div><div class="graf"><h3>De onde vêm os pedidos</h3><canvas id="g-orig" height="160"></canvas></div></div>
       <div class="g2"><div class="graf"><h3>Mais vendidos</h3><canvas id="g-prod" height="${Math.max(160, r.produtos.length * 22)}"></canvas></div><div class="graf"><h3>Por canal</h3>${tab(r.por_origem)}<h3>Entrega × retirada × mesa</h3>${tab(r.por_modo)}</div></div>
       <div class="g2"><div class="graf"><h3>Pagamento</h3>${tab(r.por_pagamento)}<h3>Bairros</h3>${tab(r.por_bairro)}${r.por_entregador.length ? '<h3>Entregadores</h3>' + tab(r.por_entregador) : ''}</div><div class="graf"><h3>Cupons</h3>${tab(r.cupons)}</div></div>
@@ -711,7 +744,7 @@ VIEWS.relatorios = { dono: 1, fn: async (_, tok) => {
     if (!window.Chart) { $$('canvas').forEach((c) => c.replaceWith(Object.assign(document.createElement('p'), { className: 'vazio', textContent: 'Gráfico indisponível sem internet.' }))); return; }
     Chart.defaults.font.family = 'Work Sans, system-ui, sans-serif'; Chart.defaults.color = '#3E2718';
     const mk = (id, cfg) => S.graficos.push(new Chart($('#' + id), cfg));
-    mk('g-dia', { type: 'bar', data: { labels: r.por_dia.map((x) => dataBr(x.dia).slice(0, 5)), datasets: [{ label: 'Pedidos', data: r.por_dia.map((x) => x.pedidos), backgroundColor: '#C62B3A', borderRadius: 6 }, { label: 'Faturamento (R$)', data: r.por_dia.map((x) => x.faturamento), type: 'line', borderColor: '#D4A43A', backgroundColor: '#D4A43A', yAxisID: 'y2', tension: .3 }] }, options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y2: { position: 'right', beginAtZero: true, grid: { display: false } } } } });
+    mk('g-dia', { type: 'bar', data: { labels: r.por_dia.map((x) => dataBr(x.dia).slice(0, 5)), datasets: [{ label: 'Pedidos', data: r.por_dia.map((x) => x.pedidos), backgroundColor: '#C62B3A', borderRadius: 6 }, { label: 'Faturamento (R$)', data: r.por_dia.map((x) => x.faturamento), type: 'line', borderColor: '#D4A43A', backgroundColor: '#D4A43A', yAxisID: 'y2', tension: .3 }] }, options: { responsive: true, interaction: { mode: 'index', intersect: false }, onClick: (_, el) => { const x = el[0] && r.por_dia[el[0].index]; if (x) location.hash = linkHist(x.dia, x.dia); }, onHover: (e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : ''; }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y2: { position: 'right', beginAtZero: true, grid: { display: false } } } } });
     mk('g-hora', { type: 'bar', data: { labels: r.por_hora.map((x) => x.hora + 'h'), datasets: [{ label: 'Pedidos', data: r.por_hora.map((x) => x.pedidos), backgroundColor: '#12332A', borderRadius: 6 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     mk('g-orig', { type: 'doughnut', data: { labels: r.por_origem.map((x) => x.nome), datasets: [{ data: r.por_origem.map((x) => x.pedidos), backgroundColor: ['#C62B3A', '#D4A43A', '#12332A', '#23713A', '#8A5A35', '#F5C542', '#3E2718'] }] }, options: { plugins: { legend: { position: 'right' } } } });
     mk('g-prod', { type: 'bar', data: { labels: r.produtos.map((x) => x.nome), datasets: [{ label: 'Unidades', data: r.produtos.map((x) => x.qtd), backgroundColor: '#D4A43A', borderRadius: 6 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } } });
@@ -724,9 +757,10 @@ VIEWS.relatorios = { dono: 1, fn: async (_, tok) => {
 /* ---------- fechamento do dia ---------- */
 VIEWS.fechamento = { dono: 1, fn: async (_, tok) => {
   const hoje = hojeSP();
-  $('#app').innerHTML = `<h2>Fechar o dia <span class="acoes"><input type="date" id="fdia" value="${hoje}" class="b s" style="font-size:16px"><button class="b s" id="fimp">🖨️</button><button class="b s" id="fshare">📤</button></span></h2><div id="fech"></div>`;
+  $('#app').innerHTML = `<h2>Fechar o dia <span class="acoes"><input type="date" id="fdia" value="${hoje}" class="b s" style="font-size:16px"><a class="b s" id="fver" href="#/historico">🗂️ Pedidos do dia</a><button class="b s" id="fimp">🖨️</button><button class="b s" id="fshare">📤</button></span></h2><div id="fech"></div>`;
   const ver = () => acao(async () => {
     const f = await api('/admin/fechamento?dia=' + $('#fdia').value); if (!vivo(tok)) return;
+    $('#fver').href = linkHist(f.dia, f.dia);
     const tab = (lista, cols) => lista.length ? `<table><tr>${cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr>${lista.map((x) => `<tr>${cols.map((c) => `<td class="${c[2] || ''}">${c[1](x)}</td>`).join('')}</tr>`).join('')}</table>` : '<p class="vazio" style="padding:8px">Nada.</p>';
     $('#fech').innerHTML = `<div class="kpis"><div class="kpi"><small>Pedidos</small><b>${f.pedidos}</b><span>${f.abertos ? f.abertos + ' ainda em aberto' : 'todos concluídos'}</span></div><div class="kpi"><small>Faturamento</small><b>${brl(f.faturamento)}</b><span>ticket ${brl(f.ticket)}</span></div><div class="kpi"><small>Dinheiro</small><b>${brl(f.dinheiro.total)}</b><span>${f.dinheiro.pedidos} pedidos · troco dado ${brl(f.dinheiro.troco)}</span></div><div class="kpi"><small>Cancelados</small><b>${f.cancelados}</b></div></div>
       <div class="g2"><div class="graf"><h3>Por pagamento</h3>${tab(f.por_pagamento, [['', (x) => esc(x.nome)], ['Pedidos', (x) => x.pedidos, 'n'], ['Total', (x) => brl(x.faturamento), 'n']])}<h3>Por modo</h3>${tab(f.por_modo, [['', (x) => esc(x.nome)], ['Pedidos', (x) => x.pedidos, 'n'], ['Total', (x) => brl(x.faturamento), 'n']])}</div>

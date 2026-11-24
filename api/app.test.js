@@ -764,3 +764,18 @@ teste('cancelamento: motivo em categoria, quem e etapa; relatório agrupa; antig
   const doPainel = JSON.parse(js.match(/const MOTIVOS_CANCEL = (\{.*?\});/)[1].replace(/(\w+):/g, '"$1":').replace(/'/g, '"'));
   assert.deepEqual(doPainel, MOTIVOS_CANCELAMENTO);
 });
+
+teste('histórico: pedidos de outros dias por período e situação; o quadro do dia não traz os antigos', async () => {
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora, finalizado_em) VALUES ('hist1', 9951, 'MN-9951', 'entregue', 'retirada', '', 'Semana Passada', 0, 40, 40, 'Pix', '2026-10-05T15:00:00.000Z', '2026-10-05', 12, '2026-10-05T16:00:00.000Z')");
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora, finalizado_em, cancelado_tipo) VALUES ('hist2', 9952, 'MN-9952', 'cancelado', 'retirada', '', 'Cancelou Antes', 0, 30, 30, 'Pix', '2026-10-06T15:00:00.000Z', '2026-10-06', 12, '2026-10-06T15:10:00.000Z', 'teste')");
+  const dia = (await json('/api/admin/pedidos')).body;
+  assert.ok(!dia.pedidos.some((p) => p.codigo === 'MN-9951'), 'o quadro do dia não mostra pedido antigo fechado');
+  const per = (await json('/api/admin/pedidos?de=2026-10-05&ate=2026-10-06')).body;
+  assert.deepEqual(per.pedidos.map((p) => p.codigo).sort(), ['MN-9951', 'MN-9952']);
+  assert.equal(per.limitado, false);
+  assert.ok(per.pedidos[0].itens, 'vem com os itens');
+  const canc = (await json('/api/admin/pedidos?de=2026-10-01&ate=2026-10-31&status=cancelado')).body;
+  assert.deepEqual(canc.pedidos.map((p) => p.codigo), ['MN-9952']);
+  const busca = (await json('/api/admin/pedidos?de=2026-10-01&ate=2026-10-31&q=semana')).body;
+  assert.deepEqual(busca.pedidos.map((p) => p.codigo), ['MN-9951']);
+});
