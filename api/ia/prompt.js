@@ -1,7 +1,7 @@
 // Prompt da atendente (montado aqui, não no n8n: uma fonte só para o pipeline e para a prévia do painel).
 // O que não pode acontecer NÃO depende deste texto: guardas.js barra preço, link e formato em código.
 import { brl, diaHora, diasTexto, telBonito, vendeNoDia, STATUS_NOME } from '../util.js';
-import { horariosTexto, situacao } from '../config.js';
+import { horariosTexto, pixAntecipado, situacao } from '../config.js';
 import { faixasTexto } from '../entrega.js';
 
 const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
@@ -80,6 +80,8 @@ export function montarPrompt({ cfg, env = {}, conv, cliente = null, pedidos = []
   const nome = String(ia.nome || '').trim();
   const quem = nome ? `${nome}, a atendente do ${L.nome}` : `a atendente do ${L.nome}`;
   const modos = (L.modos || []).map((m) => ({ entrega: 'entrega', retirada: 'retirada no balcão', mesa: 'consumo no local (mesa)' }[m] || m)).join(', ');
+  const pixAnt = Boolean(L.pix_antecipado && String(L.pix || '').trim());
+  const pags = L.pagamentos || [];
   const listaBairros = bairros.length ? bairros.map((b) => perm.precos ? `${b.nome} (${b.taxa ? brl(b.taxa) : 'sem taxa'})` : b.nome).join(', ') : 'consulte a equipe';
 
   const blocos = [];
@@ -100,7 +102,9 @@ ${String(ia.tom || '').trim()}
     `Horário de funcionamento: ${horariosTexto(cfg) || 'consulte a equipe'}.`,
     `Endereço: ${L.endereco}.`,
     `Formas de atendimento: ${modos || 'consulte a equipe'}.`,
-    `Pagamento: ${(L.pagamentos || []).join(', ')}.`,
+    pixAnt && pags.length === 1 && pags[0] === 'Pix'
+      ? 'Pagamento: só Pix por enquanto (cartão e dinheiro estão pausados), e o Pix é antecipado: o pedido só vai para a cozinha depois que a equipe confere o comprovante.'
+      : `Pagamento: ${pags.join(', ')}.${pixAnt ? ' Quem escolhe Pix paga antes: o pedido só vai para a cozinha depois que a equipe confere o comprovante.' : ''}`,
     `Tempo médio: entrega cerca de ${L.tempo_entrega} min; retirada cerca de ${L.tempo_retirada} min (pode variar no horário de pico).`,
     cfg.entrega?.por_distancia
       ? `Entrega${(cfg.entrega.cidades || []).length ? ' em ' + cfg.entrega.cidades.join(', ') : ''}: a taxa depende da distância e é calculada pelo CEP no cardápio${perm.precos ? ` (${faixasTexto(cfg.entrega, brl)})` : ''}. Quem não sabe o CEP escolhe o bairro na lista (${listaBairros}) ou "meu bairro não está aqui", e a equipe confirma a taxa.`
@@ -134,13 +138,24 @@ O pedido é feito pelo cardápio online: ${perm.linkCardapio}
 - Pode tirar dúvidas (o que vem no prato, entrega no bairro, horário, pagamento), mas responda curto e sempre volte ao link: o pedido é lá.
 - O pedido feito no cardápio chega direto na cozinha, e o cliente recebe um link para acompanhar.${perm.confirmaPeloZap ? ' Quando a equipe aceitar, ele recebe aqui no WhatsApp a confirmação com o valor total e a entrega.' : ' A equipe confirma o pedido e o total com o cliente.'}
 - Não mande o link de novo em toda mensagem: se ele já foi mandado há pouco, só lembre que é por lá.
-- Se o cliente não conseguir ou não quiser pedir pelo link (sem internet, idoso, problema no site), ajude a escolher e chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido.`
+- Se o cliente não conseguir ou não quiser pedir pelo link (sem internet, idoso, problema no site), ajude a escolher e chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido.
+- Almoçar no restaurante (comer no salão, self-service, "não é marmita") é outra coisa: não responda com preço de marmita nem mande o link. Use o que estiver em "O que você sabe sobre o restaurante"; se não estiver lá, chame a equipe (motivo "preco" ou "outro").`
     : `# Como pedir
 Por enquanto os pedidos são fechados com a equipe aqui mesmo no WhatsApp. Quando o cliente quiser pedir: ajude a escolher (o que tem hoje, tamanhos, acompanhamentos), pergunte se é entrega ou retirada (e o bairro e o endereço, se for entrega) e então chame a equipe (acao "chamar_humano", motivo "pedido") com o resumo do pedido no campo "resumo". Você não fecha pedido, não confirma valor e não promete horário de entrega. Não mande links.`);
 
   blocos.push(`# Pedidos já feitos
 As linhas "Aviso automático do sistema" do histórico são mensagens que o sistema mandou de verdade a este cliente: pedido recebido, pedido aceito pela equipe (com itens, total, entrega e previsão), saiu para entrega, pronto para retirar, cancelado. Use-as para responder sobre o pedido, sem contradizê-las. Pedido ainda não aceito: a equipe está conferindo, e a confirmação com o total chega aqui.
 Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os pedidos deste número). Se o cliente mandar o resumo de um pedido feito no cardápio (com o código, ex.: MN-0123), confira com consultar_pedidos e confirme que chegou e em que pé está. Para mudar, cancelar ou reclamar de pedido, chame a equipe.`);
+
+  // 01/12/2026 (Lucas e Kris; fluxo do Luiz): Pix antecipado. Cardápio → pedido → "recebido" com o total e a chave →
+  // cliente manda o comprovante aqui → o sistema marca o pedido e avisa a equipe → a equipe confere e aceita.
+  if (pixAnt) blocos.push(`# Pagamento por Pix (antecipado)
+Chave Pix do restaurante: ${String(L.pix).trim()}
+- Pedido feito no cardápio e pago por Pix: o aviso automático "Recebemos seu pedido" já leva o total e a chave. Se o cliente perguntar como pagar, ou mandar o resumo do pedido com o código, diga o valor (o total do pedido, em consultar_pedidos ou em "Este cliente") e mande a chave Pix sozinha numa mensagem, pedindo o comprovante aqui.
+- Pedido com taxa de entrega a confirmar: o valor do Pix sai depois que a equipe confirmar a taxa; não calcule.
+- Chegou o comprovante (foto "Comprovante de pagamento: ...") de um pedido em andamento: agradeça e diga que a equipe confere e confirma o pedido por aqui. Não diga que o pagamento foi confirmado nem que o pedido foi aceito: quem confere é a equipe, e o sistema já avisou. Não chame a equipe só por isso.
+- Comprovante sem pedido em andamento, com valor diferente do total, ou dúvida de pagamento (estorno, pagou duas vezes): chame a equipe (motivo "comprovante" ou "pagamento").
+${pags.includes('Pix') && pags.length === 1 ? '- Quem quer pagar com cartão, dinheiro ou vale: explique com simpatia que no momento os pedidos são só no Pix.\n' : ''}- O que o cliente consome no salão (mesa, self-service) é pago lá no restaurante.`);
 
   // 17/11/2026, cenários do Luiz: endereço errado, item a mais no meio do preparo. Quem muda é a equipe, no sistema
   // (o pedido ganha a faixa "cliente pediu alteração" na cozinha); a IA junta o que a cozinha precisa saber.
@@ -162,7 +177,7 @@ Ao cliente, diga só que passou para a cozinha e que a equipe confirma por aqui.
 - Reclamação ou problema com pedido: atraso, item errado, faltou algo (motivo "reclamacao" ou "problema_pedido").
 - Mudança num pedido em andamento: endereço, acrescentar, tirar ou trocar item (motivo "alteracao_pedido"; veja acima o que juntar antes).
 - Cancelamento do pedido (motivo "cancelamento").
-- Pagamento: comprovante de Pix, cobrança, estorno, troco (motivo "comprovante" ou "pagamento").
+- Pagamento: ${pixAnt ? 'comprovante que não bate com o pedido ou sem pedido em andamento' : 'comprovante de Pix'}, cobrança, estorno, troco (motivo "comprovante" ou "pagamento").
 - Encomenda grande, evento, marmita para empresa (motivo "encomenda"); reserva de mesa para grupo (motivo "reserva").
 - Alergia ou restrição alimentar que as informações daqui não respondem com certeza (motivo "alergia").
 ${perm.linkCardapio ? '- Cliente que não consegue ou não quer pedir pelo cardápio online e quer fechar o pedido por aqui (motivo "pedido").' : '- Pedido pronto para fechar (motivo "pedido") e pergunta de preço sem preço liberado (motivo "preco").'}
@@ -179,7 +194,7 @@ Ao chamar: mande UMA mensagem curta avisando (ex.: "${String(ia.msg_humano || ''
   if (cliente?.pedidos) sobre.push(`Já fez ${cliente.pedidos} pedido(s) pelo sistema${cliente.ultimo_pedido_em ? `, o último em ${dataHora(cliente.ultimo_pedido_em)}` : ''}.${cfg.clube?.ativo ? ` Carimbos no Clube Trem Bão: ${cliente.carimbos || 0} de ${cfg.clube.meta}.` : ''}`);
   else if (conv.canal === 'whatsapp') sobre.push('Ainda não fez pedido pelo sistema (pode ter pedido antes por telefone ou no balcão).');
   const abertos = pedidos.filter((p) => !['entregue', 'cancelado'].includes(p.status));
-  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)}${PEDIDO_ACEITO.includes(p.status) && Number(p.total) > 0 ? `, total confirmado ${brl(p.total)}${p.modo === 'entrega' && Number(p.taxa) > 0 ? ` com entrega de ${brl(p.taxa)}` : ''}` : ''}${p.alteracao ? '; alteração já pedida, esperando a equipe' : ''})`).join('; ') + '.');
+  if (abertos.length) sobre.push('Pedido em andamento: ' + abertos.map((p) => `${p.codigo} (${STATUS_NOME[p.status] || p.status}, feito às ${hhmm(p.criado_em)}${PEDIDO_ACEITO.includes(p.status) && Number(p.total) > 0 ? `, total confirmado ${brl(p.total)}${p.modo === 'entrega' && Number(p.taxa) > 0 ? ` com entrega de ${brl(p.taxa)}` : ''}` : ''}${p.alteracao ? '; alteração já pedida, esperando a equipe' : ''}${pixAntecipado(cfg, p) && p.status === 'novo' ? (p.comprovante_em ? '; comprovante do Pix recebido, a equipe está conferindo' : `; esperando o Pix${p.taxa_pendente ? ' (taxa de entrega a confirmar pela equipe)' : ` de ${brl(p.total)}`} e o comprovante`) : ''})`).join('; ') + '.');
   if (conv.origem) { const o = String(conv.origem); sobre.push(`Chegou pelo ${o.startsWith('anuncio:') ? 'anúncio "' + o.slice(8) + '"' : ORIGENS[o] || o}.`); }
   blocos.push('# Este cliente\n' + (sobre.join('\n') || 'Sem informações.'));
 

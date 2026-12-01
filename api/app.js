@@ -5,10 +5,10 @@ import { csrf } from 'hono/csrf';
 import { d1 } from './db.js';
 import { TABELAS, instalar } from './schema.js';
 import { seed } from './seed.js';
-import { PADRAO, lerConfig, gravarConfig, situacao, horariosTexto, validarConfig, pausada } from './config.js';
+import { PADRAO, lerConfig, gravarConfig, situacao, horariosTexto, validarConfig, pausada, pixAntecipado } from './config.js';
 import { exigir, exigirToken, login, logout, usuarioDaSessao } from './auth.js';
 import { ErroPedido, abertosDe, calcularItens, carregarCatalogo, criarPedido, itensDe, resetarEsgotados, validarCupom } from './pedidos.js';
-import { cupomTexto, integracoes, linkAcompanhar, mensagemCliente, montarMensagem, notificar, whatsappAutomatico } from './notificar.js';
+import { cupomTexto, integracoes, linkAcompanhar, mensagemCliente, mensagemParaCopiar, montarMensagem, notificar, whatsappAutomatico } from './notificar.js';
 import { fechamento, relatorio } from './relatorios.js';
 import { ipDe, limitar } from './limites.js';
 import { rotasWhatsapp } from './whatsapp.js';
@@ -158,7 +158,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     return c.json({ codigo: pedido.codigo, numero: pedido.numero, total: pedido.total, brinde: pedido.brinde, repetido, taxa_pendente: pedido.taxa_pendente ? 1 : 0,
       tempo: pedido.previsao_min || (pedido.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada),
       whatsapp: automatico && pedido.cliente_tel ? 'enviando' : 'indisponivel', mensagem: mensagemCliente(cfg, pedido, itens), carimbos, meta: cfg.clube.meta,
-      pix: pedido.pagamento === 'Pix' ? cfg.loja.pix : '', acompanhar: `/pedido/?c=${pedido.codigo}&k=${pedido.token}` });
+      pix: pedido.pagamento === 'Pix' ? cfg.loja.pix : '', pix_antecipado: pixAntecipado(cfg, pedido) ? 1 : 0, acompanhar: `/pedido/?c=${pedido.codigo}&k=${pedido.token}` });
   });
 
   app.get('/pedidos/:codigo', async (c) => {
@@ -170,8 +170,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
     const eventos = (await db(c).all("SELECT tipo, dados, criado_em FROM eventos WHERE pedido_id = ? AND tipo IN ('criado','status','cancelado') ORDER BY criado_em", [p.id]))
       .map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return { tipo: e.tipo, criado_em: e.criado_em, de: d.de, para: d.para }; });
-    const { id, usuario_id, obs_interna, impresso, idem, token, entregador, carimbo_delta, alteracao, alteracao_em, cancelado_por, cancelado_tipo, cancelado_etapa, ...publico } = p;
-    return c.json({ ...publico, status_nome: STATUS_NOME[p.status], itens, eventos, pix: p.pagamento === 'Pix' ? cfg.loja.pix : '',
+    const { id, usuario_id, obs_interna, impresso, idem, token, entregador, carimbo_delta, alteracao, alteracao_em, cancelado_por, cancelado_tipo, cancelado_etapa, comprovante, ...publico } = p;
+    return c.json({ ...publico, status_nome: STATUS_NOME[p.status], itens, eventos, pix: p.pagamento === 'Pix' ? cfg.loja.pix : '', pix_antecipado: pixAntecipado(cfg, p) ? 1 : 0,
       loja: { nome: cfg.loja.nome, telefone: cfg.loja.telefone, tempo: p.previsao_min || (p.modo === 'entrega' ? cfg.loja.tempo_entrega : cfg.loja.tempo_retirada) } });
   });
 
@@ -475,7 +475,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
     const tipo = p.status === 'novo' ? 'recebido' : ['saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].includes(p.status) ? p.status : 'confirmacao';
     const status = await notificar(c.env, db(c), cfg, p, itens, tipo, { motivo: p.cancelado_motivo, base: baseUrl(c) });
-    return c.json({ whatsapp: status, mensagem: montarMensagem(cfg, p, itens, tipo, { motivo: p.cancelado_motivo, base: baseUrl(c) }) });
+    return c.json({ whatsapp: status, mensagem: mensagemParaCopiar(cfg, p, itens, tipo, { motivo: p.cancelado_motivo, base: baseUrl(c) }) });
   });
 
   adm.get('/pedidos/:id/mensagem', async (c) => {
@@ -484,7 +484,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     const cfg = await lerConfig(db(c));
     const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
     const tipo = p.status === 'novo' ? 'recebido' : ['saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].includes(p.status) ? p.status : 'confirmacao';
-    return c.json({ mensagem: montarMensagem(cfg, p, itens, tipo, { motivo: p.cancelado_motivo, base: baseUrl(c) }) });
+    return c.json({ mensagem: mensagemParaCopiar(cfg, p, itens, tipo, { motivo: p.cancelado_motivo, base: baseUrl(c) }) });
   });
 
   // cupom em texto puro (impressora térmica / compartilhar): ?via=cozinha|cliente&colunas=32|48
@@ -526,7 +526,7 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
   adm.get('/situacao', async (c) => {
     const cfg = await lerConfig(db(c));
     const n = await db(c).get("SELECT COUNT(*) AS n FROM pedidos WHERE status = 'novo'");
-    return c.json({ ...situacao(cfg), pausado: pausada(cfg), pausa_motivo: cfg.loja.pausa_motivo, pausa_ate: cfg.loja.pausa_ate, novos: Number(n?.n || 0), agora: agora(), integracoes: integracoes(c.env), imprimir_ao_aceitar: cfg.loja.imprimir_ao_aceitar });
+    return c.json({ ...situacao(cfg), pausado: pausada(cfg), pausa_motivo: cfg.loja.pausa_motivo, pausa_ate: cfg.loja.pausa_ate, novos: Number(n?.n || 0), agora: agora(), integracoes: integracoes(c.env), imprimir_ao_aceitar: cfg.loja.imprimir_ao_aceitar, pix_antecipado: Boolean(cfg.loja.pix_antecipado && String(cfg.loja.pix || '').trim()) });
   });
 
   /* ---------- admin: só dono ---------- */

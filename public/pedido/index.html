@@ -100,6 +100,7 @@ function desenhar(p) {
     ${p.desconto ? `<div class="info"><div>Desconto <b>− ${brl(p.desconto)}</b></div></div>` : ''}${p.taxa ? `<div class="info"><div>Entrega <b>${brl(p.taxa)}</b></div></div>` : ''}
     <div class="tot"><span>Total</span><span>${brl(p.total)}</span></div>
     <div class="info"><div><span>Pagamento</span> ${esc(p.pagamento)}${p.troco_para ? ' · troco para ' + brl(p.troco_para) : ''}</div>
+    ${p.pix_antecipado && p.status === 'novo' ? `<div>${p.comprovante_em ? '💠 <b>Comprovante recebido</b>: a equipe está conferindo o Pix e já confirma o pedido.' : `💠 <b>Falta o Pix</b>: ${p.taxa_pendente ? 'a equipe confirma a taxa de entrega no WhatsApp; aí é só fazer o Pix do total' : `faça o Pix de <b>${brl(p.total)}</b>`} e mande o comprovante no WhatsApp. O pedido vai pra cozinha assim que a gente conferir.`}</div>` : ''}
     ${p.pix ? `<div class="pixbox"><code>${esc(p.pix)}</code><button type="button" id="cp">Copiar Pix</button></div>` : ''}
     <div><span>${entrega ? 'Entrega' : mesa ? 'Mesa' : 'Retirada'}</span> ${entrega ? esc(p.endereco) + (p.complemento ? ', ' + esc(p.complemento) : '') + (p.bairro ? ' · ' + esc(p.bairro) : '') : mesa ? esc(p.mesa) : 'no balcão'}</div>
     ${p.obs ? `<div><span>Obs.</span> ${esc(p.obs)}</div>` : ''}</div>

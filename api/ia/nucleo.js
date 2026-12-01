@@ -5,7 +5,7 @@
 // a equipe responde pelo celular, e o que o celular manda chega aqui como `fromMe` não enviado pela IA.
 import { ABERTOS, agora, normalizarTel, texto as cortar, uid, variantesTel } from '../util.js';
 import { situacao } from '../config.js';
-import { avisoChamada } from '../avisos.js';
+import { avisoChamada, avisoComprovante } from '../avisos.js';
 
 export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução morta) vence em 10 min
 const ECO_MS = 3 * 60 * 1000;                    // eco do que a IA mandou, reconhecido pelo texto, por até 3 min
@@ -458,6 +458,36 @@ export async function pedirAlteracao(db, conv, { codigo = null, resumo = '' } = 
     ["UPDATE pedidos SET alteracao = CASE WHEN alteracao IS NULL OR alteracao = '' THEN ? ELSE alteracao || ' / ' || ? END, alteracao_em = ? WHERE id = ?", [txt, txt, t, p.id]],
     ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'alteracao_pedida', JSON.stringify({ resumo: txt, por: 'cliente, pelo WhatsApp', conversa_id: conv.id }), t]],
   ]);
+  return p.codigo;
+}
+
+/** Valores em reais de um texto ("R$ 45,00", "R$1.234,5") em centavos. */
+export function valoresEmCentavos(t) {
+  return [...String(t || '').matchAll(/R\$\s?(\d{1,3}(?:\.?\d{3})*(?:,\d{1,2})?)/g)].map((m) => Math.round(Number(m[1].replace(/\./g, '').replace(',', '.')) * 100));
+}
+
+/**
+ * Pix antecipado (01/12/2026): o cliente mandou foto de comprovante (modelo.js descreve começando por "Comprovante de
+ * pagamento:"). O pedido Pix em andamento deste número ganha o comprovante (selo no painel, aviso no grupo); quem
+ * confere e aceita é a equipe. Qual pedido: entre os Pix abertos das últimas 24 h, o "novo" sem comprovante cujo total
+ * aparece no comprovante; senão o "novo" sem comprovante mais recente; senão o mais recente. Devolve o código ou null.
+ */
+export async function registrarComprovante(db, conv, descricao) {
+  const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
+  if (!tel || !/^\s*comprovante de pagamento/i.test(String(descricao || ''))) return null;
+  const desde = new Date(Date.now() - 864e5).toISOString();
+  const abertos = await db.all(`SELECT id, codigo, status, total, nome, cliente_tel, comprovante_em FROM pedidos WHERE cliente_tel = ? AND pagamento = 'Pix' AND criado_em >= ? AND status IN (${ABERTOS.map(() => '?').join(', ')}) ORDER BY criado_em DESC LIMIT 10`, [tel, desde, ...ABERTOS]);
+  if (!abertos.length) return null;
+  const valores = valoresEmCentavos(descricao);
+  const esperando = abertos.filter((p) => p.status === 'novo' && !p.comprovante_em);
+  const p = esperando.find((x) => valores.includes(Math.round(Number(x.total) * 100))) || esperando[0] || abertos[0];
+  const t = agora(), txt = cortar(String(descricao).replace(/^\s*comprovante de pagamento:?\s*/i, ''), 600) || 'comprovante recebido';
+  const confere = valores.length ? valores.includes(Math.round(Number(p.total) * 100)) : null;
+  await db.batch([
+    ['UPDATE pedidos SET comprovante = ?, comprovante_em = ? WHERE id = ?', [txt, t, p.id]],
+    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'comprovante', JSON.stringify({ resumo: txt, confere, conversa_id: conv.id }), t]],
+  ]);
+  await avisoComprovante(db, p, { confere });
   return p.codigo;
 }
 

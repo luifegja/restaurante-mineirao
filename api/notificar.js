@@ -2,6 +2,7 @@
 // configurado, o pedido fica 'indisponivel' e o cardápio oferece o botão wa.me com a mensagem pronta.
 // No ato do pedido vai só o "recebido" (sem texto livre do cliente); a confirmação completa vai ao aceitar.
 import { agora, brl, hmac, template, uid, STATUS_NOME } from './util.js';
+import { pixAntecipado } from './config.js';
 import { registrarAvisoSistema, marcarAvisoSistema } from './ia/nucleo.js';
 
 const TIMEOUT = 5000;
@@ -15,7 +16,18 @@ export function linkAcompanhar(cfg, pedido, base = '') {
   return `${publico || base || ''}/pedido/?c=${pedido.codigo}&k=${pedido.token || ''}`;
 }
 
-export function montarMensagem(cfg, pedido, itens, tipo, extra = {}) {
+/** Pix antecipado: o "recebido" vira "recebido_pix" (total + instrução; a chave vai em seguida, numa mensagem só dela). */
+export const tipoEfetivo = (cfg, pedido, tipo) => (tipo === 'recebido' && pixAntecipado(cfg, pedido) && cfg.mensagens.recebido_pix ? 'recebido_pix' : tipo);
+
+/** Instrução do Pix com o valor. Taxa a confirmar ("meu bairro não está aqui"): o valor sai depois, pela equipe. */
+export function instrucaoPix(pedido) {
+  return pedido.taxa_pendente
+    ? 'A taxa de entrega do seu endereço a gente confirma aqui em instantes. Aí é só fazer o Pix do total para a chave abaixo e mandar o comprovante nesta conversa 🙏'
+    : `💠 *Pagamento por Pix:* faça o Pix de *${brl(pedido.total)}* para a chave abaixo e mande o comprovante aqui nesta conversa. O pedido vai pra cozinha assim que a gente conferir 🙏`;
+}
+
+export function montarMensagem(cfg, pedido, itens, tipoPedido, extra = {}) {
+  const tipo = tipoEfetivo(cfg, pedido, tipoPedido);
   const dados = {
     nome: (pedido.nome || '').split(' ')[0],
     codigo: pedido.codigo,
@@ -31,8 +43,18 @@ export function montarMensagem(cfg, pedido, itens, tipo, extra = {}) {
     status: STATUS_NOME[pedido.status] || pedido.status,
     motivo: extra.motivo || 'imprevisto na cozinha',
     mudanca: extra.mudanca || '',
+    pix: tipo === 'recebido_pix' ? instrucaoPix(pedido) : '',
   };
   return template(cfg.mensagens[tipo], dados);
+}
+
+/** A chave Pix sozinha (fácil de copiar), mandada logo depois do "recebido_pix"; null nos outros casos. */
+export const chavePixSeparada = (cfg, pedido, tipo) => (tipoEfetivo(cfg, pedido, tipo) === 'recebido_pix' ? String(cfg.loja.pix).trim() : null);
+
+/** Texto para a equipe copiar e mandar à mão (painel): a mensagem e, no Pix antecipado, a chave no fim. */
+export function mensagemParaCopiar(cfg, pedido, itens, tipo, extra = {}) {
+  const chave = chavePixSeparada(cfg, pedido, tipo);
+  return montarMensagem(cfg, pedido, itens, tipo, extra) + (chave ? `\n\nChave Pix: ${chave}` : '');
 }
 
 /** Mensagem que o cliente manda ao restaurante (reserva quando o envio automático não está ligado). */
@@ -41,7 +63,7 @@ export function mensagemCliente(cfg, pedido, itens) {
   return [`Olá, ${cfg.loja.nome.split(' ')[0]}! Fiz o pedido *${pedido.codigo}* pelo cardápio 😋`, '', ...linhas, pedido.brinde ? `🎁 ${pedido.brinde}` : '', '',
     `*Total: ${brl(pedido.total)}*`, `Nome: ${pedido.nome}`,
     pedido.modo === 'entrega' ? `Entrega: ${pedido.endereco}${pedido.complemento ? ', ' + pedido.complemento : ''}${pedido.bairro ? ' · ' + pedido.bairro : ''}` : pedido.modo === 'mesa' ? `Mesa ${pedido.mesa}` : 'Retirada no balcão',
-    `Pagamento: ${pedido.pagamento}${pedido.troco_para ? ' (troco pra ' + brl(pedido.troco_para) + ')' : ''}`, pedido.obs ? `Obs.: ${pedido.obs}` : '']
+    `Pagamento: ${pedido.pagamento}${pedido.troco_para ? ' (troco pra ' + brl(pedido.troco_para) + ')' : ''}${pixAntecipado(cfg, pedido) ? ' (já mando o comprovante aqui)' : ''}`, pedido.obs ? `Obs.: ${pedido.obs}` : '']
     .filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
 
@@ -109,10 +131,22 @@ export async function notificar(env, db, cfg, pedido, itens, tipo, extra = {}) {
       log.push({ canal: 'evolution', http: r.status });
       await marcarAvisoSistema(db, aviso, r.ok, r.ok ? (await r.json().catch(() => null))?.key?.id : null);
     } catch (e) { status = 'erro'; log.push({ canal: 'evolution', erro: String(e).slice(0, 200) }); await marcarAvisoSistema(db, aviso, false, null); }
+    const chave = status === 'enviado' ? chavePixSeparada(cfg, pedido, tipo) : null;
+    if (chave) {
+      const aviso2 = await registrarAvisoSistema(db, pedido.cliente_tel, chave);
+      try {
+        const r = await fetch(`${env.EVOLUTION_URL.replace(/\/$/, '')}/message/sendText/${env.EVOLUTION_INSTANCE}`, {
+          method: 'POST', headers: { 'content-type': 'application/json', apikey: env.EVOLUTION_KEY },
+          body: JSON.stringify({ number: pedido.cliente_tel, text: chave, linkPreview: false }), signal: AbortSignal.timeout(TIMEOUT),
+        });
+        log.push({ canal: 'evolution', parte: 'chave_pix', http: r.status });
+        await marcarAvisoSistema(db, aviso2, r.ok, r.ok ? (await r.json().catch(() => null))?.key?.id : null);
+      } catch (e) { log.push({ canal: 'evolution', parte: 'chave_pix', erro: String(e).slice(0, 200) }); await marcarAvisoSistema(db, aviso2, false, null); }
+    }
   }
   if (env?.WEBHOOK_URL) {
     try {
-      const corpo = JSON.stringify({ evento: tipo, pedido: { ...pedido, itens }, mensagem: texto, loja: cfg.loja.nome });
+      const corpo = JSON.stringify({ evento: tipo, pedido: { ...pedido, itens }, mensagem: texto, chave_pix: chavePixSeparada(cfg, pedido, tipo) || undefined, loja: cfg.loja.nome });
       const headers = { 'content-type': 'application/json' };
       if (env.WEBHOOK_SECRET) headers['x-mineirao-assinatura'] = 'sha256=' + (await hmac(env.WEBHOOK_SECRET, corpo));
       const r = await fetch(env.WEBHOOK_URL, { method: 'POST', headers, body: corpo, signal: AbortSignal.timeout(TIMEOUT) });

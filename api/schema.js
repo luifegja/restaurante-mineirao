@@ -334,6 +334,9 @@ export const MIGRACOES = [
   ['030_pedidos_cancelado_tipo', 'ALTER TABLE pedidos ADD COLUMN cancelado_tipo TEXT'],
   ['031_pedidos_cancelado_por', 'ALTER TABLE pedidos ADD COLUMN cancelado_por TEXT'],
   ['032_pedidos_cancelado_etapa', 'ALTER TABLE pedidos ADD COLUMN cancelado_etapa TEXT'],
+  // Pix antecipado (01/12/2026): o comprovante que o cliente mandou no WhatsApp (descrição da foto) e quando chegou
+  ['033_pedidos_comprovante_em', 'ALTER TABLE pedidos ADD COLUMN comprovante_em TEXT'],
+  ['034_pedidos_comprovante', 'ALTER TABLE pedidos ADD COLUMN comprovante TEXT'],
 ];
 
 /** Cancelados sem categoria (de antes da 030): categoria pelo texto, quem e a etapa pelo último evento 'cancelado'. */

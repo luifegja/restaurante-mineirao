@@ -90,6 +90,9 @@ h3{font:700 .72rem var(--f-marca);letter-spacing:.16em;text-transform:uppercase;
 .card.com-alt{outline:3px solid var(--brasa);outline-offset:-3px}
 .card .alt{background:#FDE7E9;color:var(--brasa-2);border-left:5px solid var(--brasa);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .card .alt span{flex-basis:100%;color:var(--ferro);font-weight:600}
+.card .pix{background:#FFF4DB;border-left:5px solid #C98A12;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.card .pix.ok{background:#E3F4E8;border-left-color:var(--mata)}
+.card .pix span{flex-basis:100%;color:var(--ferro)}
 .card .cancelinfo{background:#F4ECE6;border-left:5px solid var(--brasa);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .card .cancelinfo span{flex-basis:100%;color:var(--ferro)}.card .cancelinfo small{flex-basis:100%;opacity:.75}
 .motivos-cancel{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:6px}
@@ -261,3 +264,8 @@ details.evs{margin-top:10px;font-size:.88rem}details.evs summary{cursor:pointer;
 .f .dias-chk{display:flex;flex-wrap:wrap;gap:0 14px}
 .f .dias-chk .chk{min-height:40px;gap:6px}
 .obs-item{display:block;color:var(--brasa);font-weight:700}
+
+/* IA → Para melhorar */
+details.mel{border-top:1px solid #0001;padding:6px 0}
+details.mel summary{cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 0}
+details.mel summary .n{margin-left:auto;font-weight:700}

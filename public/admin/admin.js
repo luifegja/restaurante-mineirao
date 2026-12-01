@@ -161,7 +161,10 @@ function telaLogin() {
 
 /* ---------- situação da loja e pausa ---------- */
 function pintarSituacao(s) {
+  // o selo do Pix antecipado depende daqui: o quadro pode ter sido desenhado antes de a situação chegar
+  const mudouPix = Boolean(S.sit?.pix_antecipado) !== Boolean(s.pix_antecipado);
   S.sit = s;
+  if (mudouPix && S.carregado) { S.hashQuadro = ''; if (S.rota === 'pedidos') desenharQuadro(); }
   const b = $('#loja-st'); b.classList.toggle('off', !s.aberto); b.classList.toggle('pausa', !!s.pausado);
   const ate = s.pausa_ate ? ' até ' + hora(s.pausa_ate) : '';
   b.querySelector('span').textContent = s.pausado ? 'Pausado' + ate : s.aberto ? 'Aberto' : 'Fechado';
@@ -246,6 +249,11 @@ function acaoDe(p) {
   if (['saiu_entrega', 'pronto_retirada', 'servido'].includes(p.status)) return ['entregue', 'Concluir', 'm'];
   return null;
 }
+// Pix antecipado (01/12/2026): pedido Pix de entrega/retirada só é aceito depois do comprovante (o mesmo pixAntecipado da API)
+const esperaPix = (p) => Boolean(S.sit?.pix_antecipado && p.pagamento === 'Pix' && p.modo !== 'mesa' && p.status === 'novo');
+const seloPix = (p) => !esperaPix(p) ? '' : p.comprovante_em
+  ? `<div class="pix ok">💠 <b>Comprovante do Pix chegou</b> <small>${esc(ha(p.comprovante_em))}</small>${p.comprovante ? `<span>${esc(p.comprovante)}</span>` : ''}<span>Confira no banco e aceite.</span></div>`
+  : `<div class="pix">⏳ <b>Aguardando o Pix</b> <small>o cliente manda o comprovante no WhatsApp</small></div>`;
 function cardPedido(p, { hist = false, plano = false, cozinha = false } = {}) {
   const o = ORIG[p.origem] || ['', (p.origem || '').toUpperCase()];
   const ac = !hist && !plano && acaoDe(p);
@@ -258,6 +266,7 @@ function cardPedido(p, { hist = false, plano = false, cozinha = false } = {}) {
     ${p.modo === 'entrega' && !cozinha ? `<div class="sub">${esc(p.endereco || '')}${p.complemento ? ', ' + esc(p.complemento) : ''}${p.referencia ? ' · ' + esc(p.referencia) : ''}${p.cep ? ' · CEP ' + esc(String(p.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')) : ''} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([p.endereco, p.bairro, 'Guarujá - SP'].filter(Boolean).join(', '))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">mapa</a></div>` : ''}
     ${infoCancel(p)}
     ${p.alteracao ? `<div class="alt">✏️ <b>Cliente pediu alteração</b> <small>${esc(ha(p.alteracao_em))}</small><span>${esc(p.alteracao)}</span></div>` : ''}
+    ${cozinha || hist || plano ? '' : seloPix(p)}
     <ul>${p.itens.map((i) => `<li${i.adicionado_em ? ' class="acresc"' : ''}>${i.adicionado_em ? `<b class="tag-acresc">➕ ${hora(i.adicionado_em)}</b> ` : ''}${i.qtd}x ${esc(i.nome)}${i.variacao ? ' · ' + esc(i.variacao) : ''}${opcoesTxt(i)}${i.obs ? `<small class="obs-item">📝 ${esc(i.obs)}</small>` : ''}</li>`).join('')}</ul>
     ${p.brinde ? `<div class="brinde">🎁 ${esc(p.brinde)}</div>` : ''}
     ${p.obs ? `<div class="obs">📝 ${esc(p.obs)}</div>` : ''}
@@ -283,7 +292,7 @@ function desenharQuadro() {
   const filtra = (p) => !q || `${p.nome} ${p.cliente_tel} ${p.codigo}`.toLowerCase().includes(q);
   const grupos = [['andamento', 'Em andamento', ABERTOS], ['fim', 'Concluídos', ['entregue']], ['cancel', 'Cancelados', ['cancelado']]];
   const g = grupos.find((x) => x[0] === S.aba) || grupos[0];
-  const hash = S.pedidos.map((p) => p.id + p.status + p.previsao_min + p.entregador + p.whatsapp_status + (p.alteracao || '') + p.itens.length + p.total + (p.endereco || '')).join('|') + '#' + g[0] + q;
+  const hash = S.pedidos.map((p) => p.id + p.status + p.previsao_min + p.entregador + p.whatsapp_status + (p.alteracao || '') + (p.comprovante_em || '') + p.itens.length + p.total + (p.endereco || '')).join('|') + '#' + g[0] + q;
   $('#abas').innerHTML = grupos.map(([k, n, sts]) => `<button type="button" data-aba="${k}" class="${k === g[0] ? 'on' : ''}">${n}<span class="n">${S.pedidos.filter((p) => sts.includes(p.status)).length}</span></button>`).join('') + '<button type="button" id="b-busca" class="' + (q ? 'on' : '') + '">🔎</button>';
   $('#b-busca').onclick = (e) => { e.stopPropagation(); const b = $('#busca-ped'); b.hidden = !b.hidden; if (!b.hidden) $('#q-ped').focus(); };
   if (hash === S.hashQuadro) { $$('.tempo', $('#quadro')).forEach((el) => { const id = el.closest('.card')?.dataset.id; const p = S.pedidos.find((x) => x.id === id); if (p) el.outerHTML = seloTempo(p); }); return; }
@@ -314,7 +323,10 @@ async function mudarStatus(p, novo, btn, extra = {}) {
 function folhaPrevisao(p) {
   const padrao = p.modo === 'entrega' ? S.tempos.entrega : S.tempos.retirada;
   const pend = p.modo === 'entrega' && p.taxa_pendente;
-  modal(`Aceitar ${esc(p.codigo)}`, `${pend ? `<form class="f" onsubmit="return false"><label>Taxa de entrega para <b>${esc(p.bairro || 'o bairro do cliente')}</b> (R$)<input id="taxa-pend" inputmode="decimal" placeholder="Ex.: 10,00"></label><p class="nota">O cliente escolheu "meu bairro não está aqui". A confirmação já sai com o total com essa taxa.</p></form>` : ''}<p style="font-size:.95rem;opacity:.85">Em quanto tempo fica pronto${p.modo === 'entrega' ? ' e chega' : ''}? O cliente recebe a confirmação com essa previsão.</p>
+  const avisoPix = !esperaPix(p) ? '' : p.comprovante_em
+    ? `<p class="nota">💠 O comprovante do Pix chegou ${esc(ha(p.comprovante_em))}${p.comprovante ? `: ${esc(p.comprovante)}` : ''}. Confira no banco se o valor de <b>${brl(p.total)}</b> caiu antes de aceitar.</p>`
+    : `<p class="nota" style="color:var(--brasa-2)">⚠️ <b>O comprovante do Pix ainda não chegou</b> pelo WhatsApp. O pedido só vai pra cozinha depois do pagamento: aceite só se o Pix de <b>${brl(p.total)}</b> já caiu.</p>`;
+  modal(`Aceitar ${esc(p.codigo)}`, `${avisoPix}${pend ? `<form class="f" onsubmit="return false"><label>Taxa de entrega para <b>${esc(p.bairro || 'o bairro do cliente')}</b> (R$)<input id="taxa-pend" inputmode="decimal" placeholder="Ex.: 10,00"></label><p class="nota">O cliente escolheu "meu bairro não está aqui". A confirmação já sai com o total com essa taxa.</p></form>` : ''}<p style="font-size:.95rem;opacity:.85">Em quanto tempo fica pronto${p.modo === 'entrega' ? ' e chega' : ''}? O cliente recebe a confirmação com essa previsão.</p>
     <div class="opcoes-rapidas" style="margin-top:10px">${[padrao, padrao + 10, padrao + 20, padrao + 40].map((m, i) => `<button type="button" class="b ${i ? '' : 'p'}" data-prev="${m}">${m} min${i ? '' : ' (padrão)'}</button>`).join('')}</div>`);
   $$('[data-prev]').forEach((b) => b.onclick = () => {
     const extra = { previsao_min: +b.dataset.prev };
@@ -368,7 +380,7 @@ async function abrirPedido(id) {
     <form class="f" id="obsf">${aberto && entregadores.length && p.modo === 'entrega' ? `<label>Entregador<select name="entregador"><option value="">—</option>${entregadores.map((e) => `<option ${p.entregador === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>` : ''}
       <label>Observação interna<textarea name="obs_interna" rows="2">${esc(p.obs_interna || '')}</textarea></label>${dono() && aberto ? `<label>Taxa de entrega (ajuste)<input name="taxa" inputmode="decimal" value="${moeda(p.taxa)}"></label>` : ''}<button class="b s">Salvar</button></form>
     ${p.cliente ? `<h3>Cliente</h3><div class="row"><div class="tx"><b>${esc(p.cliente.nome || p.nome)} · ${tel(p.cliente_tel)}</b><small>${p.cliente.pedidos} pedidos · ${brl(p.cliente.total_gasto)} · ${p.cliente.carimbos} carimbos</small>${p.cliente.obs_interna ? `<small style="color:var(--brasa)">📌 ${esc(p.cliente.obs_interna)}</small>` : ''}</div></div>` : ''}
-    <h3>Linha do tempo</h3><ul class="tl">${p.eventos.map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return `<li><span>${hora(e.criado_em)}</span>${e.tipo === 'criado' ? 'Pedido feito ' + (d.por ? 'por ' + esc(d.por) : 'pelo cardápio') : e.tipo === 'whatsapp' ? `WhatsApp (${esc(d.tipo)}): ${esc(d.status)}` : e.tipo === 'cancelado' ? `Cancelado por ${esc(d.por)}${d.motivo ? ': ' + esc(d.motivo) : ''}` : e.tipo === 'editado' ? `Itens editados por ${esc(d.por)} (${brl(d.de)} → ${brl(d.para)})` : e.tipo === 'alteracao_pedida' ? `✏️ Cliente pediu alteração pelo WhatsApp: ${esc(d.resumo)}` : e.tipo === 'alteracao_feita' ? `Alteração feita, marcada por ${esc(d.por)}` : e.tipo === 'endereco' ? `Endereço mudado por ${esc(d.por)}: ${esc(d.para)}${d.taxa_de !== d.taxa_para ? ` (entrega ${brl(d.taxa_de)} → ${brl(d.taxa_para)})` : ''}` : e.tipo === 'acrescentado' ? `Acrescentado por ${esc(d.por)}: ${esc((d.itens || []).join(', '))} (${brl(d.de)} → ${brl(d.para)})` : `${esc(ST[d.para] || d.para)} por ${esc(d.por)}${d.desfez ? ' (desfez)' : ''}${d.previsao_min ? ' · ' + d.previsao_min + ' min' : ''}`}</li>`; }).join('')}</ul>`,
+    <h3>Linha do tempo</h3><ul class="tl">${p.eventos.map((e) => { let d = {}; try { d = JSON.parse(e.dados || '{}'); } catch {} return `<li><span>${hora(e.criado_em)}</span>${e.tipo === 'criado' ? 'Pedido feito ' + (d.por ? 'por ' + esc(d.por) : 'pelo cardápio') : e.tipo === 'whatsapp' ? `WhatsApp (${esc(d.tipo)}): ${esc(d.status)}` : e.tipo === 'cancelado' ? `Cancelado por ${esc(d.por)}${d.motivo ? ': ' + esc(d.motivo) : ''}` : e.tipo === 'editado' ? `Itens editados por ${esc(d.por)} (${brl(d.de)} → ${brl(d.para)})` : e.tipo === 'alteracao_pedida' ? `✏️ Cliente pediu alteração pelo WhatsApp: ${esc(d.resumo)}` : e.tipo === 'alteracao_feita' ? `Alteração feita, marcada por ${esc(d.por)}` : e.tipo === 'comprovante' ? `💠 Comprovante de Pix pelo WhatsApp: ${esc(d.resumo)}${d.confere === false ? ' <b>(o valor não bate com o total)</b>' : ''}` : e.tipo === 'endereco' ? `Endereço mudado por ${esc(d.por)}: ${esc(d.para)}${d.taxa_de !== d.taxa_para ? ` (entrega ${brl(d.taxa_de)} → ${brl(d.taxa_para)})` : ''}` : e.tipo === 'acrescentado' ? `Acrescentado por ${esc(d.por)}: ${esc((d.itens || []).join(', '))} (${brl(d.de)} → ${brl(d.para)})` : `${esc(ST[d.para] || d.para)} por ${esc(d.por)}${d.desfez ? ' (desfez)' : ''}${d.previsao_min ? ' · ' + d.previsao_min + ' min' : ''}`}</li>`; }).join('')}</ul>`,
     aberto ? `${ac ? `<button class="b g ${ac[2]}" data-st="${ac[0]}">${ac[1]}</button>` : ''}<button class="b perigo" id="cancelar">Cancelar pedido</button>` : '', { tag: ` <span class="tag ${p.status === 'cancelado' ? 'cancel' : 'st'}">${ST[p.status]}</span>` });
   $$('[data-st]', $('#mod')).forEach((b) => b.onclick = () => mudarStatus(p, b.dataset.st, b));
   $('#imprimir').onclick = () => imprimirPedido(p.id);
@@ -792,7 +804,9 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       <label class="chk"><input type="checkbox" name="demonstrativo" ${c.loja.demonstrativo ? 'checked' : ''}>Mostrar faixa "cardápio demonstrativo" (tirar quando os preços estiverem validados)</label>`)}
     ${sec('horarios', 'Horários', `<div class="hor">${DIAS.map((n, i) => { const ts = c.horarios[i] || []; return `<div class="dia" data-dia="${i}"><b>${n}</b><div><div class="turnos">${ts.map(turno).join('')}</div>${ts.length ? '' : '<small style="opacity:.7">Fechado</small>'}<button type="button" class="b s addt" style="margin-top:6px">+ turno</button></div></div>`; }).join('')}</div><small style="opacity:.75">Sem turno = fechado. Turno que passa da meia-noite (ex.: 18:00–01:00) funciona.</small>`, 'quando a loja recebe pedidos')}
     ${sec('pag', 'Pagamento e modos', `<div>${PAG.map((p) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" name="pag" value="${p}" ${c.loja.pagamentos.includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div>
-      <div>${[['entrega', 'Entrega'], ['retirada', 'Retirada'], ['mesa', 'Mesa (QR)']].map(([k, n]) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" name="modo" value="${k}" ${c.loja.modos.includes(k) ? 'checked' : ''}>${n}</label>`).join('')}</div>`)}
+      <div>${[['entrega', 'Entrega'], ['retirada', 'Retirada'], ['mesa', 'Mesa (QR)']].map(([k, n]) => `<label class="chk" style="display:inline-flex;margin-right:14px"><input type="checkbox" name="modo" value="${k}" ${c.loja.modos.includes(k) ? 'checked' : ''}>${n}</label>`).join('')}</div>
+      <label class="chk"><input type="checkbox" name="pix_antecipado" ${c.loja.pix_antecipado ? 'checked' : ''}>Pix antecipado: pedido de entrega ou retirada pago por Pix só vai pra cozinha depois do comprovante</label>
+      <p class="nota">Ligado: o cliente recebe no WhatsApp o total e a chave Pix (a da seção Loja${c.loja.pix ? '' : ', <b>que ainda está vazia</b>'}), manda o comprovante, o pedido ganha o selo "Comprovante do Pix chegou" e a equipe aceita depois de conferir no banco. Pedido de mesa paga no salão.</p>`)}
     ${(() => { const E = c.entrega, fx = [...E.faixas, {}, {}, {}].slice(0, 3); return sec('entrega', 'Taxa de entrega por distância', `<label class="chk"><input type="checkbox" name="por_distancia" ${E.por_distancia ? 'checked' : ''}>Calcular a taxa pela distância: o cliente coloca o CEP no cardápio</label>
       <p class="nota">Faixas em ordem: até tantos km, tal taxa. Depois da última faixa vale a taxa de cima. Quem não sabe o CEP escolhe o bairro na lista (seção Bairros) ou "meu bairro não está aqui", e aí a taxa é definida ao aceitar.</p>
       ${fx.map((f, i) => `<div class="l2"><label>Até (km)<input name="fx_km_${i}" inputmode="decimal" value="${f.ate_km != null ? String(f.ate_km).replace('.', ',') : ''}"></label><label>Taxa (R$)<input name="fx_taxa_${i}" inputmode="decimal" value="${f.taxa != null ? moeda(f.taxa) : ''}"></label></div>`).join('')}
@@ -802,7 +816,8 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       <div class="l2"><label>Testar um CEP<input name="cep_teste" inputmode="numeric" placeholder="11441-080"></label><button type="button" class="b s" id="testar-cep" style="align-self:end">Calcular</button></div><p class="msg" id="cep-teste-msg"></p>`, 'pelo CEP'); })()}
     ${sec('bairros', 'Bairros (para quem não sabe o CEP)', `<div class="bloco" id="bairros">${bairros.map((b) => `<div class="lin" data-bid="${b.id}" style="grid-template-columns:minmax(0,1fr) 80px 56px 44px"><input name="b_nome" value="${esc(b.nome)}"><input name="b_taxa" inputmode="decimal" value="${moeda(b.taxa)}"><label class="sw"><input type="checkbox" name="b_ativo" ${b.ativo ? 'checked' : ''} aria-label="ativo"></label><button type="button" class="rm" aria-label="Tirar">×</button></div>`).join('')}<button type="button" class="b s add" id="addb">+ bairro</button></div>`, 'desligue um bairro sem apagar')}
     ${sec('msgs', 'Mensagens no WhatsApp', `<small style="opacity:.75">Pode usar: {nome} {codigo} {itens} {total} {modo} {pagamento} {tempo} {loja} {motivo} {link}</small>
-      ${[['recebido', 'Pedido recebido (no ato, sem dados do pedido)'], ['confirmacao', 'Confirmação ao aceitar'], ['saiu_entrega', 'Saiu para entrega'], ['pronto_retirada', 'Pronto para retirar'], ['servido', 'Servido na mesa'], ['cancelado', 'Cancelado'], ['alterado', 'Pedido alterado (endereço ou item a mais, depois de aceito)']].map(([k, n]) => `<div><div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:600">${n}<label class="sw"><input type="checkbox" name="env.${k}" ${c.mensagens.enviar[k] !== false ? 'checked' : ''}>enviar</label></div><textarea name="msg.${k}" rows="3" aria-label="${n}">${esc(c.mensagens[k])}</textarea></div>`).join('')}`, 'só valem com o envio automático ligado')}
+      ${[['recebido', 'Pedido recebido (no ato, sem dados do pedido)'], ['confirmacao', 'Confirmação ao aceitar'], ['saiu_entrega', 'Saiu para entrega'], ['pronto_retirada', 'Pronto para retirar'], ['servido', 'Servido na mesa'], ['cancelado', 'Cancelado'], ['alterado', 'Pedido alterado (endereço ou item a mais, depois de aceito)']].map(([k, n]) => `<div><div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:600">${n}<label class="sw"><input type="checkbox" name="env.${k}" ${c.mensagens.enviar[k] !== false ? 'checked' : ''}>enviar</label></div><textarea name="msg.${k}" rows="3" aria-label="${n}">${esc(c.mensagens[k])}</textarea></div>`).join('')}
+      <div><div style="font-size:.82rem;font-weight:600">Pedido recebido com Pix antecipado (no lugar do "Pedido recebido", que liga e desliga os dois)</div><textarea name="msg.recebido_pix" rows="4" aria-label="Pedido recebido com Pix antecipado">${esc(c.mensagens.recebido_pix || '')}</textarea><small style="opacity:.75">{pix} vira o valor e o pedido do comprovante; a chave Pix vai logo depois, numa mensagem só dela (fácil de copiar).</small></div>`, 'só valem com o envio automático ligado')}
     ${sec('clube', 'Clube Trem Bão', `<label class="chk"><input type="checkbox" name="ativo" ${c.clube.ativo ? 'checked' : ''}>Ativo</label><div class="l2"><label>Pedidos para ganhar<input name="meta" inputmode="numeric" value="${c.clube.meta}"></label><label>Prêmio<input name="premio" value="${esc(c.clube.premio)}"></label></div><label>Texto no cardápio<input name="texto" value="${esc(c.clube.texto)}"></label>`)}
     ${sec('qr', 'Link do cardápio nos QR codes', `<label>URL base (deixe vazio para usar este endereço)<input name="url_cardapio" value="${esc(c.loja.url_cardapio || '')}" placeholder="https://restaurantemineirao.com.br/cardapio/"></label><small style="opacity:.75">Mude antes de imprimir os QR das mesas: depois de plastificado não dá para trocar.</small>`)}`;
   $('#app').onclick = (e) => {
@@ -826,9 +841,9 @@ VIEWS.config = { dono: 1, fn: async (_, tok) => {
       let body = {};
       if (id === 'loja') body = { loja: { nome: v('nome'), telefone: v('telefone').replace(/\D/g, ''), endereco: v('endereco'), pix: v('pix'), aviso: v('aviso'), tempo_entrega: +v('tempo_entrega'), tempo_retirada: +v('tempo_retirada'), pedido_minimo: parseBRL(v('pedido_minimo')) || 0, entregadores: v('entregadores').split('\n').map((s) => s.trim()).filter(Boolean), imprimir_ao_aceitar: f.elements.imprimir_ao_aceitar.checked, demonstrativo: f.elements.demonstrativo.checked } };
       if (id === 'horarios') { const horarios = {}; $$('.dia', f).forEach((d) => { horarios[d.dataset.dia] = $$('.turno', d).map((t) => [t.querySelector('[name=abre]').value, t.querySelector('[name=fecha]').value]).filter((t) => t[0] && t[1]); }); body = { horarios }; }
-      if (id === 'pag') body = { loja: { pagamentos: $$('[name=pag]:checked', f).map((x) => x.value), modos: $$('[name=modo]:checked', f).map((x) => x.value) } };
+      if (id === 'pag') body = { loja: { pagamentos: $$('[name=pag]:checked', f).map((x) => x.value), modos: $$('[name=modo]:checked', f).map((x) => x.value), pix_antecipado: f.elements.pix_antecipado.checked } };
       if (id === 'bairros') { await api('/admin/bairros', { method: 'PUT', body: $$('#bairros .lin').map((l) => ({ id: l.dataset.bid || '', nome: l.querySelector('[name=b_nome]').value, taxa: parseBRL(l.querySelector('[name=b_taxa]').value) || 0, ativo: l.querySelector('[name=b_ativo]').checked })) }); msg.className = 'msg bom'; msg.textContent = 'Bairros salvos ✅'; return; }
-      if (id === 'msgs') body = { mensagens: { ...Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado', 'alterado'].map((k) => [k, v('msg.' + k)])), enviar: Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado', 'alterado'].map((k) => [k, f.elements['env.' + k].checked])) } };
+      if (id === 'msgs') body = { mensagens: { ...Object.fromEntries(['recebido', 'recebido_pix', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado', 'alterado'].map((k) => [k, v('msg.' + k)])), enviar: Object.fromEntries(['recebido', 'confirmacao', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado', 'alterado'].map((k) => [k, f.elements['env.' + k].checked])) } };
       if (id === 'clube') body = { clube: { ativo: f.elements.ativo.checked, meta: +v('meta'), premio: v('premio'), texto: v('texto') } };
       if (id === 'qr') body = { loja: { url_cardapio: v('url_cardapio').trim() } };
       if (id === 'entrega') {
@@ -1190,11 +1205,11 @@ async function abrirConversa(id, depois) {
 
 /* ---------- Atendente de IA (só a dona) ---------- */
 VIEWS.ia = { dono: 1, fn: async (args, tok) => {
-  const aba = ['ajustes', 'testar', 'uso', 'eventos'].includes(args[0]) ? args[0] : 'geral';
-  const abas = [['geral', 'Visão geral'], ['ajustes', 'Ajustes'], ['testar', 'Testar'], ['uso', 'Uso e custo'], ['eventos', 'Eventos']];
+  const aba = ['ajustes', 'testar', 'melhorar', 'uso', 'eventos'].includes(args[0]) ? args[0] : 'geral';
+  const abas = [['geral', 'Visão geral'], ['ajustes', 'Ajustes'], ['testar', 'Testar'], ['melhorar', 'Para melhorar'], ['uso', 'Uso e custo'], ['eventos', 'Eventos']];
   $('#app').innerHTML = `<h2>🤖 Atendente de IA</h2><div class="abas" id="ia-abas">${abas.map(([k, n]) => `<button data-aba="${k}" class="${k === aba ? 'on' : ''}">${n}</button>`).join('')}</div><div id="ia-corpo"><div class="skel"></div></div>`;
   $$('#ia-abas [data-aba]').forEach((b) => b.onclick = () => { location.hash = '#/ia' + (b.dataset.aba === 'geral' ? '' : '/' + b.dataset.aba); });
-  await ({ geral: iaGeral, ajustes: iaAjustes, testar: iaTestar, uso: iaUso, eventos: iaEventos })[aba](tok);
+  await ({ geral: iaGeral, ajustes: iaAjustes, testar: iaTestar, melhorar: iaMelhorar, uso: iaUso, eventos: iaEventos })[aba](tok);
 } };
 
 async function iaGeral(tok) {
@@ -1353,6 +1368,29 @@ async function iaUso(tok, dias = 30) {
     <div class="graf"><h3>Por dia</h3><table><tr><th>Dia</th><th class="n">Respostas</th><th class="n">Chamadas</th><th class="n">Gasto</th></tr>${u.por_dia.slice().reverse().map((d) => `<tr><td>${esc(d.dia.split('-').reverse().slice(0, 2).join('/'))}</td><td class="n">${num(resp[d.dia] || 0)}</td><td class="n">${num(d.chamadas)}</td><td class="n">${usd(d.custo)}</td></tr>`).join('') || '<tr><td colspan="4">Nada ainda.</td></tr>'}</table>
       <p class="nota">O gasto é uma estimativa pelos tokens que a OpenAI informa em cada resposta; a cobrança de verdade é a da fatura da OpenAI.</p></div>`;
   $$('#ia-corpo [data-d]').forEach((b) => b.onclick = () => iaUso(tok, +b.dataset.d));
+}
+
+// Para melhorar (01/12/2026, pedido do Luiz): por que a IA chamou a equipe e quem conversou e não pediu. É o material
+// do ajuste contínuo: vira texto para o grupo (Copiar resumo) e cada linha abre a conversa.
+async function iaMelhorar(tok, dias = 7) {
+  const m = await api('/admin/ia/melhorar?dias=' + dias); if (!vivo(tok)) return;
+  const totalCh = m.chamadas.reduce((a, g) => a + g.n, 0);
+  const quandoTxt = (iso) => `${dataBr(new Date(new Date(iso).getTime() - 3 * 3600e3).toISOString())} ${hora(iso)}`;
+  const quemTxt = (x) => x.nome || (String(x.telefone).startsWith('lid:') ? 'número oculto' : tel(x.telefone));
+  $('#ia-corpo').innerHTML = `<div class="periodo">${[7, 14, 30].map((d) => `<button class="b s ${d === dias ? 'm' : ''}" data-d="${d}">${d} dias</button>`).join('')}<button class="b s" id="mel-copiar" style="margin-left:auto">📋 Copiar resumo</button></div>
+    <div class="kpis"><div class="kpi"><small>Conversas</small><b>${num(m.conversas)}</b><span>com mensagem de cliente</span></div><div class="kpi"><small>Chamou a equipe</small><b>${num(totalCh)}</b><span>vezes no período</span></div>
+      <div class="kpi"><small>Conversou e não pediu</small><b>${num(m.sem_pedido.length)}${m.sem_pedido.length >= 60 ? '+' : ''}</b><span>possível desistência</span></div></div>
+    <div class="graf"><h3>Por que a IA chamou a equipe</h3><p class="nota">Cada motivo é uma chance de ensinar a IA: o que se repete vira resposta em Ajustes → "O que a IA sabe" (ou regra), e ela passa a resolver sozinha.</p>
+      ${m.chamadas.map((g) => `<details class="mel"><summary><b>${esc(motivoTxt(g.motivo))}</b>${TECNICO.has(g.motivo) ? ' <small>(falha técnica)</small>' : ''} <span class="n">${g.n}</span></summary>
+        <div class="lista">${g.itens.map((x) => `<div class="row clk" data-c="${esc(x.conversa_id)}"><div class="tx"><b>${esc(quemTxt(x))}${x.pedido ? ' · ' + esc(x.pedido) : ''}</b><small>${esc(x.resumo || 'sem resumo')}</small></div><span class="quando">${esc(quandoTxt(x.quando))}</span></div>`).join('')}</div></details>`).join('') || '<p class="vazio">A IA não chamou a equipe no período.</p>'}</div>
+    <div class="graf"><h3>Conversou e não pediu</h3><p class="nota">Clientes que escreveram no período e não têm pedido no sistema pelo mesmo número (quem pediu por telefone ou no balcão aparece aqui também). As últimas mensagens mostram a dúvida ou o motivo.</p>
+      <div class="lista">${m.sem_pedido.map((x) => `<div class="row clk" data-c="${esc(x.conversa_id)}"><div class="tx"><b>${esc(quemTxt(x))}</b>${x.recebeu_link ? ' <span class="tag">recebeu o link</span>' : ''}${x.chamou_equipe ? ` <span class="tag">chamou a equipe: ${esc(motivoTxt(x.chamou_equipe))}</span>` : ''}<small>${x.mensagens.map(esc).join(' / ')}</small></div><span class="quando">${esc(quandoTxt(x.quando))}</span></div>`).join('') || '<p class="vazio">Ninguém no período.</p>'}</div></div>`;
+  $$('#ia-corpo [data-d]').forEach((b) => b.onclick = () => iaMelhorar(tok, +b.dataset.d));
+  $$('#ia-corpo [data-c]').forEach((r) => r.onclick = () => abrirConversa(r.dataset.c));
+  const txt = () => [`*IA do WhatsApp: para melhorar* (últimos ${dias} dias)`, `${m.conversas} conversas · chamou a equipe ${totalCh}x · ${m.sem_pedido.length} conversaram e não pediram`, '',
+    '*Por que chamou a equipe*', ...m.chamadas.map((g) => `• ${motivoTxt(g.motivo)}: ${g.n}${g.itens.slice(0, 3).map((x) => x.resumo ? `\n   - ${x.resumo}` : '').join('')}`), '',
+    '*Conversou e não pediu (últimas mensagens)*', ...m.sem_pedido.slice(0, 15).map((x) => `• ${x.mensagens.slice(-2).join(' / ')}`)].join('\n');
+  $('#mel-copiar').onclick = () => navigator.clipboard?.writeText(txt()).then(() => toast('Resumo copiado: cole no grupo'), () => modal('Resumo', `<pre style="white-space:pre-wrap;font-size:.85rem">${esc(txt())}</pre>`));
 }
 
 async function iaEventos(tok, nivel = '') {
