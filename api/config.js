@@ -17,6 +17,7 @@ export const PADRAO = {
     telefone: '5513981919888',
     endereco: 'Rua Bolívia, 833 · Enseada, Guarujá',
     pix: '',
+    pix_titular: '',                // nome de quem recebe o Pix, como sai no comprovante (a IA confere com ele)
     url_cardapio: '',               // base dos QR codes (vazio = origem atual)
     tempo_entrega: 50,
     tempo_retirada: 25,

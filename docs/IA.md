@@ -87,6 +87,16 @@ pagamento foi confirmado e não chama a equipe só porque chegou um comprovante.
 ou que chega sem pedido, vai para a equipe (motivo `comprovante`). Comprovante em PDF ainda não é lido, porque só foto
 e áudio passam pela leitura de mídia.
 
+**Correção de 02/12 (MN-0031).** A leitura da foto trocou quem pagou e quem recebeu. A IA leu o nome do cliente
+como recebedor, achou que o Pix não tinha ido para o restaurante e chamou a equipe. O cliente ficou 20 min perguntando
+"deu certo?" sem resposta, mesmo depois de o pedido ter sido aceito. Agora:
+- a leitura da foto copia os rótulos como estão no comprovante ("Origem", "Destino", "Pagador"...), sem deduzir;
+- o nome do titular da chave fica em Configurações → Loja (`loja.pix_titular`). A IA confere o valor e se o titular
+  aparece no comprovante, em qualquer posição. O evento do comprovante guarda `titular: true/false`, e o aviso ao
+  grupo alerta quando o nome não aparece;
+- ao Aceitar, a conversa que estava com a equipe por `comprovante` ou `pagamento` volta para a IA
+  (`nucleo.js devolverAposAceite`), e a confirmação do pedido responde o cliente.
+
 **Almoço no salão ≠ marmita.** A IA passava o preço da marmita a quem queria comer no restaurante. Agora o prompt
 separa as duas coisas e manda a IA usar a base de conhecimento. O preço do self-service (R$ 44,90) entra em
 Ajustes → "O que a IA sabe", pela dona ou pela equipe.

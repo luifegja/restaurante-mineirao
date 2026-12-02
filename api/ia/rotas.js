@@ -127,7 +127,7 @@ export function rotasIaV1() {
     // comprovante de Pix: marca o pedido em andamento (selo no painel, aviso no grupo da equipe)
     if (r2.ok && m.autor === 'cliente' && /^\s*comprovante de pagamento/i.test(r2.texto_ia || '')) {
       const conv = await db(c).get('SELECT * FROM ia_conversas WHERE id = ?', [m.conversa_id]);
-      const codigo = conv ? await registrarComprovante(db(c), conv, r2.texto_ia) : null;
+      const codigo = conv ? await registrarComprovante(db(c), conv, r2.texto_ia, { titular: (await lerConfig(db(c))).loja.pix_titular }) : null;
       if (codigo) { await evento(db(c), 'ia.comprovante', { conversa_id: m.conversa_id, dados: { pedido: codigo } }); depois(c, () => despachar(db(c), env(c))); }
     }
     return c.json(r2);

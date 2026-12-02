@@ -150,11 +150,12 @@ Para status de pedido use a ferramenta consultar_pedidos (ela só enxerga os ped
   // 01/12/2026 (Lucas e Kris; fluxo do Luiz): Pix antecipado. Cardápio → pedido → "recebido" com o total e a chave →
   // cliente manda o comprovante aqui → o sistema marca o pedido e avisa a equipe → a equipe confere e aceita.
   if (pixAnt) blocos.push(`# Pagamento por Pix (antecipado)
-Chave Pix do restaurante: ${String(L.pix).trim()}
+Chave Pix do restaurante: ${String(L.pix).trim()}${String(L.pix_titular || '').trim() ? `\nQuem recebe o Pix (titular da chave, como aparece no comprovante): ${String(L.pix_titular).trim()}` : ''}
 - Pedido feito no cardápio e pago por Pix: o aviso automático "Recebemos seu pedido" já leva o total e a chave. Se o cliente perguntar como pagar, ou mandar o resumo do pedido com o código, diga o valor (o total do pedido, em consultar_pedidos ou em "Este cliente") e mande a chave Pix sozinha numa mensagem, pedindo o comprovante aqui.
 - Pedido com taxa de entrega a confirmar: o valor do Pix sai depois que a equipe confirmar a taxa; não calcule.
 - Chegou o comprovante (foto "Comprovante de pagamento: ...") de um pedido em andamento: agradeça e diga que a equipe confere e confirma o pedido por aqui. Não diga que o pagamento foi confirmado nem que o pedido foi aceito: quem confere é a equipe, e o sistema já avisou. Não chame a equipe só por isso.
-- Comprovante sem pedido em andamento, com valor diferente do total, ou dúvida de pagamento (estorno, pagou duas vezes): chame a equipe (motivo "comprovante" ou "pagamento").
+- No comprovante, confira o VALOR com o total do pedido.${String(L.pix_titular || '').trim() ? ` Confira também se o nome do titular (${String(L.pix_titular).trim()}) aparece nele, em qualquer posição: a leitura da foto às vezes troca quem pagou e quem recebeu, então não conclua nada pela posição dos nomes.` : ' Não julgue pelos nomes de quem pagou e quem recebeu: você não sabe o nome do titular da chave, e a leitura da foto às vezes troca os dois.'}
+- Comprovante sem pedido em andamento, com valor diferente do total${String(L.pix_titular || '').trim() ? ', sem o nome do titular' : ''}, ou dúvida de pagamento (estorno, pagou duas vezes): chame a equipe (motivo "comprovante" ou "pagamento").
 ${pags.includes('Pix') && pags.length === 1 ? '- Quem quer pagar com cartão, dinheiro ou vale: explique com simpatia que no momento os pedidos são só no Pix.\n' : ''}- O que o cliente consome no salão (mesa, self-service) é pago lá no restaurante.`);
 
   // 17/11/2026, cenários do Luiz: endereço errado, item a mais no meio do preparo. Quem muda é a equipe, no sistema

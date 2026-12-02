@@ -56,8 +56,9 @@ export function avisoChamada(db, conv, { motivo, resumo, pedido = null }) {
 }
 
 /** Comprovante de Pix chegou pelo WhatsApp (ia/nucleo.js registrarComprovante): a equipe confere e aceita. */
-export function avisoComprovante(db, p, { confere = null } = {}) {
-  const nota = confere === false ? '\n⚠️ O valor do comprovante não bate com o total: confira antes de aceitar.' : '';
+export function avisoComprovante(db, p, { confere = null, titular = null } = {}) {
+  const nota = (confere === false ? '\n⚠️ O valor do comprovante não bate com o total: confira antes de aceitar.' : '')
+    + (titular === false ? '\n⚠️ O nome do titular da chave não aparece no comprovante: confira antes de aceitar.' : '');
   return enfileirar(db, 'comprovante', 'comprovante:' + p.id + ':' + janela(), `💠 *Comprovante de Pix* ${p.codigo} · ${brl(p.total)}\n${quem(p.nome, p.cliente_tel)}${nota}\nConfira no banco e aceite o pedido.\n\n{painel}#/pedidos`);
 }
 

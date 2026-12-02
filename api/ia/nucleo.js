@@ -472,7 +472,16 @@ export function valoresEmCentavos(t) {
  * confere e aceita é a equipe. Qual pedido: entre os Pix abertos das últimas 24 h, o "novo" sem comprovante cujo total
  * aparece no comprovante; senão o "novo" sem comprovante mais recente; senão o mais recente. Devolve o código ou null.
  */
-export async function registrarComprovante(db, conv, descricao) {
+/** O nome aparece no texto? (sem acento e sem caixa; basta o primeiro e o último nome do titular) */
+export function nomeAparece(nome, texto) {
+  const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+  const partes = n(nome).split(/\s+/).filter((p) => p.length > 1);
+  if (!partes.length) return null;
+  const t = ' ' + n(texto).replace(/\s+/g, ' ') + ' ';
+  return [partes[0], partes[partes.length - 1]].every((p) => t.includes(' ' + p + ' '));
+}
+
+export async function registrarComprovante(db, conv, descricao, { titular = '' } = {}) {
   const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
   if (!tel || !/^\s*comprovante de pagamento/i.test(String(descricao || ''))) return null;
   const desde = new Date(Date.now() - 864e5).toISOString();
@@ -483,12 +492,30 @@ export async function registrarComprovante(db, conv, descricao) {
   const p = esperando.find((x) => valores.includes(Math.round(Number(x.total) * 100))) || esperando[0] || abertos[0];
   const t = agora(), txt = cortar(String(descricao).replace(/^\s*comprovante de pagamento:?\s*/i, ''), 600) || 'comprovante recebido';
   const confere = valores.length ? valores.includes(Math.round(Number(p.total) * 100)) : null;
+  const titularOk = String(titular || '').trim() ? nomeAparece(titular, descricao) : null;
   await db.batch([
     ['UPDATE pedidos SET comprovante = ?, comprovante_em = ? WHERE id = ?', [txt, t, p.id]],
-    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'comprovante', JSON.stringify({ resumo: txt, confere, conversa_id: conv.id }), t]],
+    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'comprovante', JSON.stringify({ resumo: txt, confere, titular: titularOk, conversa_id: conv.id }), t]],
   ]);
-  await avisoComprovante(db, p, { confere });
+  await avisoComprovante(db, p, { confere, titular: titularOk });
   return p.codigo;
+}
+
+/**
+ * A equipe aceitou o pedido (02/12/2026, MN-0031): a conversa que a IA tinha passado à equipe por causa do pagamento
+ * volta para a IA. A confirmação do pedido já responde o "deu certo?"; sem isso o cliente ficava sem resposta até
+ * alguém tocar em "Devolver à IA". Só motivos de pagamento: outro assunto continua com a equipe.
+ */
+export async function devolverAposAceite(db, telefone, codigo) {
+  const tels = variantesTel(normalizarTel(telefone) || '');
+  if (!tels.length) return 0;
+  const convs = await db.all(`SELECT id, humano_motivo FROM ia_conversas WHERE canal = 'whatsapp' AND estado = 'humano' AND humano_motivo IN ('comprovante', 'pagamento') AND telefone IN (${tels.map(() => '?').join(', ')})`, tels);
+  let n = 0;
+  for (const c of convs) {
+    const ok = await db.run("UPDATE ia_conversas SET estado = 'ativa', humano_motivo = NULL, humano_resumo = NULL, humano_em = NULL WHERE id = ? AND estado = 'humano'", [c.id]);
+    if (ok) { n += 1; await evento(db, 'ia.retomada', { conversa_id: c.id, dados: { motivo: 'pedido aceito pela equipe', pedido: codigo, de: c.humano_motivo } }); }
+  }
+  return n;
 }
 
 /* ---------------- estado de operação (vigia, batimento do n8n, WhatsApp) ---------------- */

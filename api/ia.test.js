@@ -1050,3 +1050,40 @@ test('painel: Para melhorar lista por que a IA chamou a equipe e quem conversou 
   assert.ok(!r.body.sem_pedido.some((x) => x.telefone === telB));
   await db.run("DELETE FROM pedidos WHERE id = 'mel1'");
 });
+
+// 02/12/2026 (MN-0031): a leitura da foto trocou pagador e recebedor; a IA chamou a equipe e o cliente ficou sem resposta
+test('comprovante: titular da chave conferido em qualquer posição; aceitar devolve à IA a conversa do pagamento', async () => {
+  const { registrarComprovante, nomeAparece } = await import('./ia/nucleo.js');
+  assert.equal(nomeAparece('Krishnamurti de Abreu', '- Quem pagou: KRISHNAMURTI DE ABREU\n- Quem recebeu: Bruno'), true);
+  assert.equal(nomeAparece('Krishnamurti de Abreu', 'Destino: Fulano de Tal'), false);
+  assert.equal(nomeAparece('', 'x'), null);
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [JSON.stringify({ pix: 'pix@mineirao.com', pix_titular: 'Krishnamurti de Abreu', pix_antecipado: true, pagamentos: ['Pix'] })]);
+  const cfg = await lerConfig(db);
+  const s = montarPrompt({ cfg, conv: { canal: 'whatsapp', telefone: '5513991110000' } }).system;
+  assert.match(s, /titular da chave, como aparece no comprovante\): Krishnamurti de Abreu/); assert.match(s, /troca quem pagou e quem recebeu/);
+  const sem = montarPrompt({ cfg: { ...cfg, loja: { ...cfg.loja, pix_titular: '' } }, conv: { canal: 'whatsapp', telefone: '5513991110000' } }).system;
+  assert.match(sem, /Não julgue pelos nomes/);
+
+  const tel = '5513991239901';
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('cp1', 9901, 'MN-9901', 't', 'novo', 'retirada', ?, 'Bruno', 0, 70, 70, 'Pix', ?, '2026-12-02', 11)", [tel, new Date().toISOString()]);
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  await registrarComprovante(db, conv, 'Comprovante de pagamento: R$ 70,00. Destino: Fulano de Tal', { titular: cfg.loja.pix_titular });
+  assert.equal(JSON.parse((await db.get("SELECT dados FROM eventos WHERE pedido_id = 'cp1' AND tipo = 'comprovante'")).dados).titular, false);
+
+  // a IA chamou a equipe pelo comprovante; a equipe aceita: a conversa volta para a IA
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'comprovante', humano_em = ? WHERE id = ?", [new Date().toISOString(), conv.id]);
+  const r = await adm('/pedidos/cp1', 'PATCH', { status: 'preparando', previsao_min: 30 });
+  assert.equal(r.status, 200);
+  const c2 = await conversaDe(tel);
+  assert.equal(c2.estado, 'ativa'); assert.equal(c2.humano_motivo, null);
+  assert.ok(await db.get("SELECT 1 AS x FROM ia_eventos WHERE conversa_id = ? AND tipo = 'ia.retomada' AND dados LIKE '%pedido aceito%'", [conv.id]));
+  // outro motivo (reclamação) continua com a equipe
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'reclamacao' WHERE id = ?", [conv.id]);
+  const { devolverAposAceite } = await import('./ia/nucleo.js');
+  assert.equal(await devolverAposAceite(db, tel, 'MN-9901'), 0);
+  assert.equal((await conversaDe(tel)).estado, 'humano');
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  await db.run("DELETE FROM pedidos WHERE id = 'cp1'");
+});

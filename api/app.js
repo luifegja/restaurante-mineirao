@@ -13,6 +13,7 @@ import { fechamento, relatorio } from './relatorios.js';
 import { ipDe, limitar } from './limites.js';
 import { rotasWhatsapp } from './whatsapp.js';
 import { resumoIa, rotasIaAdmin, rotasIaV1, rotasLlm } from './ia/rotas.js';
+import { devolverAposAceite } from './ia/nucleo.js';
 import { avisoCancelado, avisoPedidoNovo, despachar, rotasAvisos } from './avisos.js';
 import { ABERTOS, FECHADOS, MOTIVOS_CANCELAMENTO, STATUS, STATUS_NOME, TRANSICOES, agora, arred, csv, diaHora, dinheiro, hashSenha, hmac, normalizarTel, prontoDe, diasParaBanco, tipoCancelamento, segredoConfere, somarDias, telBonito, texto, tokenAleatorio, uid } from './util.js';
 import { lerTokenCliente } from './cliente-link.js';
@@ -223,6 +224,8 @@ export function criarApp(obterDb = (env) => d1(env.DB)) {
     await db(c).batch(ops);
     const depois = { ...p, status: novo, cancelado_motivo: motivo || p.cancelado_motivo, ...(tipo ? { cancelado_tipo: tipo, cancelado_por: usuario.nome || null, cancelado_etapa: p.status } : {}) };
     if (novo === 'cancelado' && (await avisoCancelado(db(c), p, { por: usuario.nome, motivo }))) rodarDepois(c, () => despachar(db(c), c.env));
+    // aceitou: a conversa que foi para a equipe por causa do pagamento volta para a IA (a confirmação responde o cliente)
+    if (novo === 'preparando' && p.cliente_tel) await devolverAposAceite(db(c), p.cliente_tel, p.codigo);
     if (['preparando', 'saiu_entrega', 'pronto_retirada', 'servido', 'cancelado'].includes(novo) && p.cliente_tel) {
       const cfg = await lerConfig(db(c));
       const itens = (await itensDe(db(c), [p.id]))[p.id] || [];
