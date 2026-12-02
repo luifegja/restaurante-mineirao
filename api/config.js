@@ -17,6 +17,7 @@ export const PADRAO = {
     telefone: '5513981919888',
     endereco: 'Rua Bolívia, 833 · Enseada, Guarujá',
     pix: '',
+    pix_titular: '',                // nome de quem recebe o Pix, como sai no comprovante (a IA confere com ele)
     url_cardapio: '',               // base dos QR codes (vazio = origem atual)
     tempo_entrega: 50,
     tempo_retirada: 25,
@@ -25,6 +26,10 @@ export const PADRAO = {
     pausa_motivo: '',
     pausa_ate: '',                  // ISO; vazio = até retomar
     pagamentos: ['Pix', 'Cartão', 'Dinheiro'],
+    // Pix antecipado (01/12/2026, Lucas e Kris, fluxo do Luiz): pedido de entrega/retirada pago por Pix só vai para a
+    // cozinha depois do comprovante. O "recebido" leva o total e a chave; o comprovante que chega no WhatsApp marca o
+    // pedido (ia/nucleo.js registrarComprovante) e a equipe aceita depois de conferir. Mesa fica de fora (paga no salão).
+    pix_antecipado: false,
     modos: ['entrega', 'retirada', 'mesa'],
     aviso: '',
     demonstrativo: true,
@@ -36,6 +41,8 @@ export const PADRAO = {
   prato_do_dia: { 0: '', 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' },
   mensagens: {
     recebido: 'Olá, {nome}! Recebemos seu pedido *{codigo}* no {loja}. Já já a cozinha confirma por aqui 😋\nAcompanhe: {link}',
+    // no lugar do "recebido" quando o Pix é antecipado; {pix} = instrução com o valor (a chave vai numa mensagem só dela)
+    recebido_pix: 'Olá, {nome}! Recebemos seu pedido *{codigo}* no {loja} 😋\n\n{itens}\n\n*Total: {total}*\n{modo}\n\n{pix}\n\nAcompanhe: {link}',
     confirmacao: '{nome}, seu pedido *{codigo}* foi aceito e já está no fogão! 🔥\n\n{itens}\n\n*Total: {total}*\n{modo}\nPagamento: {pagamento}\n\nPrevisão: {tempo} min. Qualquer coisa é só responder aqui!',
     saiu_entrega: '{nome}, seu pedido {codigo} saiu para entrega! 🛵 Chega em instantes.',
     pronto_retirada: '{nome}, seu pedido {codigo} está pronto pra retirar no balcão! 🏃',
@@ -50,7 +57,7 @@ export const PADRAO = {
     ativo: false,
     grupo_jid: '',
     grupo_nome: '',
-    tipos: { atendente: true, alteracao: true, parado: true, ia_falha: true, novo_pedido: false, cancelado: false },
+    tipos: { atendente: true, alteracao: true, comprovante: true, parado: true, ia_falha: true, novo_pedido: false, cancelado: false },
     parado_min: 10,                   // pedido "novo" sem Aceitar há N min
     teto_hora: 20,                    // no máximo N avisos por hora no grupo
   },
@@ -182,6 +189,11 @@ function mesclar(base, extra) {
 const min = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const hh = (t) => String(t).replace(':00', 'h').replace(':', 'h');
+
+/** O pedido segue o fluxo do Pix antecipado? (ligado, com chave, pago por Pix e não é mesa) */
+export function pixAntecipado(cfg, pedido) {
+  return Boolean(cfg.loja.pix_antecipado && String(cfg.loja.pix || '').trim() && pedido?.pagamento === 'Pix' && pedido.modo !== 'mesa');
+}
 
 /** Pausa ativa? (pausa com prazo expira sozinha) */
 export function pausada(cfg, d = new Date()) {

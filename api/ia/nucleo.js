@@ -5,7 +5,7 @@
 // a equipe responde pelo celular, e o que o celular manda chega aqui como `fromMe` não enviado pela IA.
 import { ABERTOS, agora, normalizarTel, texto as cortar, uid, variantesTel } from '../util.js';
 import { situacao } from '../config.js';
-import { avisoChamada } from '../avisos.js';
+import { avisoChamada, avisoComprovante } from '../avisos.js';
 
 export const TRAVA_VENCE_MS = 10 * 60 * 1000;   // trava esquecida (execução morta) vence em 10 min
 const ECO_MS = 3 * 60 * 1000;                    // eco do que a IA mandou, reconhecido pelo texto, por até 3 min
@@ -304,8 +304,8 @@ async function registrarUma(db, cfg, m) {
     }
   } else txt = origemDe(txt, null).texto; // etiqueta repetida não vai para a IA
   const dec = decidir(cfg, conv);
-  await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'cliente', tipo: m.tipo, texto: txt, texto_ia: m.texto_ia, midia: m.midia, estado: dec.processar ? 'pendente' : 'ignorada' });
-  return dec.processar ? { acao: 'processar', conversa_id: conv.id } : { acao: 'registrada', motivo: dec.motivo, conversa_id: conv.id };
+  const msgId = await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'cliente', tipo: m.tipo, texto: txt, texto_ia: m.texto_ia, midia: m.midia, estado: dec.processar ? 'pendente' : 'ignorada' });
+  return dec.processar ? { acao: 'processar', conversa_id: conv.id } : { acao: 'registrada', motivo: dec.motivo, conversa_id: conv.id, mensagem_id: msgId, tipo: m.tipo };
 }
 
 /**
@@ -459,6 +459,71 @@ export async function pedirAlteracao(db, conv, { codigo = null, resumo = '' } = 
     ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'alteracao_pedida', JSON.stringify({ resumo: txt, por: 'cliente, pelo WhatsApp', conversa_id: conv.id }), t]],
   ]);
   return p.codigo;
+}
+
+/** Valores em reais de um texto ("R$ 45,00", "R$1.234,5") em centavos. */
+export function valoresEmCentavos(t) {
+  return [...String(t || '').matchAll(/R\$\s?(\d{1,3}(?:\.?\d{3})*(?:,\d{1,2})?)/g)].map((m) => Math.round(Number(m[1].replace(/\./g, '').replace(',', '.')) * 100));
+}
+
+/**
+ * Pix antecipado (01/12/2026): o cliente mandou foto de comprovante (modelo.js descreve começando por "Comprovante de
+ * pagamento:"). O pedido Pix em andamento deste número ganha o comprovante (selo no painel, aviso no grupo); quem
+ * confere e aceita é a equipe. Qual pedido: entre os Pix abertos das últimas 24 h, o "novo" sem comprovante cujo total
+ * aparece no comprovante; senão o "novo" sem comprovante mais recente; senão o mais recente. Devolve o código ou null.
+ */
+/** O nome aparece no texto? (sem acento e sem caixa; basta o primeiro e o último nome do titular) */
+export function nomeAparece(nome, texto) {
+  const n = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+  const partes = n(nome).split(/\s+/).filter((p) => p.length > 1);
+  if (!partes.length) return null;
+  const t = ' ' + n(texto).replace(/\s+/g, ' ') + ' ';
+  return [partes[0], partes[partes.length - 1]].every((p) => t.includes(' ' + p + ' '));
+}
+
+export async function registrarComprovante(db, conv, descricao, { titular = '' } = {}) {
+  const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
+  if (!tel || !/^\s*comprovante de pagamento/i.test(String(descricao || ''))) return null;
+  const desde = new Date(Date.now() - 864e5).toISOString();
+  const abertos = await db.all(`SELECT id, codigo, status, total, nome, cliente_tel, comprovante_em FROM pedidos WHERE cliente_tel = ? AND pagamento = 'Pix' AND criado_em >= ? AND status IN (${ABERTOS.map(() => '?').join(', ')}) ORDER BY criado_em DESC LIMIT 10`, [tel, desde, ...ABERTOS]);
+  if (!abertos.length) return null;
+  const valores = valoresEmCentavos(descricao);
+  const esperando = abertos.filter((p) => p.status === 'novo' && !p.comprovante_em);
+  const p = esperando.find((x) => valores.includes(Math.round(Number(x.total) * 100))) || esperando[0] || abertos[0];
+  const t = agora(), txt = cortar(String(descricao).replace(/^\s*comprovante de pagamento:?\s*/i, ''), 600) || 'comprovante recebido';
+  // 02/12/2026 (MN-0033): a cliente pagou R$ 60 e depois os R$ 10 da entrega. Cada comprovante vale pelo primeiro valor;
+  // o pedido confere quando um deles é o total ou quando a soma de todos dá o total.
+  const total = Math.round(Number(p.total) * 100);
+  const anteriores = (await db.all("SELECT dados FROM eventos WHERE pedido_id = ? AND tipo = 'comprovante'", [p.id]))
+    .map((e) => { try { const d = JSON.parse(e.dados || '{}'); return d.valor ?? valoresEmCentavos(d.resumo)[0] ?? 0; } catch { return 0; } });
+  const valor = valores[0] ?? null;
+  const soma = anteriores.reduce((a, v) => a + (Number(v) || 0), 0) + (valor || 0);
+  const confere = valores.length ? (valores.includes(total) || soma === total) : null;
+  const titularOk = String(titular || '').trim() ? nomeAparece(titular, descricao) : null;
+  const juntos = p.comprovante_em ? cortar(`${(await db.get('SELECT comprovante FROM pedidos WHERE id = ?', [p.id]))?.comprovante || ''} / ${txt}`, 1200) : txt;
+  await db.batch([
+    ['UPDATE pedidos SET comprovante = ?, comprovante_em = ? WHERE id = ?', [juntos, t, p.id]],
+    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'comprovante', JSON.stringify({ resumo: txt, valor, soma: anteriores.length ? soma : undefined, confere, titular: titularOk, conversa_id: conv.id }), t]],
+  ]);
+  await avisoComprovante(db, p, { confere, titular: titularOk });
+  return p.codigo;
+}
+
+/**
+ * A equipe aceitou o pedido (02/12/2026, MN-0031): a conversa que a IA tinha passado à equipe por causa do pagamento
+ * volta para a IA. A confirmação do pedido já responde o "deu certo?"; sem isso o cliente ficava sem resposta até
+ * alguém tocar em "Devolver à IA". Só motivos de pagamento: outro assunto continua com a equipe.
+ */
+export async function devolverAposAceite(db, telefone, codigo) {
+  const tels = variantesTel(normalizarTel(telefone) || '');
+  if (!tels.length) return 0;
+  const convs = await db.all(`SELECT id, humano_motivo FROM ia_conversas WHERE canal = 'whatsapp' AND estado = 'humano' AND humano_motivo IN ('comprovante', 'pagamento') AND telefone IN (${tels.map(() => '?').join(', ')})`, tels);
+  let n = 0;
+  for (const c of convs) {
+    const ok = await db.run("UPDATE ia_conversas SET estado = 'ativa', humano_motivo = NULL, humano_resumo = NULL, humano_em = NULL WHERE id = ? AND estado = 'humano'", [c.id]);
+    if (ok) { n += 1; await evento(db, 'ia.retomada', { conversa_id: c.id, dados: { motivo: 'pedido aceito pela equipe', pedido: codigo, de: c.humano_motivo } }); }
+  }
+  return n;
 }
 
 /* ---------------- estado de operação (vigia, batimento do n8n, WhatsApp) ---------------- */

@@ -66,6 +66,54 @@ todos), quando os testes estiverem bons.
 **Clube Trem Bão:** o lançamento é sem o clube (desmarcar em Configurações). O que falta para religar com prêmio em
 reais, e a IA respondendo "quantos faltam", está em [ROADMAP.md](ROADMAP.md).
 
+## Novidades de 01/12/2026 (grupo: Lucas, Kris e Luiz)
+
+**Pix antecipado.** A pedido do Kris, cartão e dinheiro ficam pausados e o pedido só vai para a cozinha depois do
+pagamento. O fluxo foi desenhado pelo Luiz:
+
+1. A IA manda o cardápio e o cliente faz o pedido.
+2. O cliente recebe, no lugar do "recebido", a mensagem `recebido_pix`, com os itens, o total e o pedido do
+   comprovante. Logo depois vai a chave Pix, numa mensagem só dela, para ficar fácil de copiar.
+3. O cliente manda a foto do comprovante. A leitura de imagem já descreve comprovantes começando por
+   "Comprovante de pagamento:". Com isso, `registrarComprovante` (em `nucleo.js`) marca o pedido Pix "novo" daquele
+   número (`pedidos.comprovante`/`comprovante_em`, evento `comprovante`) e põe o aviso `comprovante` no grupo da equipe.
+4. A equipe confere no banco e toca em **Aceitar**. O cartão do pedido mostra "⏳ Aguardando o Pix" ou
+   "💠 Comprovante do Pix chegou". Aceitar sem o comprovante abre um alerta, mas não trava, porque o cliente pode ter
+   mandado o comprovante por outro caminho.
+
+Liga em Configurações → Pagamento e modos → "Pix antecipado", com a chave na seção Loja. Pedido de mesa fica de fora,
+porque paga no salão. A IA recebe a chave e as regras no bloco "Pagamento por Pix (antecipado)". Ela não diz que o
+pagamento foi confirmado e não chama a equipe só porque chegou um comprovante. Comprovante que não bate com o pedido,
+ou que chega sem pedido, vai para a equipe (motivo `comprovante`). Comprovante em PDF ainda não é lido, porque só foto
+e áudio passam pela leitura de mídia.
+
+**Correção de 02/12 (MN-0031).** A leitura da foto trocou quem pagou e quem recebeu. A IA leu o nome do cliente
+como recebedor, achou que o Pix não tinha ido para o restaurante e chamou a equipe. O cliente ficou 20 min perguntando
+"deu certo?" sem resposta, mesmo depois de o pedido ter sido aceito. Agora:
+- a leitura da foto copia os rótulos como estão no comprovante ("Origem", "Destino", "Pagador"...), sem deduzir;
+- o nome do titular da chave fica em Configurações → Loja (`loja.pix_titular`). A IA confere o valor e se o titular
+  aparece no comprovante, em qualquer posição. O evento do comprovante guarda `titular: true/false`, e o aviso ao
+  grupo alerta quando o nome não aparece;
+- ao Aceitar, a conversa que estava com a equipe por `comprovante` ou `pagamento` volta para a IA
+  (`nucleo.js devolverAposAceite`), e a confirmação do pedido responde o cliente.
+
+**Mídia com a conversa na equipe (02/12, MN-0033).** A cliente pagou R$ 60 e depois mandou em foto o Pix dos R$ 10 da
+entrega. Como a conversa já estava com a equipe, ninguém leu a foto. Agora:
+- uma foto que chega com a conversa na equipe (ou pausada) é lida quando o número tem pedido Pix "novo" nas últimas
+  24 h (`rotas.js comprovanteComEquipe`). Se for comprovante, marca o pedido e avisa o grupo. A IA não responde;
+- vários comprovantes do mesmo pedido somam: o pedido confere quando um deles é o total ou quando a soma dá o total
+  (eventos `comprovante` com `valor` e `soma`);
+- na conversa do painel, "🖼️ Ver foto" e "▶️ Ouvir" baixam a mídia da Evolution na hora
+  (`GET /api/admin/ia/mensagens/:id/midia`). Nada fica guardado no servidor.
+
+**Almoço no salão ≠ marmita.** A IA passava o preço da marmita a quem queria comer no restaurante. Agora o prompt
+separa as duas coisas e manda a IA usar a base de conhecimento. O preço do self-service (R$ 44,90) entra em
+Ajustes → "O que a IA sabe", pela dona ou pela equipe.
+
+**Atendente de IA → Para melhorar.** A tela mostra por que a IA chamou a equipe (por motivo, com o resumo de cada
+chamada) e quem conversou e não pediu (possível desistência, com as últimas mensagens). O botão "Copiar resumo" gera o
+texto para o grupo. Serve de material para o ajuste contínuo que o Luiz pediu.
+
 ## O que foi feito
 
 1. **Na API do Mineirão (`api/ia/`)**, a parte que decide:

@@ -14,6 +14,7 @@ const JANELA_MS = 30 * 60e3;
 export const TIPOS_AVISO = {
   atendente: 'Cliente pede atendente (a IA chamou a equipe)',
   alteracao: 'Cliente pediu alteração de pedido',
+  comprovante: 'Chegou comprovante de Pix (conferir e aceitar)',
   parado: 'Pedido novo sem aceitar há alguns minutos',
   ia_falha: 'A IA parou (sem crédito, teto do dia, erro)',
   novo_pedido: 'Cada pedido novo',
@@ -52,6 +53,13 @@ export function avisoChamada(db, conv, { motivo, resumo, pedido = null }) {
     return enfileirar(db, 'alteracao', `alteracao:${conv.id}:${janela()}`, `✏️ *Alteração de pedido*${pedido ? ' ' + pedido : ''}\n${quem(conv.nome, conv.telefone)}\n${resumo || 'Veja a conversa no painel.'}\n\n{painel}#/pedidos`);
   }
   return enfileirar(db, 'atendente', `atendente:${conv.id}:${janela()}`, `🙋 *Cliente pede atendente*: ${motivoTxt(motivo)}\n${quem(conv.nome, conv.telefone)}${resumo ? '\n' + resumo : ''}\n\n{painel}#/conversas/humano`);
+}
+
+/** Comprovante de Pix chegou pelo WhatsApp (ia/nucleo.js registrarComprovante): a equipe confere e aceita. */
+export function avisoComprovante(db, p, { confere = null, titular = null } = {}) {
+  const nota = (confere === false ? '\n⚠️ O valor do comprovante não bate com o total: confira antes de aceitar.' : '')
+    + (titular === false ? '\n⚠️ O nome do titular da chave não aparece no comprovante: confira antes de aceitar.' : '');
+  return enfileirar(db, 'comprovante', 'comprovante:' + p.id + ':' + janela(), `💠 *Comprovante de Pix* ${p.codigo} · ${brl(p.total)}\n${quem(p.nome, p.cliente_tel)}${nota}\nConfira no banco e aceite o pedido.\n\n{painel}#/pedidos`);
 }
 
 export function avisoPedidoNovo(db, p, itens = []) {

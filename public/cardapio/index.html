@@ -622,7 +622,8 @@ function ajustarForm() {
   $('#campo-bairro-outro').hidden = form.bairro_id.value !== 'outro';
   $('#campo-mesa').hidden = modo !== 'mesa';
   $('#campo-troco').hidden = form.pag?.value !== 'Dinheiro';
-  $('#pag-dica').textContent = modo === 'entrega' ? 'na entrega' : modo === 'mesa' ? 'na mesa' : 'no balcão';
+  const pixAnt = DADOS?.loja?.pix_antecipado && DADOS.loja.pix && modo !== 'mesa' && form.pag?.value === 'Pix';
+  $('#pag-dica').textContent = pixAnt ? 'Pix antes: o pedido vai pra cozinha quando o comprovante chegar' : modo === 'entrega' ? 'na entrega' : modo === 'mesa' ? 'na mesa' : 'no balcão';
   $('#tel-dica').textContent = modo === 'mesa' ? '(opcional, pra receber os avisos)' : '(a confirmação chega nele)';
   form.telefone.required = modo !== 'mesa';
   $('#nota-pe').textContent = modo === 'entrega' ? (semCep && form.bairro_id.value === 'outro' ? 'A confirmação do pedido chega no seu WhatsApp, já com a taxa de entrega do seu bairro e o total.' : 'A confirmação do pedido chega no seu WhatsApp. A taxa de entrega já está no total; o tempo é uma previsão.') : modo === 'mesa' ? 'O pedido vai direto pra cozinha e chega na sua mesa.' : 'A confirmação chega no seu WhatsApp. Retire no balcão quando avisarmos.';
@@ -795,10 +796,12 @@ function mostrarOk(j) {
   $('#ok-t').textContent = j.repetido ? 'Já tinha chegado!' : 'Pedido recebido!';
   $('#ok-corpo').innerHTML = `<div class="ic">${enviado ? '✅' : '🧾'}</div><span class="cod">${esc(j.codigo)}</span>
     ${j.brinde ? `<p>🎁 <b>${esc(j.brinde)}</b></p>` : ''}
-    <p>${enviado ? '<b>A gente te avisa no WhatsApp</b> assim que a cozinha aceitar.' : 'O pedido já está no painel da cozinha. Pra receber as atualizações no WhatsApp, manda a mensagem já pronta:'}</p>
-    ${enviado ? '' : `<a class="btn btn-zap" href="${MN.zap(j.mensagem)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Confirmar no WhatsApp</a>`}
-    <p style="margin-top:14px">Previsão: <b>${j.tempo} min</b>. Total <b>${brl(j.total)}</b>${j.taxa_pendente ? ' + a entrega, que a equipe confirma por aqui' : ''}.</p>
+    ${j.pix_antecipado
+      ? `<p><b>Falta o Pix 💠</b> ${j.taxa_pendente ? 'A equipe confirma a taxa de entrega no WhatsApp; aí é só fazer o Pix do total para a chave abaixo' : `Faça o Pix de <b>${brl(j.total)}</b> para a chave abaixo`} e mande o comprovante no WhatsApp. O pedido vai pra cozinha assim que a gente conferir.</p>`
+      : `<p>${enviado ? '<b>A gente te avisa no WhatsApp</b> assim que a cozinha aceitar.' : 'O pedido já está no painel da cozinha. Pra receber as atualizações no WhatsApp, manda a mensagem já pronta:'}</p>`}
     ${j.pix ? `<div class="pixbox"><b>Chave Pix</b><div><code id="pix-chave">${esc(j.pix)}</code><button type="button" id="copiar-pix">Copiar</button></div></div>` : ''}
+    ${enviado && !j.pix_antecipado ? '' : `<a class="btn btn-zap" href="${MN.zap(enviado ? `Segue o comprovante do Pix do pedido ${j.codigo}` : j.mensagem)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>${j.pix_antecipado ? 'Mandar o comprovante no WhatsApp' : 'Confirmar no WhatsApp'}</a>`}
+    <p style="margin-top:14px">Previsão: <b>${j.tempo} min</b>${j.pix_antecipado ? ' depois do pagamento' : ''}. Total <b>${brl(j.total)}</b>${j.taxa_pendente ? ' + a entrega, que a equipe confirma por aqui' : ''}.</p>
     <a class="btn btn-linha" href="${esc(j.acompanhar.replace('/pedido/', '../pedido/'))}">Acompanhar o pedido</a>
     ${DADOS.clube.ativo && j.carimbos != null ? `<p style="margin-top:14px;font-size:.85rem">Clube Trem Bão: <b>${j.carimbos} de ${j.meta}</b> carimbos.</p>` : ''}`;
   const cp = $('#copiar-pix'); if (cp) cp.onclick = () => { navigator.clipboard?.writeText(j.pix).then(() => toast('Chave Pix copiada')); };

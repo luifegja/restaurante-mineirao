@@ -957,3 +957,173 @@ test('prompt: produto com dias de venda aparece com os dias, e "NÃO SAI HOJE" f
   assert.match(montarPrompt({ cfg, conv, catalogo, agora: quarta }).system, /Kit Feijoada M \[só às quartas e sábados\]/);
   assert.match(montarPrompt({ cfg, conv, catalogo, agora: quinta }).system, /Kit Feijoada M \[só às quartas e sábados; NÃO SAI HOJE\]/);
 });
+
+// 01/12/2026 (Lucas e Kris; fluxo do Luiz): só Pix, antecipado. "recebido" com total e chave; comprovante marca o pedido.
+test('pix antecipado: recebido com total e chave separada; comprovante marca o pedido; prompt e ferramenta sabem', async () => {
+  const { montarMensagem, chavePixSeparada, mensagemParaCopiar, notificar } = await import('./notificar.js');
+  const { pixAntecipado } = await import('./config.js');
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [JSON.stringify({ pix: 'pix@mineirao.com', pix_antecipado: true, pagamentos: ['Pix'], demonstrativo: true })]);
+  const cfg = await lerConfig(db);
+  const base = { codigo: 'MN-7701', token: 't', nome: 'Bia Souza', total: 45, taxa: 10, subtotal: 35, pagamento: 'Pix', modo: 'entrega', endereco: 'Rua A, 1', bairro: 'Enseada', cliente_tel: '5513991237701' };
+  const itens = [{ qtd: 1, nome: 'Marmitex', variacao: 'G', total: 35 }];
+  const txt = montarMensagem(cfg, base, itens, 'recebido');
+  assert.match(txt, /Recebemos seu pedido \*MN-7701\*/); assert.match(txt, /Pix de \*R\$\s45,00\*/); assert.match(txt, /comprovante/);
+  assert.doesNotMatch(txt, /pix@mineirao\.com/); // a chave vai sozinha, na mensagem seguinte
+  assert.equal(chavePixSeparada(cfg, base, 'recebido'), 'pix@mineirao.com');
+  assert.match(mensagemParaCopiar(cfg, base, itens, 'recebido'), /Chave Pix: pix@mineirao\.com$/);
+  assert.match(montarMensagem(cfg, { ...base, taxa_pendente: 1 }, itens, 'recebido'), /taxa de entrega do seu endereço/);
+  // mesa paga no salão; cartão (forma antiga) e sem chave não entram no fluxo
+  assert.equal(pixAntecipado(cfg, { ...base, modo: 'mesa' }), false);
+  assert.equal(pixAntecipado(cfg, { ...base, pagamento: 'Cartão' }), false);
+  assert.equal(pixAntecipado({ ...cfg, loja: { ...cfg.loja, pix: ' ' } }, base), false);
+  assert.doesNotMatch(montarMensagem(cfg, { ...base, modo: 'mesa' }, itens, 'recebido'), /Pix de/);
+  assert.equal(chavePixSeparada(cfg, base, 'confirmacao'), null);
+
+  // envio pela Evolution: o recebido e depois a chave sozinha, as duas na conversa como aviso do sistema
+  simular();
+  const agoraIso = new Date().toISOString();
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, endereco, bairro, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('pix1', 7701, 'MN-7701', 't', 'novo', 'entrega', ?, 'Bia Souza', 'Rua A, 1', 'Enseada', 10, 35, 45, 'Pix', ?, '2026-12-01', 12)", [base.cliente_tel, agoraIso]);
+  const st = await notificar({ ...ENV, WHATSAPP_AUTOMATICO: '1' }, db, cfg, { ...base, id: 'pix1' }, itens, 'recebido');
+  assert.equal(st, 'enviado');
+  const envios = chamadas.filter((c) => c.url.includes('/message/sendText/'));
+  assert.equal(envios.length, 2); assert.match(envios[0].corpo.text, /Pix de/); assert.equal(envios[1].corpo.text, 'pix@mineirao.com');
+  assert.deepEqual((await msgsDe(base.cliente_tel)).map((m) => m.autor), ['sistema', 'sistema']);
+
+  // comprovante: a foto descrita como comprovante marca o pedido "novo" Pix deste número
+  await ligarIa();
+  roteiro.llm = (corpo) => Promise.resolve(new Response(JSON.stringify({ model: corpo.model, choices: [{ message: { content: 'Comprovante de pagamento: Pix de R$ 45,00 em 01/12/2026 12:10, de Bia Souza para Mineirão.' } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  await entrada(upsert(base.cliente_tel, { imageMessage: { mimetype: 'image/jpeg' } }));
+  const foto = (await msgsDe(base.cliente_tel)).at(-1);
+  assert.match((await v1('/ia/midia', { mensagem_id: foto.id })).body.texto_ia, /^Comprovante de pagamento/);
+  const p = await db.get("SELECT comprovante, comprovante_em FROM pedidos WHERE id = 'pix1'");
+  assert.ok(p.comprovante_em); assert.match(p.comprovante, /R\$ 45,00/);
+  const ev = await db.get("SELECT dados FROM eventos WHERE pedido_id = 'pix1' AND tipo = 'comprovante'");
+  assert.equal(JSON.parse(ev.dados).confere, true);
+
+  // o prompt e a ferramenta sabem do Pix e do comprovante; o painel recebe a chave do fluxo
+  const conv = await conversaDe(base.cliente_tel);
+  await v1('/ia/travar', { conversa_id: conv.id, execucao: 'p1' });
+  await envelhecer(conv.id, 20);
+  await v1('/ia/lote', { conversa_id: conv.id, execucao: 'p1' });
+  const ctx = await v1('/ia/contexto', { conversa_id: conv.id, execucao: 'p1' });
+  assert.match(ctx.body.system, /# Pagamento por Pix \(antecipado\)/); assert.match(ctx.body.system, /Chave Pix do restaurante: pix@mineirao\.com/);
+  assert.match(ctx.body.system, /só Pix por enquanto/); assert.match(ctx.body.system, /comprovante do Pix recebido/);
+  const f = await v1get('/ia/ferramentas/pedidos?conversa_id=' + conv.id);
+  assert.match(f.body.pedidos[0].pix, /comprovante recebido/); assert.equal(f.body.pedidos[0].total_a_pagar, 45);
+  // com o cardápio demonstrativo, o total do pedido Pix "novo" pode ser dito (é o valor do Pix); outro valor não
+  const t = await v1('/ia/turno', { conversa_id: conv.id, execucao: 'p1', saida: { output: '{"acao":"responder","mensagens":["O Pix é de R$ 45,00, e a marmita P custa R$ 25,00."]}' } });
+  assert.match(t.body.mensagens[0], /R\$ 45,00/); assert.doesNotMatch(t.body.mensagens[0], /R\$ 25,00/);
+  await v1('/ia/concluir', { conversa_id: conv.id, execucao: 'p1' });
+
+  // comprovante de quem não tem pedido Pix aberto não marca nada
+  const { registrarComprovante } = await import('./ia/nucleo.js');
+  assert.equal(await registrarComprovante(db, { canal: 'whatsapp', telefone: '5513000000002', id: 'z' }, 'Comprovante de pagamento: R$ 10,00'), null);
+  assert.equal(await registrarComprovante(db, conv, 'Foto de uma marmita'), null);
+  // sem o Pix antecipado, o prompt não fala do fluxo
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  assert.doesNotMatch(montarPrompt({ cfg: await lerConfig(db), conv: { canal: 'whatsapp', telefone: '5513991110000' } }).system, /Pix \(antecipado\)/);
+  await db.run("DELETE FROM pedidos WHERE id = 'pix1'");
+});
+
+test('prompt: almoçar no salão não é marmita', () => {
+  const cfg = JSON.parse(JSON.stringify(PADRAO)); cfg.loja.url_cardapio = 'https://cardapio.exemplo.com/cardapio/';
+  const s = montarPrompt({ cfg, env: {}, conv: { canal: 'whatsapp', telefone: '5513991110000' } }).system;
+  assert.match(s, /Almoçar no restaurante \(comer no salão, self-service/);
+});
+
+test('painel: Para melhorar lista por que a IA chamou a equipe e quem conversou e não pediu', async () => {
+  await ligarIa();
+  const { chamarHumano } = await import('./ia/nucleo.js');
+  const telA = '5513991238801', telB = '5513991238802';
+  await entrada(upsert(telA, 'quanto é pra almoçar aí no salão?'));
+  await entrada(upsert(telB, 'vocês abrem domingo?'));
+  const a = await conversaDe(telA);
+  await chamarHumano(db, a, { motivo: 'preco', resumo: 'Quer saber o preço do self-service no salão.' });
+  // B pediu: sai da lista de quem não pediu
+  await db.run("INSERT INTO pedidos (id, numero, codigo, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('mel1', 8801, 'MN-8801', 'novo', 'retirada', ?, 'B', 0, 30, 30, 'Pix', ?, '2026-12-01', 12)", [telB, new Date().toISOString()]);
+  const r = await adm('/ia/melhorar?dias=7');
+  assert.equal(r.status, 200);
+  const preco = r.body.chamadas.find((g) => g.motivo === 'preco');
+  assert.ok(preco && preco.itens.some((x) => /self-service/.test(x.resumo)));
+  assert.ok(r.body.sem_pedido.some((x) => x.conversa_id === a.id && x.mensagens.some((t) => /almoçar/.test(t)) && x.chamou_equipe === 'preco'));
+  assert.ok(!r.body.sem_pedido.some((x) => x.telefone === telB));
+  await db.run("DELETE FROM pedidos WHERE id = 'mel1'");
+});
+
+// 02/12/2026 (MN-0031): a leitura da foto trocou pagador e recebedor; a IA chamou a equipe e o cliente ficou sem resposta
+test('comprovante: titular da chave conferido em qualquer posição; aceitar devolve à IA a conversa do pagamento', async () => {
+  const { registrarComprovante, nomeAparece } = await import('./ia/nucleo.js');
+  assert.equal(nomeAparece('Krishnamurti de Abreu', '- Quem pagou: KRISHNAMURTI DE ABREU\n- Quem recebeu: Bruno'), true);
+  assert.equal(nomeAparece('Krishnamurti de Abreu', 'Destino: Fulano de Tal'), false);
+  assert.equal(nomeAparece('', 'x'), null);
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  await db.run("INSERT INTO config (chave, valor) VALUES ('loja', ?)", [JSON.stringify({ pix: 'pix@mineirao.com', pix_titular: 'Krishnamurti de Abreu', pix_antecipado: true, pagamentos: ['Pix'] })]);
+  const cfg = await lerConfig(db);
+  const s = montarPrompt({ cfg, conv: { canal: 'whatsapp', telefone: '5513991110000' } }).system;
+  assert.match(s, /titular da chave, como aparece no comprovante\): Krishnamurti de Abreu/); assert.match(s, /troca quem pagou e quem recebeu/);
+  const sem = montarPrompt({ cfg: { ...cfg, loja: { ...cfg.loja, pix_titular: '' } }, conv: { canal: 'whatsapp', telefone: '5513991110000' } }).system;
+  assert.match(sem, /Não julgue pelos nomes/);
+
+  const tel = '5513991239901';
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('cp1', 9901, 'MN-9901', 't', 'novo', 'retirada', ?, 'Bruno', 0, 70, 70, 'Pix', ?, '2026-12-02', 11)", [tel, new Date().toISOString()]);
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  await registrarComprovante(db, conv, 'Comprovante de pagamento: R$ 70,00. Destino: Fulano de Tal', { titular: cfg.loja.pix_titular });
+  assert.equal(JSON.parse((await db.get("SELECT dados FROM eventos WHERE pedido_id = 'cp1' AND tipo = 'comprovante'")).dados).titular, false);
+
+  // a IA chamou a equipe pelo comprovante; a equipe aceita: a conversa volta para a IA
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'comprovante', humano_em = ? WHERE id = ?", [new Date().toISOString(), conv.id]);
+  const r = await adm('/pedidos/cp1', 'PATCH', { status: 'preparando', previsao_min: 30 });
+  assert.equal(r.status, 200);
+  const c2 = await conversaDe(tel);
+  assert.equal(c2.estado, 'ativa'); assert.equal(c2.humano_motivo, null);
+  assert.ok(await db.get("SELECT 1 AS x FROM ia_eventos WHERE conversa_id = ? AND tipo = 'ia.retomada' AND dados LIKE '%pedido aceito%'", [conv.id]));
+  // outro motivo (reclamação) continua com a equipe
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'reclamacao' WHERE id = ?", [conv.id]);
+  const { devolverAposAceite } = await import('./ia/nucleo.js');
+  assert.equal(await devolverAposAceite(db, tel, 'MN-9901'), 0);
+  assert.equal((await conversaDe(tel)).estado, 'humano');
+  await db.run("DELETE FROM config WHERE chave = 'loja'");
+  await db.run("DELETE FROM pedidos WHERE id = 'cp1'");
+});
+
+// 02/12/2026 (MN-0033): os R$ 10 da entrega chegaram em foto com a conversa na equipe e ninguém viu
+test('comprovante com a conversa na equipe é lido e soma com o anterior; painel baixa a foto e o áudio', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991239902';
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('cp2', 9902, 'MN-9902', 't', 'novo', 'entrega', ?, 'Mônica', 10, 60, 70, 'Pix', ?, '2026-12-02', 12)", [tel, new Date().toISOString()]);
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  const { registrarComprovante } = await import('./ia/nucleo.js');
+  await registrarComprovante(db, conv, 'Comprovante de pagamento: Valor: R$ 60,00. Recebedor: Krishnamurti Abreu');
+  assert.equal(JSON.parse((await db.get("SELECT dados FROM eventos WHERE pedido_id = 'cp2' AND tipo = 'comprovante'")).dados).confere, false);
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'comprovante' WHERE id = ?", [conv.id]);
+  roteiro.llm = (corpo) => Promise.resolve(new Response(JSON.stringify({ model: corpo.model, choices: [{ message: { content: 'Comprovante de pagamento: R$ 10,00 em 02/12/2026 12:12. Recebedor: Krishnamurti Abreu. Pagador: Monica S Cardoso Oliveira.' } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  const r = await entrada(upsert(tel, { imageMessage: { mimetype: 'image/jpeg' } }));
+  assert.equal(r.body.itens[0].motivo, 'aguardando_equipe');
+  let p;
+  for (let i = 0; i < 100 && !(p = await db.get("SELECT comprovante FROM pedidos WHERE id = 'cp2' AND comprovante LIKE '%10,00%'")); i++) await new Promise((ok) => setTimeout(ok, 20));
+  assert.ok(p, 'o comprovante dos R$ 10 marcou o pedido'); assert.match(p.comprovante, /60,00.*\/.*10,00/s);
+  const ult = (await db.all("SELECT dados FROM eventos WHERE pedido_id = 'cp2' AND tipo = 'comprovante' ORDER BY criado_em")).map((e) => JSON.parse(e.dados)).at(-1);
+  assert.equal(ult.confere, true); assert.equal(ult.soma, 7000);
+  assert.equal((await conversaDe(tel)).estado, 'humano'); // a IA não respondeu: a conversa segue com a equipe
+  assert.ok(!(await msgsDe(tel)).some((m) => m.autor === 'ia'));
+
+  // sem pedido Pix esperando, foto com a conversa na equipe não é lida (não gasta)
+  await db.run("UPDATE pedidos SET status = 'preparando' WHERE id = 'cp2'");
+  await entrada(upsert(tel, { imageMessage: { mimetype: 'image/jpeg' } }));
+  await new Promise((ok) => setTimeout(ok, 100));
+  assert.equal((await msgsDe(tel)).at(-1).texto_ia, null);
+
+  // painel: a conversa diz que há mídia e a rota devolve o arquivo
+  const cv = await adm('/ia/conversas/' + conv.id);
+  const foto = cv.body.mensagens.filter((m) => m.tipo === 'imagem').at(-1);
+  assert.equal(foto.tem_midia, true); assert.equal(foto.midia, undefined);
+  const arq = await req('/api/admin/ia/mensagens/' + foto.id + '/midia');
+  assert.equal(arq.status, 200); assert.match(arq.headers.get('content-type'), /^audio\/ogg|^image\//);
+  assert.equal((await arq.arrayBuffer()).byteLength, 4);
+  assert.equal((await req('/api/admin/ia/mensagens/naoexiste/midia')).status, 404);
+  await db.run("DELETE FROM pedidos WHERE id = 'cp2'");
+});
