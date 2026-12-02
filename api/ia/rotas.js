@@ -16,7 +16,7 @@ import { montarPrompt, permissoes, PEDIDO_ACEITO } from './prompt.js';
 import { tokenCliente } from '../cliente-link.js';
 import { despachar, verificarParados } from '../avisos.js';
 import { validarTurno } from './guardas.js';
-import { gastoHoje, lerMidia, proxyChat } from './modelo.js';
+import { baixarDaEvolution, gastoHoje, lerMidia, proxyChat } from './modelo.js';
 
 const db = (c) => c.get('db');
 const env = (c) => c.env || {};
@@ -68,6 +68,27 @@ async function enviarFollowups(d, e) {
 
 /** Valores que a IA pode escrever mesmo com o cardápio demonstrativo: total, subtotal e taxa dos pedidos deste número
  * que a equipe já aceitou (os mesmos da confirmação automática), nos últimos 3 dias. */
+/**
+ * Foto que chega com a conversa na equipe (ou pausada): a IA não responde, mas se o cliente tem pedido Pix esperando,
+ * a foto é lida para ver se é comprovante (02/12/2026, MN-0033: os R$ 10 da entrega chegaram e ninguém viu). Só lê
+ * com a IA ligada e um pedido Pix "novo" do número nas últimas 24 h, para não gastar com toda foto.
+ */
+async function comprovanteComEquipe(d, e, cfg, conversaId, mensagemId) {
+  if (!cfg.ia.ligada || cfg.ia.ler_imagem === false) return null;
+  const conv = await lerConversa(d, conversaId);
+  const tel = conv?.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
+  if (!tel) return null;
+  const desde = new Date(Date.now() - 864e5).toISOString();
+  if (!(await d.get("SELECT 1 AS x FROM pedidos WHERE cliente_tel = ? AND pagamento = 'Pix' AND status = 'novo' AND criado_em >= ? LIMIT 1", [tel, desde]))) return null;
+  const m = await d.get('SELECT * FROM ia_mensagens WHERE id = ?', [mensagemId]);
+  if (!m || m.texto_ia != null) return null;
+  const r = await lerMidia(d, e, cfg, m);
+  if (!r.ok || !/^\s*comprovante de pagamento/i.test(r.texto_ia || '')) return null;
+  const codigo = await registrarComprovante(d, conv, r.texto_ia, { titular: cfg.loja.pix_titular });
+  if (codigo) { await evento(d, 'ia.comprovante', { conversa_id: conv.id, dados: { pedido: codigo, com_equipe: true } }); await despachar(d, e); }
+  return codigo;
+}
+
 async function valoresConfirmados(d, conv, cfg) {
   const tel = conv.canal === 'whatsapp' ? normalizarTel(conv.telefone) : null;
   if (!tel) return [];
@@ -87,6 +108,9 @@ export function rotasIaV1() {
     const b = await c.req.json().catch(() => null);
     const cfg = await lerConfig(db(c));
     const out = await registrarEntrada(db(c), env(c), cfg, b);
+    for (const it of out.itens.filter((i) => i.acao === 'registrada' && i.tipo === 'imagem' && ['aguardando_equipe', 'pausada'].includes(i.motivo))) {
+      depois(c, () => comprovanteComEquipe(db(c), env(c), cfg, it.conversa_id, it.mensagem_id));
+    }
     // #excluir@ de telefone de teste: a conversa já foi apagada; avisa o testador (o eco é reconhecido pelo texto)
     const resets = out.itens.filter((i) => i.acao === 'reset');
     const link = resets.length ? permissoes(cfg, env(c)).linkCardapio : null;
@@ -349,10 +373,23 @@ export function rotasIaAdmin({ auditar }) {
     return c.json({ conversas: lista.map(conversaPublica), contagem: Object.fromEntries(cont.map((x) => [x.estado, Number(x.n)])) });
   });
 
+  // Ver a foto / ouvir o áudio no painel (02/12/2026): baixa da Evolution na hora; nada fica guardado no servidor
+  r.get('/mensagens/:id/midia', async (c) => {
+    const m = await db(c).get('SELECT m.tipo, m.midia, c.canal FROM ia_mensagens m JOIN ia_conversas c ON c.id = m.conversa_id WHERE m.id = ?', [texto(c.req.param('id'), 40)]);
+    let chave = null; try { chave = JSON.parse(m?.midia || '{}').chave; } catch {}
+    if (!m || m.canal !== 'whatsapp' || !['imagem', 'audio'].includes(m.tipo) || !chave?.id) return c.json({ erro: 'Mídia não encontrada' }, 404);
+    try {
+      const arq = await baixarDaEvolution(env(c), chave);
+      const tipo = String(arq.mimetype || (m.tipo === 'audio' ? 'audio/ogg' : 'image/jpeg')).split(';')[0];
+      return new Response(Uint8Array.from(atob(arq.base64), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': tipo, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' } });
+    } catch { return c.json({ erro: 'O WhatsApp não devolveu essa mídia agora (pode ter expirado).' }, 502); }
+  });
+
   r.get('/conversas/:id', async (c) => {
     const conv = await lerConversa(db(c), c.req.param('id'));
     if (!conv || conv.canal !== 'whatsapp') return c.json({ erro: 'Conversa não encontrada' }, 404);
-    const msgs = (await db(c).all('SELECT id, autor, tipo, texto, texto_ia, estado, criado_em, por FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 300', [conv.id])).reverse();
+    const msgs = (await db(c).all('SELECT id, autor, tipo, texto, texto_ia, estado, criado_em, por, midia FROM ia_mensagens WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 300', [conv.id])).reverse()
+      .map(({ midia, ...m }) => ({ ...m, tem_midia: ['imagem', 'audio'].includes(m.tipo) && /"chave"/.test(midia || '') }));
     const eventos = await db(c).all('SELECT tipo, nivel, dados, criado_em FROM ia_eventos WHERE conversa_id = ? ORDER BY criado_em DESC LIMIT 30', [conv.id]);
     const tel = normalizarTel(conv.telefone);
     const pedidos = tel ? await db(c).all('SELECT id, codigo, status, total, taxa, modo, alteracao, pagamento, taxa_pendente, comprovante_em, criado_em FROM pedidos WHERE cliente_tel = ? ORDER BY criado_em DESC LIMIT 5', [tel]) : [];

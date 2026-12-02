@@ -110,7 +110,7 @@ const VISAO = 'Você descreve, em português e em no máximo 3 frases, uma image
   + '(ex.: "Origem: Fulano", "Destino: Beltrano", "Pagador", "Recebedor", "Favorecido", "De", "Para"). Não deduza quem pagou e quem recebeu: copie o rótulo. '
   + 'Se for comida, diga o que parece ser. Se tiver texto (cardápio, print de conversa, endereço, pedido), transcreva o essencial. Não invente o que não dá para ver.';
 
-async function baixarDaEvolution(env, chave) {
+export async function baixarDaEvolution(env, chave) {
   const url = String(env.EVOLUTION_URL || '').replace(/\/+$/, '');
   if (!url || !env.EVOLUTION_KEY || !env.EVOLUTION_INSTANCE) throw new Error('Evolution não configurada');
   const r = await fetch(`${url}/chat/getBase64FromMediaMessage/${encodeURIComponent(env.EVOLUTION_INSTANCE)}`, {

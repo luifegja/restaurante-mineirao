@@ -1087,3 +1087,43 @@ test('comprovante: titular da chave conferido em qualquer posição; aceitar dev
   await db.run("DELETE FROM config WHERE chave = 'loja'");
   await db.run("DELETE FROM pedidos WHERE id = 'cp1'");
 });
+
+// 02/12/2026 (MN-0033): os R$ 10 da entrega chegaram em foto com a conversa na equipe e ninguém viu
+test('comprovante com a conversa na equipe é lido e soma com o anterior; painel baixa a foto e o áudio', async () => {
+  await ligarIa();
+  simular();
+  const tel = '5513991239902';
+  await db.run("INSERT INTO pedidos (id, numero, codigo, token, status, modo, cliente_tel, nome, taxa, subtotal, total, pagamento, criado_em, dia, hora) VALUES ('cp2', 9902, 'MN-9902', 't', 'novo', 'entrega', ?, 'Mônica', 10, 60, 70, 'Pix', ?, '2026-12-02', 12)", [tel, new Date().toISOString()]);
+  await entrada(upsert(tel, 'oi'));
+  const conv = await conversaDe(tel);
+  const { registrarComprovante } = await import('./ia/nucleo.js');
+  await registrarComprovante(db, conv, 'Comprovante de pagamento: Valor: R$ 60,00. Recebedor: Krishnamurti Abreu');
+  assert.equal(JSON.parse((await db.get("SELECT dados FROM eventos WHERE pedido_id = 'cp2' AND tipo = 'comprovante'")).dados).confere, false);
+  await db.run("UPDATE ia_conversas SET estado = 'humano', humano_motivo = 'comprovante' WHERE id = ?", [conv.id]);
+  roteiro.llm = (corpo) => Promise.resolve(new Response(JSON.stringify({ model: corpo.model, choices: [{ message: { content: 'Comprovante de pagamento: R$ 10,00 em 02/12/2026 12:12. Recebedor: Krishnamurti Abreu. Pagador: Monica S Cardoso Oliveira.' } }], usage: { prompt_tokens: 10, completion_tokens: 10 } }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  const r = await entrada(upsert(tel, { imageMessage: { mimetype: 'image/jpeg' } }));
+  assert.equal(r.body.itens[0].motivo, 'aguardando_equipe');
+  let p;
+  for (let i = 0; i < 100 && !(p = await db.get("SELECT comprovante FROM pedidos WHERE id = 'cp2' AND comprovante LIKE '%10,00%'")); i++) await new Promise((ok) => setTimeout(ok, 20));
+  assert.ok(p, 'o comprovante dos R$ 10 marcou o pedido'); assert.match(p.comprovante, /60,00.*\/.*10,00/s);
+  const ult = (await db.all("SELECT dados FROM eventos WHERE pedido_id = 'cp2' AND tipo = 'comprovante' ORDER BY criado_em")).map((e) => JSON.parse(e.dados)).at(-1);
+  assert.equal(ult.confere, true); assert.equal(ult.soma, 7000);
+  assert.equal((await conversaDe(tel)).estado, 'humano'); // a IA não respondeu: a conversa segue com a equipe
+  assert.ok(!(await msgsDe(tel)).some((m) => m.autor === 'ia'));
+
+  // sem pedido Pix esperando, foto com a conversa na equipe não é lida (não gasta)
+  await db.run("UPDATE pedidos SET status = 'preparando' WHERE id = 'cp2'");
+  await entrada(upsert(tel, { imageMessage: { mimetype: 'image/jpeg' } }));
+  await new Promise((ok) => setTimeout(ok, 100));
+  assert.equal((await msgsDe(tel)).at(-1).texto_ia, null);
+
+  // painel: a conversa diz que há mídia e a rota devolve o arquivo
+  const cv = await adm('/ia/conversas/' + conv.id);
+  const foto = cv.body.mensagens.filter((m) => m.tipo === 'imagem').at(-1);
+  assert.equal(foto.tem_midia, true); assert.equal(foto.midia, undefined);
+  const arq = await req('/api/admin/ia/mensagens/' + foto.id + '/midia');
+  assert.equal(arq.status, 200); assert.match(arq.headers.get('content-type'), /^audio\/ogg|^image\//);
+  assert.equal((await arq.arrayBuffer()).byteLength, 4);
+  assert.equal((await req('/api/admin/ia/mensagens/naoexiste/midia')).status, 404);
+  await db.run("DELETE FROM pedidos WHERE id = 'cp2'");
+});

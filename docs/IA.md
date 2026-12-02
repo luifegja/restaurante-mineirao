@@ -97,6 +97,15 @@ como recebedor, achou que o Pix não tinha ido para o restaurante e chamou a equ
 - ao Aceitar, a conversa que estava com a equipe por `comprovante` ou `pagamento` volta para a IA
   (`nucleo.js devolverAposAceite`), e a confirmação do pedido responde o cliente.
 
+**Mídia com a conversa na equipe (02/12, MN-0033).** A cliente pagou R$ 60 e depois mandou em foto o Pix dos R$ 10 da
+entrega. Como a conversa já estava com a equipe, ninguém leu a foto. Agora:
+- uma foto que chega com a conversa na equipe (ou pausada) é lida quando o número tem pedido Pix "novo" nas últimas
+  24 h (`rotas.js comprovanteComEquipe`). Se for comprovante, marca o pedido e avisa o grupo. A IA não responde;
+- vários comprovantes do mesmo pedido somam: o pedido confere quando um deles é o total ou quando a soma dá o total
+  (eventos `comprovante` com `valor` e `soma`);
+- na conversa do painel, "🖼️ Ver foto" e "▶️ Ouvir" baixam a mídia da Evolution na hora
+  (`GET /api/admin/ia/mensagens/:id/midia`). Nada fica guardado no servidor.
+
 **Almoço no salão ≠ marmita.** A IA passava o preço da marmita a quem queria comer no restaurante. Agora o prompt
 separa as duas coisas e manda a IA usar a base de conhecimento. O preço do self-service (R$ 44,90) entra em
 Ajustes → "O que a IA sabe", pela dona ou pela equipe.

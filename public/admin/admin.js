@@ -1104,12 +1104,27 @@ function rotuloEvento(e) {
   }
 }
 
+// mídias abertas na conversa (sobrevivem ao redesenho do chat a cada mensagem nova)
+const midiaAberta = new Set();
+const midiaHtml = (m) => {
+  if (!m.tem_midia) return '';
+  const src = '../api/admin/ia/mensagens/' + encodeURIComponent(m.id) + '/midia';
+  if (midiaAberta.has(m.id)) return m.tipo === 'audio' ? `<audio controls preload="none" src="${src}" class="midia"></audio>` : `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="Foto que o cliente mandou" class="midia" loading="lazy"></a>`;
+  return `<button type="button" class="b s midia-btn" data-midia="${esc(m.id)}">${m.tipo === 'audio' ? '▶️ Ouvir' : '🖼️ Ver foto'}</button>`;
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-midia]'); if (!b) return;
+  e.stopPropagation(); midiaAberta.add(b.dataset.midia);
+  const tipo = b.textContent.includes('Ouvir') ? 'audio' : 'imagem';
+  b.outerHTML = midiaHtml({ id: b.dataset.midia, tipo, tem_midia: true });
+  if (tipo === 'audio') document.querySelector(`audio[src*="${CSS.escape(encodeURIComponent(b.dataset.midia))}"]`)?.play().catch(() => {});
+});
 function bolha(m) {
   const cls = { cliente: 'cli', ia: 'ia', equipe: 'eq', sistema: 'sis' }[m.autor] || 'sis';
   const quem = { ia: '🤖 IA', equipe: '🧑‍🍳 ' + (m.por ? esc(m.por) + ' · painel' : 'Equipe'), sistema: '⚙️ Aviso automático' }[m.autor] || '';
   let corpo = esc(m.texto || '');
-  if (m.tipo === 'audio') corpo = '🎤 Áudio' + (m.texto_ia ? `<i>Transcrição: ${esc(m.texto_ia)}</i>` : '<i>ainda não ouvido pela IA</i>');
-  else if (m.tipo === 'imagem') corpo = '📷 Foto' + (corpo ? ': ' + corpo : '') + (m.texto_ia ? `<i>A IA viu: ${esc(m.texto_ia)}</i>` : '');
+  if (m.tipo === 'audio') corpo = '🎤 Áudio' + (m.texto_ia ? `<i>Transcrição: ${esc(m.texto_ia)}</i>` : '<i>ainda não ouvido pela IA</i>') + midiaHtml(m);
+  else if (m.tipo === 'imagem') corpo = '📷 Foto' + (corpo ? ': ' + corpo : '') + (m.texto_ia ? `<i>A IA viu: ${esc(m.texto_ia)}</i>` : '') + midiaHtml(m);
   else if (!corpo && m.texto_ia) corpo = `<i>${esc(m.texto_ia)}</i>`;
   const st = m.estado === 'falhou' ? ' · <b class="ruim">não saiu</b>' : m.estado === 'erro' ? ' · <b class="ruim">a IA travou aqui</b>' : m.estado === 'enviando' ? ' · enviando…' : '';
   return `<div class="bolha ${cls}">${quem ? `<small class="quem">${quem}</small>` : ''}<div>${corpo.replace(/\n/g, '<br>')}</div><small class="h">${quando(m.criado_em)}${st}</small></div>`;

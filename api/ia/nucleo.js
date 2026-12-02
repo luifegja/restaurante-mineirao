@@ -304,8 +304,8 @@ async function registrarUma(db, cfg, m) {
     }
   } else txt = origemDe(txt, null).texto; // etiqueta repetida não vai para a IA
   const dec = decidir(cfg, conv);
-  await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'cliente', tipo: m.tipo, texto: txt, texto_ia: m.texto_ia, midia: m.midia, estado: dec.processar ? 'pendente' : 'ignorada' });
-  return dec.processar ? { acao: 'processar', conversa_id: conv.id } : { acao: 'registrada', motivo: dec.motivo, conversa_id: conv.id };
+  const msgId = await inserirMensagem(db, conv, { externo_id: m.externo_id, autor: 'cliente', tipo: m.tipo, texto: txt, texto_ia: m.texto_ia, midia: m.midia, estado: dec.processar ? 'pendente' : 'ignorada' });
+  return dec.processar ? { acao: 'processar', conversa_id: conv.id } : { acao: 'registrada', motivo: dec.motivo, conversa_id: conv.id, mensagem_id: msgId, tipo: m.tipo };
 }
 
 /**
@@ -491,11 +491,19 @@ export async function registrarComprovante(db, conv, descricao, { titular = '' }
   const esperando = abertos.filter((p) => p.status === 'novo' && !p.comprovante_em);
   const p = esperando.find((x) => valores.includes(Math.round(Number(x.total) * 100))) || esperando[0] || abertos[0];
   const t = agora(), txt = cortar(String(descricao).replace(/^\s*comprovante de pagamento:?\s*/i, ''), 600) || 'comprovante recebido';
-  const confere = valores.length ? valores.includes(Math.round(Number(p.total) * 100)) : null;
+  // 02/12/2026 (MN-0033): a cliente pagou R$ 60 e depois os R$ 10 da entrega. Cada comprovante vale pelo primeiro valor;
+  // o pedido confere quando um deles é o total ou quando a soma de todos dá o total.
+  const total = Math.round(Number(p.total) * 100);
+  const anteriores = (await db.all("SELECT dados FROM eventos WHERE pedido_id = ? AND tipo = 'comprovante'", [p.id]))
+    .map((e) => { try { const d = JSON.parse(e.dados || '{}'); return d.valor ?? valoresEmCentavos(d.resumo)[0] ?? 0; } catch { return 0; } });
+  const valor = valores[0] ?? null;
+  const soma = anteriores.reduce((a, v) => a + (Number(v) || 0), 0) + (valor || 0);
+  const confere = valores.length ? (valores.includes(total) || soma === total) : null;
   const titularOk = String(titular || '').trim() ? nomeAparece(titular, descricao) : null;
+  const juntos = p.comprovante_em ? cortar(`${(await db.get('SELECT comprovante FROM pedidos WHERE id = ?', [p.id]))?.comprovante || ''} / ${txt}`, 1200) : txt;
   await db.batch([
-    ['UPDATE pedidos SET comprovante = ?, comprovante_em = ? WHERE id = ?', [txt, t, p.id]],
-    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'comprovante', JSON.stringify({ resumo: txt, confere, titular: titularOk, conversa_id: conv.id }), t]],
+    ['UPDATE pedidos SET comprovante = ?, comprovante_em = ? WHERE id = ?', [juntos, t, p.id]],
+    ['INSERT INTO eventos (id, pedido_id, tipo, dados, criado_em) VALUES (?, ?, ?, ?, ?)', [uid(), p.id, 'comprovante', JSON.stringify({ resumo: txt, valor, soma: anteriores.length ? soma : undefined, confere, titular: titularOk, conversa_id: conv.id }), t]],
   ]);
   await avisoComprovante(db, p, { confere, titular: titularOk });
   return p.codigo;

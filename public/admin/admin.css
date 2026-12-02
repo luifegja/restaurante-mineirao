@@ -269,3 +269,8 @@ details.evs{margin-top:10px;font-size:.88rem}details.evs summary{cursor:pointer;
 details.mel{border-top:1px solid #0001;padding:6px 0}
 details.mel summary{cursor:pointer;display:flex;gap:8px;align-items:baseline;padding:4px 0}
 details.mel summary .n{margin-left:auto;font-weight:700}
+
+/* conversa: ver foto / ouvir áudio */
+.bolha .midia-btn{display:block;margin-top:6px}
+.bolha img.midia{display:block;max-width:100%;max-height:420px;border-radius:10px;margin-top:6px}
+.bolha audio.midia{display:block;width:100%;max-width:300px;margin-top:6px}

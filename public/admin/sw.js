@@ -1,6 +1,6 @@
 // Service worker do painel: guarda a casca para abrir sem rede (o conteúdo vem sempre da API).
-const CACHE = 'mineirao-admin-v20';
-const CASCA = ['./', './index.html', './admin.css?v=20', './admin.js?v=20', '../assets/ds.css', '../assets/logo/brasao.js?v=3', '../assets/logo/favicon.png?v=2', './manifest.json'];
+const CACHE = 'mineirao-admin-v21';
+const CASCA = ['./', './index.html', './admin.css?v=21', './admin.js?v=21', '../assets/ds.css', '../assets/logo/brasao.js?v=3', '../assets/logo/favicon.png?v=2', './manifest.json'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CASCA)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
