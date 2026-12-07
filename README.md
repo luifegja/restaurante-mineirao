@@ -1,5 +1,12 @@
 # Restaurante Mineirão
 
+> **PROJETO DESATIVADO EM 07/12/2026** (o contrato com o restaurante terminou). Tudo foi tirado do ar no prod-2:
+> webhook da IA desligado, WhatsApp do restaurante deslogado da Evolution, `mineirao-web` e a stack inteira do
+> prod-2 parados (`docker compose down`, volumes mantidos até o servidor ser cancelado). Cópia final do banco
+> (44 pedidos, 36 clientes) só no advotrack-prod, em `/root/arquivo/mineirao-2026-12-07/` (root, 600; sem `.env`).
+> Ficam com o Vítor e o Luiz, nos painéis: cancelar o servidor na Hetzner (projeto `clinitrack`), apagar o projeto
+> Pages `restaurante-mineirao`, o D1 `mineirao` e o KV na Cloudflare e os registros A do domínio. Não publicar mais nada.
+
 Site, cardápio online com pedidos, painel da dona e API do **Restaurante Mineirão** (comida mineira, Enseada, Guarujá/SP).
 Projeto da L.F Consultoria e Sistemas.
 
